@@ -40,14 +40,14 @@ const storedKeys = (page: Page) => page.evaluate(() => Object.keys(localStorage)
 
 test("student path lists objectives with mastery and links the recommended objective to practice", async ({ page }) => {
   await mockApi(page, "student", { announcements: { items: [{ id: "n2", title: { en: "Exam moved", ar: "تم تغيير موعد الاختبار" }, body: { en: "Now on Sunday.", ar: "أصبح يوم الأحد." }, created_at: "2026-11-29T10:00:00Z" }, { id: "n1", title: { en: "Welcome", ar: "أهلاً" }, body: { en: "Start here.", ar: "ابدأ هنا." }, created_at: "2026-11-01T10:00:00Z" }], next_cursor: null }, path: { next: { next_objective_id: "o2", reason_code: "continue" }, objectives: [
-    { objective: { id: "o1", title: { en: "Variables", ar: "المتغيرات" } }, mastery: 0.8, unlocked: true },
-    { objective: { id: "o2", title: { en: "Loops", ar: "الحلقات" } }, unlocked: false },
+    { objective: { id: "o1", title: { en: "Variables", ar: "المتغيرات" } }, mastery: 0.8 },
+    { objective: { id: "o2", title: { en: "Loops", ar: "الحلقات" } } },
   ] } });
   await page.goto("/student/courses/C1/path");
   await expect(page.getByText("Variables", { exact: true })).toBeVisible();
   await expect(page.getByText("Mastery: 80%")).toBeVisible();
   await expect(page.getByText(/Not assessed yet/)).toBeVisible();
-  await expect(page.getByText(/Locked until prerequisites/)).toBeVisible();
+  await expect(page.getByText(/Locked/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Continue with the recommended objective" })).toHaveAttribute("href", "/student/courses/C1/practice?objective=o2");
   await expect(page.getByRole("heading", { name: "Announcements" })).toBeVisible();
   await expect(page.getByText("Exam moved", { exact: true })).toBeVisible();

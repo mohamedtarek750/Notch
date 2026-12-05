@@ -17,8 +17,8 @@ const structure = {
   unassigned: [],
 };
 const path = { next: { next_objective_id: "o-k3", reason_code: "continue" }, objectives: [
-  { objective: { id: "o-k1", title: { en: "Linear regression", ar: "الانحدار الخطي" } }, mastery: 0.9, unlocked: true },
-  { objective: { id: "o-k3", title: { en: "Random forests", ar: "الغابات العشوائية" } }, mastery: 0.4, unlocked: true },
+  { objective: { id: "o-k1", title: { en: "Linear regression", ar: "الانحدار الخطي" } }, mastery: 0.9 },
+  { objective: { id: "o-k3", title: { en: "Random forests", ar: "الغابات العشوائية" } }, mastery: 0.4 },
 ] };
 
 /** Mocks only the contracted reads; every request path is recorded. */

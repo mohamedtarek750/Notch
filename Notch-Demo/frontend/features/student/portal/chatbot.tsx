@@ -21,6 +21,7 @@ import { api, ApiError } from "@/services/api-client";
 import { pollJob } from "@/services/job-poll";
 import type { TutorAnswer } from "@/services/api-types";
 import { useLiveSession } from "@/features/student/live/workspace";
+import { questionLocale } from "./question-locale";
 
 export function StudentChatbot({
   initialCourse = "python",
@@ -313,7 +314,7 @@ export function LiveStudentChatbot() {
     setTurns((c) => [...c, { question }]);
     const settle = (patch: Partial<Turn>) => setTurns((c) => c.map((turn, i) => (i === index ? { ...turn, ...patch } : turn)));
     try {
-      const result = await api.tutor(courseId, { purpose: "document", question, locale: lang });
+      const result = await api.tutor(courseId, { purpose: "document", question, locale: questionLocale(question, lang) });
       if ("answer" in result) settle({ answer: result.answer });
       else {
         const job = await pollJob(api.job, result.job, { signal: abort.current.signal });
@@ -363,7 +364,7 @@ export function LiveStudentChatbot() {
                 <div className="flex justify-end">
                   <div className="max-w-[92%] rounded-2xl rounded-ee-sm bg-primary p-4 text-primary-foreground sm:max-w-[85%]">
                     <p className="mb-2 text-xs font-semibold text-primary-foreground/80">{t("You", "أنت")}</p>
-                    <p className="whitespace-pre-wrap break-words text-sm leading-7">{turn.question}</p>
+                    <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-7">{turn.question}</p>
                   </div>
                 </div>
                 <div className="flex justify-start">
@@ -371,7 +372,7 @@ export function LiveStudentChatbot() {
                     <p className="mb-2 text-xs font-semibold text-primary">{t("Notch assistant", "مساعد نوتش")}</p>
                     {turn.error ? <p role="alert" className="text-sm leading-7 text-danger">{turn.error}</p>
                       : !turn.answer ? <p className="text-sm leading-7 text-muted-foreground">{t("Thinking…", "يفكّر…")}</p>
-                      : <p dir={turn.answer.answer?.locale === "ar" ? "rtl" : undefined} className="whitespace-pre-wrap break-words text-sm leading-7">{answerText(turn)}</p>}
+                      : <p dir={turn.answer.answer?.locale === "ar" ? "rtl" : turn.answer.answer?.locale === "en" ? "ltr" : "auto"} className="whitespace-pre-wrap break-words text-sm leading-7">{answerText(turn)}</p>}
                     {!!turn.answer?.citations?.length && <p className="mt-2 text-xs text-muted-foreground">{t("Sources", "المصادر")}: {turn.answer.citations.join(", ")}</p>}
                   </div>
                 </div>
@@ -386,7 +387,7 @@ export function LiveStudentChatbot() {
               ))}
             </div>
             <form onSubmit={(e) => { e.preventDefault(); void send(input); }} className="flex items-end gap-3 rounded-xl border border-input bg-background p-2">
-              <textarea aria-label={t("Message your learning assistant", "راسل مساعدك التعليمي")} placeholder={t("What would you like to understand?", "ما الذي تود فهمه؟")} rows={2} maxLength={2000} value={input}
+              <textarea dir="auto" aria-label={t("Message your learning assistant", "راسل مساعدك التعليمي")} placeholder={t("What would you like to understand?", "ما الذي تود فهمه؟")} rows={2} maxLength={2000} value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(input); } }}
                 className="min-w-0 flex-1 resize-none bg-transparent p-2 text-sm outline-none" />

@@ -26,7 +26,7 @@ test("student practice advances mastery and completed exam questions drive readi
     if (path === "/courses") return json({ items: [{ id: "C1", code: "C1", title }], next_cursor: null });
     if (path.endsWith("/path")) return json({
       has_practice_questions: published,
-      objectives: published ? [{ objective: { id: "c:one", title }, mastery: practiced ? 0.65 : 0.2, assessed: practiced, unlocked: true, practice_available: true }] : [],
+      objectives: published ? [{ objective: { id: "c:one", title }, mastery: practiced ? 0.65 : 0.2, assessed: practiced, practice_available: true }] : [],
       unavailable_concepts: [{ id: "empty", title: emptyTitle }],
       ...(published && !practiced ? { next: { next_objective_id: "c:one", reason_code: "continue" } } : {}),
     });
