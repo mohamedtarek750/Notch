@@ -1,0 +1,48 @@
+{
+  "en": {
+    "src": "/landing/intro-en.m4a",
+    "cues": [
+      0,
+      1.56,
+      5.11,
+      9.18,
+      21.43,
+      25.29,
+      26.78
+    ],
+    "sentences": [
+      "Welcome to Notch.",
+      "A smarter way to learn, designed around you.",
+      "Every learner is different, and your learning experience should be too.",
+      "With intelligent knowledge mapping, personalized learning paths, and an AI-powered tutor, Notch helps you understand what you know, discover what you're missing, and confidently take your next step.",
+      "Empowering students, instructors, and academic advisors.",
+      "Notch.",
+      "Learn at your angle."
+    ],
+    "sync": 0.52,
+    "voice": "elevenlabs:Brian - Deep, Resonant and Comforting"
+  },
+  "ar": {
+    "src": "/landing/intro-ar.m4a",
+    "cues": [
+      0,
+      2.07,
+      5.54,
+      10.05,
+      23.7,
+      28.5,
+      29.48
+    ],
+    "sentences": [
+      "مرحبًا بك في نوتش.",
+      "طريقة أذكى للتعلّم، صُمّمت من أجلك.",
+      "كل متعلّم مختلف، ويجب أن تكون تجربة تعلّمك كذلك.",
+      "بخرائط معرفة ذكية، ومسارات تعلّم مخصّصة، ومعلّم مدعوم بالذكاء الاصطناعي، تساعدك نوتش على فهم ما تعرفه، واكتشاف ما ينقصك، والانتقال بثقة إلى خطوتك التالية.",
+      "لتمكين الطلاب والمدرّسين والمرشدين الأكاديميين.",
+      "نوتش.",
+      "تعلّم من زاويتك."
+    ],
+    "sync": 1.03,
+    "voice": "elevenlabs:Brian - Deep, Resonant and Comforting"
+  }
+}
