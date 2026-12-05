@@ -351,3 +351,36 @@ export type PlannerItem = {
 };
 export type Planner = { timezone: string; week_start: string; generated_at: string; from: string; to: string; items: PlannerItem[] };
 export type PlannerQuery = { from?: string; to?: string; course_id?: string; view?: "all" | "attention"; limit?: number };
+
+/** Instructor view of an activity (GET/POST/PATCH /courses/{courseId}/activities). */
+export type ActivityStatus = "draft" | "published" | "archived";
+export type AssistanceMode = "standard" | "guided" | "strict";
+export type Activity = {
+  id: string;
+  course_id: string;
+  kind: ActivityKind;
+  exam_type: "midterm" | "final" | "other" | null;
+  delivery: ActivityDelivery;
+  title: Bilingual;
+  instructions: Bilingual;
+  status: ActivityStatus;
+  published_at: string | null;
+  opens_at: string | null;
+  due_at: string | null;
+  closes_at: string | null;
+  time_limit_minutes: number | null;
+  attempt_limit: number | null;
+  navigation: "free" | "sequential" | null;
+  allow_resubmission: boolean;
+  assistance_mode: AssistanceMode;
+  assistance_scope: "course" | "all_courses";
+  approved_resources: unknown[];
+  answer_release: "never" | "after_close";
+  session_key: string | null;
+  policy_version: number;
+  created_at: string;
+  updated_at: string;
+};
+export type ActivityInput = Partial<Pick<Activity,
+  "kind" | "exam_type" | "delivery" | "title" | "instructions" | "opens_at" | "due_at" | "closes_at" | "time_limit_minutes"
+  | "attempt_limit" | "navigation" | "allow_resubmission" | "assistance_mode">> & { policy_confirmed?: boolean };
