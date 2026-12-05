@@ -1,6 +1,6 @@
 "use client";
 
-import { Database, FlaskConical } from "lucide-react";
+import { FlaskConical } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "@/features/auth/account-menu";
 import { NativeSelect } from "@/features/instructor/portal/forms";
@@ -32,6 +32,7 @@ export function LiveTopbarExtras() {
 export function DataBanner({ kind }: { kind: "real" | "simulated" }) {
   const { t } = useInstructor();
   const real = kind === "real";
+  if (real) return null; // Real data is the norm now; only sample sections are marked.
   return <div role="note" data-testid={real ? "real-data-badge" : "simulated-badge"} className={cn("mb-6 flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm", real ? "border-success/30 bg-success-soft text-success-ink" : "border-ai/25 bg-ai-soft text-ai-ink")}>
     <DataChip kind={kind} />
     <span>{real
@@ -44,6 +45,6 @@ export function DataBanner({ kind }: { kind: "real" | "simulated" }) {
 export function DataChip({ kind }: { kind: "real" | "simulated" }) {
   const { t } = useInstructor();
   return kind === "real"
-    ? <span className="inline-flex items-center gap-1.5 rounded-full bg-success px-2.5 py-0.5 text-xs font-semibold text-white"><Database className="size-3" aria-hidden="true" />{t("Real data", "بيانات حقيقية")}</span>
+    ? null
     : <span className="inline-flex items-center gap-1.5 rounded-full bg-ai px-2.5 py-0.5 text-xs font-semibold text-white"><FlaskConical className="size-3" aria-hidden="true" />{t("Simulated", "محاكاة")}</span>;
 }

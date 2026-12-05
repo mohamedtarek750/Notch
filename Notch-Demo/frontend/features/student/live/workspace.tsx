@@ -126,7 +126,6 @@ export function LiveWorkspace({ children, requiredRole }: { children: React.Reac
         {!me && error ? <Button onClick={() => { setLoading(true); setError(null); setReload(n => n + 1); }}>{t("Retry", "حاول مجدداً")}</Button>
           : !me ? <LoginForm t={t} onSuccess={account => { setMe(account); setLanguage(account.preferences?.ui_language ?? language); }} />
           : <SessionContext.Provider value={{ me, setMe, language, t, text: value => value[language] }}>
-            <p className="rounded-lg border bg-card p-3 text-sm" role="status">{t("Real data", "بيانات حقيقية")}</p>
             <p className="text-sm text-muted-foreground">{me.name[language]}</p>
             {requiredRole && me.role !== requiredRole
               ? <div className="space-y-3"><p role="alert">{t("This area is not available for your role.", "هذه المساحة غير متاحة لدورك.")}</p><Link className="underline" href={homeFor(me.role)}>{t("Go to your workspace", "الانتقال إلى مساحتك")}</Link></div>
@@ -165,12 +164,10 @@ export function LiveSessionProvider({ children, requiredRole, language = "en" }:
 /** Page-level marker in the student and advisor shells: real backend data, or sample data. */
 export function DataBanner({ kind, language = "en" }: { kind: "real" | "simulated"; language?: Language }) {
   const ar = language === "ar";
-  const real = kind === "real";
-  return <div role="note" data-testid={real ? "real-data-badge" : "simulated-badge"} className={real ? "mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-success/30 bg-success-soft px-4 py-3 text-sm text-success-ink" : "mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-ai/25 bg-ai-soft px-4 py-3 text-sm text-ai-ink"}>
-    <span className={real ? "inline-flex items-center rounded-full bg-success px-2.5 py-0.5 text-xs font-semibold text-white" : "inline-flex items-center rounded-full bg-ai px-2.5 py-0.5 text-xs font-semibold text-white"}>{real ? (ar ? "بيانات حقيقية" : "Real data") : (ar ? "محاكاة" : "Simulated")}</span>
-    <span>{real
-      ? (ar ? "تعرض هذه الشاشة بيانات من خادم نوتش." : "This screen shows data from the Notch backend.")
-      : (ar ? "تستخدم هذه الشاشة بيانات تجريبية ولا تُحفظ على خادم نوتش." : "This screen uses sample data and is not saved to the Notch backend.")}</span>
+  if (kind === "real") return null; // Real data is the norm now; only sample screens are marked.
+  return <div role="note" data-testid="simulated-badge" className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-ai/25 bg-ai-soft px-4 py-3 text-sm text-ai-ink">
+    <span className="inline-flex items-center rounded-full bg-ai px-2.5 py-0.5 text-xs font-semibold text-white">{ar ? "محاكاة" : "Simulated"}</span>
+    <span>{ar ? "تستخدم هذه الشاشة بيانات تجريبية ولا تُحفظ على خادم نوتش." : "This screen uses sample data and is not saved to the Notch backend."}</span>
   </div>;
 }
 
