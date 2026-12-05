@@ -387,7 +387,7 @@ class PathView(AccountAPIView):
             objective = by_id.get(node["objective_id"])
             if objective:
                 state = states[objective.data.objectiveId]
-                row = {"objective": {"id": objective.data.objectiveId, "course_id": course_id, "title": bilingual(objective.data.title)}, "practice_available": node["objective_id"] in available, "unlocked": not bool(node["blocked_by"])}
+                row = {"objective": {"id": objective.data.objectiveId, "course_id": course_id, "title": bilingual(objective.data.title)}, "practice_available": node["objective_id"] in available}
                 row.update(mastery=state["mastery_probability"], assessed=state["status"] not in ("unassessed", "unassessable"))
                 rows.append(row)
         rendered = {node["concept_id"] for node in route["nodes"] if node["objective_id"] in by_id}
@@ -396,7 +396,7 @@ class PathView(AccountAPIView):
         result = {"objectives": rows, "unavailable_concepts": unavailable, "has_practice_questions": bool(items)}
         seen = seen_families(learner, course_id)
         fresh_objectives = {row.data.objectiveId for row in items if (row.data.familyId or row.id) not in seen}
-        candidates = [node for node in route["nodes"] if node["objective_id"] in fresh_objectives and not node["blocked_by"]]
+        candidates = [node for node in route["nodes"] if node["objective_id"] in fresh_objectives]
         next_node = next((node for node in candidates if node["status"] != "secure"), next(iter(candidates), None))
         if next_node:
             result["next"] = {"next_objective_id": next_node["objective_id"], "reason_code": "continue", "path": [node["objective_id"] for node in route["nodes"] if node["objective_id"]]}

@@ -432,7 +432,7 @@ components:
       properties:
         diagnostic_done: { type: boolean }
         next: { $ref: '#/components/schemas/Recommendation' }
-        objectives: { type: array, items: { type: object, properties: { objective: { $ref: '#/components/schemas/Objective' }, mastery: { type: number }, band: { $ref: '#/components/schemas/Band' }, unlocked: { type: boolean } } } }
+        objectives: { type: array, items: { type: object, properties: { objective: { $ref: '#/components/schemas/Objective' }, mastery: { type: number }, band: { $ref: '#/components/schemas/Band' } } } }
     CourseSettings:
       type: object
       required: [tutor_strictness]

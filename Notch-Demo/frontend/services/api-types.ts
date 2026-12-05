@@ -62,7 +62,7 @@ export type Recommendation = NonNullable<AttemptResult["recommendation"]>;
 export type Path = {
   diagnostic_done?: boolean;
   next?: Recommendation;
-  objectives?: { objective: { id: string; course_id?: string; title?: Bilingual }; mastery?: number; assessed?: boolean; practice_available?: boolean; band?: Band; unlocked?: boolean }[];
+  objectives?: { objective: { id: string; course_id?: string; title?: Bilingual }; mastery?: number; assessed?: boolean; practice_available?: boolean; band?: Band }[];
   unavailable_concepts?: { id: string; title: Bilingual }[];
   has_practice_questions?: boolean;
 };

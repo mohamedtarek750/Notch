@@ -442,7 +442,7 @@ def test_path_orders_prerequisite_before_dependent(student):
     assert response.status_code == 200
     objectives = response.data["objectives"]
     assert [row["objective"]["id"] for row in objectives] == ["obj:1", "obj:2"]
-    assert objectives[0]["unlocked"] is True and objectives[1]["unlocked"] is False
+    assert all("unlocked" not in row for row in objectives)  # nothing is locked; the route only orders
     assert response.data["next"]["next_objective_id"] == "obj:1"
 
 @pytest.mark.parametrize("endpoint", ["hints", "practice/next"])
