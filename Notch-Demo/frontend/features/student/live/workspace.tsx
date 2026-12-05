@@ -17,7 +17,7 @@ type Session = { me: Me; setMe: (me: Me) => void; language: Language; t: Transla
 export const SessionContext = createContext<Session | null>(null);
 
 const NAV: Record<Role, { href: string; en: string; ar: string }[]> = {
-  student: [{ href: "/student/st14", en: "Exam plan", ar: "خطة الامتحان" }, { href: "/student/st15", en: "Mock exam", ar: "الاختبار التجريبي" }, { href: "/student/st19", en: "Post-test", ar: "???????? ??????" }, { href: "/student/st20", en: "Survey", ar: "?????????" }, { href: "/student/courses", en: "Courses", ar: "المقررات" }, { href: "/student/chatbot", en: "Tutor", ar: "المدرّس الذكي" }],
+  student: [{ href: "/student/st14", en: "Exam plan", ar: "خطة الامتحان" }, { href: "/student/st15", en: "Mock exam", ar: "الاختبار التجريبي" }, { href: "/student/st19", en: "Post-test", ar: "الاختبار البعدي" }, { href: "/student/st20", en: "Survey", ar: "الاستبيان" }, { href: "/student/courses", en: "Courses", ar: "المقررات" }, { href: "/student/chatbot", en: "Tutor", ar: "المدرّس الذكي" }],
   instructor: [
     { href: "/instructor/approvals", en: "Review queue", ar: "قائمة المراجعة" },
     { href: "/instructor/assessments", en: "Question bank", ar: "بنك الأسئلة" },
@@ -125,7 +125,7 @@ export function LiveWorkspace({ children, requiredRole }: { children: React.Reac
         {!me && error ? <Button onClick={() => { setLoading(true); setError(null); setReload(n => n + 1); }}>{t("Retry", "حاول مجدداً")}</Button>
           : !me ? <LoginForm t={t} onSuccess={account => { setMe(account); setLanguage(account.preferences?.ui_language ?? language); }} />
           : <SessionContext.Provider value={{ me, setMe, language, t, text: value => value[language] }}>
-            <p className="rounded-lg border bg-card p-3 text-sm" role="status">{t("Real data", "?????? ?????")}</p>
+            <p className="rounded-lg border bg-card p-3 text-sm" role="status">{t("Real data", "بيانات حقيقية")}</p>
             <p className="text-sm text-muted-foreground">{me.name[language]}</p>
             {requiredRole && me.role !== requiredRole
               ? <div className="space-y-3"><p role="alert">{t("This area is not available for your role.", "هذه المساحة غير متاحة لدورك.")}</p><Link className="underline" href={homeFor(me.role)}>{t("Go to your workspace", "الانتقال إلى مساحتك")}</Link></div>
