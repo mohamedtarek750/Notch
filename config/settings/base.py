@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "apps.staff",
     "apps.knowledge",
     "apps.academics",
+    "apps.administration",
 ]
 
 MIDDLEWARE = [

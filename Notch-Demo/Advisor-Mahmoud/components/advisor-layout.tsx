@@ -22,6 +22,7 @@ import { shellArabic } from "../services/shell-language";
 import { nameOf } from "../services/language";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
+import { CurrentTermBadge } from "@/components/layout/academic-term";
 import type { Language } from "../services/advisor";
 import styles from "./advisor.module.css";
 const Locale = createContext<{
@@ -84,16 +85,19 @@ export function AdvisorLayout({ children, live = false }: { children: ReactNode;
                   <span className={styles.liveDot} />
                   {t("ACADEMIC ADVISING", "الإرشاد الأكاديمي")}
                 </span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setLang(lang === "en" ? "ar" : "en")}
-                >
-                  <Globe2 aria-hidden="true" />
-                  <span lang={lang === "en" ? "ar" : "en"}>
-                    {lang === "en" ? "العربية" : "English"}
-                  </span>
-                </Button>
+                <span className="inline-flex items-center gap-2">
+                  <CurrentTermBadge language={lang} />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setLang(lang === "en" ? "ar" : "en")}
+                  >
+                    <Globe2 aria-hidden="true" />
+                    <span lang={lang === "en" ? "ar" : "en"}>
+                      {lang === "en" ? "العربية" : "English"}
+                    </span>
+                  </Button>
+                </span>
               </div>
               <nav
                 ref={tabs}

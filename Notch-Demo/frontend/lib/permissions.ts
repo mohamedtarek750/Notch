@@ -23,6 +23,8 @@ const MATRIX: Record<Role, readonly Permission[]> = {
   instructor: ["course:view", "student-progress:view", "context:select-course", "context:select-student"],
   advisor: ["student-progress:view", "context:select-student", "context:select-course"],
   demo: ["context:select-student", "context:select-course", "demo:reset", "demo:apply-preset", "demo:tour"],
+  // The Admin Portal has no simulated permissions: the backend authorizes every admin action.
+  admin: [],
 };
 
 export function can(role: Role, permission: Permission): boolean {

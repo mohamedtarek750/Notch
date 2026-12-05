@@ -263,6 +263,19 @@ components:
         prerequisites: { type: array, items: { type: string } }
         open_enrollment: { type: boolean }
         tutor_strictness: { enum: [hints-only, hints-then-answer, answer-allowed] }
+        term:
+          description: The academic term the course belongs to (set by an administrator). Not the platform's current term.
+          oneOf: [{ $ref: '#/components/schemas/AcademicTerm' }, { type: 'null' }]
+    AcademicTerm:
+      type: object
+      required: [id, code, semester, year, name, is_current]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, examples: [fall-2026] }
+        semester: { enum: [fall, spring, summer] }
+        year: { type: integer, minimum: 2000, maximum: 2100 }
+        name: { $ref: '#/components/schemas/Bilingual' }
+        is_current: { type: boolean }
     StudyMapImport:
       type: object
       required: [terms]
@@ -698,6 +711,21 @@ paths:
         '429': { description: rate_limited }
   /auth/logout:
     post: { tags: [auth], summary: End session, responses: { '204': { description: ok } } }
+  /academic-terms/current:
+    get:
+      summary: The platform's current academic term (read-only; every signed-in user)
+      description: All four portals show this in their top bar. Administrators change it with POST /admin/terms/{id}/current.
+      responses:
+        '200':
+          description: The current term, or null when none is set.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [term]
+                properties:
+                  term: { oneOf: [{ $ref: '#/components/schemas/AcademicTerm' }, { type: 'null' }] }
+        '401': { description: Not signed in }
   /me:
     get:
       tags: [auth]

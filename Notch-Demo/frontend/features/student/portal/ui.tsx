@@ -1,4 +1,5 @@
 "use client";
+import { CourseTermTag } from "@/components/layout/academic-term";
 import { useState } from "react";
 import { pathMastery, pct, type LiveStudentCourse } from "./live-data";
 import Link from "next/link";
@@ -344,7 +345,10 @@ export function LiveCourseCard({ row, onEnroll }: { row: LiveStudentCourse; onEn
       <div className="flex flex-1 flex-col p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><BookOpen className="size-5" aria-hidden="true" /></span>
-          <span className="text-xs font-medium text-muted-foreground" dir="ltr">{course.code ?? course.id}</span>
+          <span className="flex flex-col items-end gap-1">
+            <span className="text-xs font-medium text-muted-foreground" dir="ltr">{course.code ?? course.id}</span>
+            <CourseTermTag term={course.term} language={language === "ar" ? "ar" : "en"} />
+          </span>
         </div>
         <h3 className="text-lg font-semibold leading-snug group-hover:text-primary">{title}</h3>
         {enrolled ? (

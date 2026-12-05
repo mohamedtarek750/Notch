@@ -21,7 +21,7 @@ ROLES = {"student", "instructor", "advisor"}
 AUDIT_ENTITIES = {
     "account", "course", "faculty", "major", "material", "material_version", "evidence_chunk",
     "graph_release", "question", "item", "bank", "engine_job", "advisor_note", "intervention",
-    "override", "announcement", "course_setting", "consent", "activity",
+    "override", "announcement", "course_setting", "consent", "activity", "term", "settings",
 }
 
 
@@ -59,6 +59,14 @@ def course_access(account, course_id, role=None):
         if access is None:
             raise Http404
         return access
+
+
+def create_reference_user(ref_user_id, name, external_id=None):
+    """The account service is the only writer of `users`: one new reference identity, never an update."""
+    if RefUser.objects.filter(id=ref_user_id).exists():
+        raise ValidationError({"ref_user_id": ["duplicate"]})
+    RefUser(tenant_id=require_tenant_id(), id=ref_user_id, name={"ar": name["ar"], "en": name["en"]},
+            external_id=external_id or None).save(force_insert=True)
 
 
 def _reference_identity(ref_user_id, courses):

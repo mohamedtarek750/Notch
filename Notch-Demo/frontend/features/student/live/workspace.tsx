@@ -92,7 +92,7 @@ export function LiveWorkspace({ children, requiredRole }: { children: React.Reac
   const [reload, setReload] = useState(0);
   const [loggingOut, setLoggingOut] = useState(false);
   const t: Translate = (en, ar) => language === "ar" ? ar : en;
-  const role: Role = me?.role ?? requiredRole ?? "student";
+  const role: Role = me && me.role !== "admin" ? me.role : requiredRole ?? "student";
 
   useEffect(() => {
     let active = true;

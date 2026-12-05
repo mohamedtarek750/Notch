@@ -87,11 +87,15 @@ def student_projection(student, now):
         .order_by("course_id")
         .values_list("course_id", flat=True)
     )
+    from apps.administration.terms import course_terms
+
+    course_ids = list(course_ids)
+    terms = course_terms(course_ids)
     courses = []
     activity = []
     for course_id in course_ids:
         objectives, last_active = course_projection(student.id, course_id)
-        courses.append({"course_id": course_id, "objectives": objectives})
+        courses.append({"course_id": course_id, "objectives": objectives, "term": terms.get(course_id)})
         if last_active:
             activity.append(last_active)
     last_active = max(activity, default=None)

@@ -38,6 +38,7 @@ OPENAPI_COURSE_KEYS = {
     "major_id",
     "prerequisites",
     "open_enrollment",
+    "term",
 }
 
 

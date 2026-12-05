@@ -3,13 +3,19 @@ export type Bilingual = { ar: string; en: string };
 export type Role = "student" | "instructor" | "advisor";
 export type Me = {
   id: string;
-  role: Role;
+  /** "admin" only for staff administrators without an academic membership. */
+  role: Role | "admin";
+  /** Present for Admin Portal administrators: backend-granted capabilities such as "admin.users.create". */
+  admin?: { capabilities: string[]; is_superuser: boolean };
   name: Bilingual;
   courses: { course_id: string; access_role: Role; consent: "none" | "active" | "withdrawn"; can_review?: boolean; can_publish?: boolean }[];
   preferences?: { lesson_language?: "ar" | "en" | "mixed"; presentation?: "short" | "detailed" | "steps" | "example"; ui_language?: "ar" | "en" };
   /** The consent form version POST /consent accepts. */
   consent_version?: string;
 };
+export type Semester = "fall" | "spring" | "summer";
+/** An academic term as every API returns it. Labels are built from semester and year (lib/academic-term). */
+export type AcademicTerm = { id: string; code: string; semester: Semester; year: number; name: Bilingual; is_current: boolean };
 export type Course = {
   id: string;
   code?: string;
@@ -18,6 +24,8 @@ export type Course = {
   prerequisites?: string[];
   open_enrollment?: boolean;
   tutor_strictness?: "hints-only" | "hints-then-answer" | "answer-allowed";
+  /** The term this course belongs to, set by an administrator. Not the platform's current term. */
+  term?: AcademicTerm | null;
 };
 export type Page<T> = { items: T[]; next_cursor: string | null };
 export type Major = { id: string; faculty_id?: string; name: Bilingual };
@@ -222,7 +230,7 @@ export type Readiness = {
 };
 export type SurveyAnswers = Record<"usefulness" | "trust" | "language" | "ease" | "hints" | "map" | "pace" | "recommend", number>;
 
-export type AdvisorStudentView = { student_id: string; name: Bilingual; risk: string; reasons: { kind: string; value?: number; objective_id?: string | null; label?: Bilingual | null }[]; last_active?: string | null; courses: { course_id: string; readiness?: number; objectives?: { objective_id: string; label?: Bilingual; p_mastery?: number; status?: string }[] }[]; notes: { note_id: string; course_id: string; body: string; created_at: string }[] };
+export type AdvisorStudentView = { student_id: string; name: Bilingual; risk: string; reasons: { kind: string; value?: number; objective_id?: string | null; label?: Bilingual | null }[]; last_active?: string | null; courses: { course_id: string; term?: AcademicTerm | null; readiness?: number; objectives?: { objective_id: string; label?: Bilingual; p_mastery?: number; status?: string }[] }[]; notes: { note_id: string; course_id: string; body: string; created_at: string }[] };
 
 /** T-12 learning page (D43). Bands, warning levels and actions are decided by the backend only. */
 export type EvidenceBand = "not_assessed" | "insufficient_evidence" | "developing" | "mastered";

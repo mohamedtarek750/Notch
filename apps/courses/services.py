@@ -283,15 +283,36 @@ def _visible_course_ids(repo: RecordRepository, actor: CatalogContext) -> set[st
     }
 
 
+def _course_terms(course_ids: Collection[str] | None = None) -> dict[str, Any]:
+    """Each course's academic term (apps.administration.terms is the single source)."""
+    from apps.administration import terms
+
+    return terms.course_terms(course_ids)
+
+
+def _link_new_course(course_id: str) -> None:
+    """A course created here belongs to the platform's current term; there must be one."""
+    from apps.administration import terms
+
+    try:
+        terms.link_new_course(course_id)
+    except terms.TermError as error:
+        raise CatalogError(409, error.code, error.message) from None
+
+
 def _serialize_course(
     rec: TypedRecord[CourseData],
     valid_major_ids: Collection[str],
     visible_ids: Collection[str] | None,
+    terms: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """`visible_ids` filters prerequisites so a closed course the caller cannot see is never
-    named; None means the list is the caller's own input echoed back (no stored ids)."""
+    named; None means the list is the caller's own input echoed back (no stored ids).
+    `terms` is a preloaded course_id -> term map for lists; without it the term is looked up."""
     course_id = rec.course_id or ""
     major_id = rec.data.majorId if rec.data.majorId in valid_major_ids else None
+    if terms is None:
+        terms = _course_terms([course_id])
     return {
         "id": course_id,
         "code": rec.data.code or course_id,
@@ -301,6 +322,7 @@ def _serialize_course(
             p for p in rec.data.prerequisites if visible_ids is None or p in visible_ids
         ],
         "open_enrollment": bool(rec.data.openEnrollment),
+        "term": terms.get(course_id),
     }
 
 
@@ -351,8 +373,9 @@ def catalog(
     all_courses = [c for c in repo.list_courses() if c.course_id]
     accessible = _accessible_course_ids(actor)
     open_ids = {c.course_id for c in all_courses if c.data.openEnrollment}
+    course_terms = _course_terms()
     courses = [
-        _serialize_course(c, valid_majors, accessible | open_ids)
+        _serialize_course(c, valid_majors, accessible | open_ids, course_terms)
         for c in all_courses
         if c.course_id in accessible
     ]
@@ -412,8 +435,9 @@ def list_visible_courses(
     all_courses = repo.list_courses()
     accessible = _accessible_course_ids(actor)
     visible_ids = accessible | {c.course_id for c in all_courses if c.data.openEnrollment}
+    course_terms = _course_terms()
     visible = [
-        _serialize_course(c, valid_majors, visible_ids)
+        _serialize_course(c, valid_majors, visible_ids, course_terms)
         for c in all_courses
         if c.course_id and c.course_id in visible_ids
     ]
@@ -520,6 +544,7 @@ def create_course(
                 "openEnrollment": True,
             },
         )
+        _link_new_course(course_id)
         _grant_creator_access(actor.user_id, course_id)
         audit(actor.user_id, "catalog.course_created", course_id)
         valid_majors = _valid_major_ids(repo)
@@ -631,10 +656,11 @@ def _build_study_map(
         )
     )
     grouped: dict[str, list[dict[str, Any]]] = {}
+    course_terms = _course_terms([c.course_id for c in major_courses if c.course_id])
     for c in major_courses:
         term_label = c.data.extra["term"]
         grouped.setdefault(term_label, []).append(
-            _serialize_course(c, valid_majors, visible_ids)
+            _serialize_course(c, valid_majors, visible_ids, course_terms)
         )
     return {
         "major": _serialize_major(major),
@@ -769,6 +795,7 @@ def _import_study_map_impl(
                         "openEnrollment": True,
                     },
                 )
+                _link_new_course(cid)
                 _grant_creator_access(actor.user_id, cid)
             else:
                 raw_data = to_json(existing_by_id[cid].data)

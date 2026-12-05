@@ -7,7 +7,7 @@ import { api, ApiError } from "@/services/api-client";
 import type { Course, Me } from "@/services/api-types";
 import { courseAccess } from "@/services/live-views";
 
-export type LiveCourse = { id: string; code: string; title: Course["title"]; can_review: boolean; can_publish: boolean };
+export type LiveCourse = { id: string; code: string; title: Course["title"]; can_review: boolean; can_publish: boolean; term: Course["term"] };
 type LiveSession = {
   me: Me;
   courses: LiveCourse[];
@@ -54,7 +54,7 @@ export function InstructorLiveProvider({ children }: { children: React.ReactNode
       const catalog = await allCourses();
       const courses = access.map(a => {
         const c = catalog.find(x => x.id === a.course_id);
-        return { id: a.course_id, code: c?.code ?? a.course_id, title: c?.title ?? { en: a.course_id, ar: a.course_id }, can_review: a.can_review, can_publish: a.can_publish };
+        return { id: a.course_id, code: c?.code ?? a.course_id, title: c?.title ?? { en: a.course_id, ar: a.course_id }, can_review: a.can_review, can_publish: a.can_publish, term: c?.term ?? null };
       });
       if (active) { setState({ me, courses }); setCourseId(id => id || courses[0]?.id || ""); }
     })().catch(e => {

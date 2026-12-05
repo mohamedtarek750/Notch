@@ -63,6 +63,18 @@ Open http://localhost:3000 and sign in with the password you chose:
 | `student@notch.test` | student |
 | `advisor@notch.test` | academic advisor |
 
+## Admin Portal
+
+The Admin Portal at `/admin` manages students, instructors, advisors, faculties, majors, courses, enrollments, academic terms, curricula, reports, administrators and settings. Every list and form reads and writes the live database; there is no demo data in it.
+
+Create the first administrator once (you are asked for the password; or set `NOTCH_ADMIN_PASSWORD` for the command only):
+
+```bash
+docker compose exec backend python manage.py create_admin --email admin@notch.test --name "Notch Admin"
+```
+
+Options: `--name-ar`, `--group` (`Super Admin` by default, or `Academic Admin`, `User Management Admin`), `--superuser`. Sign in at `/login`; administrators are sent to `/admin`. Further administrators are added from **Roles & Permissions**. Endpoints and permissions: [docs/backend/admin-portal.md](docs/backend/admin-portal.md).
+
 ## Everyday use
 
 | Task | Command |

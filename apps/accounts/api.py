@@ -47,17 +47,24 @@ def preferences_for(account):
 
 
 def me_for(account, *, require_active_membership=False, privacy_role=None):
+    from apps.administration.permissions import admin_profile
+
     linked_courses = set(Learner.objects.filter(account=account).values_list("course_id", flat=True))
     with tenant_context():
         member = RefMembership.objects.filter(user_id=account.ref_user_id).first()
         usable_member = member is not None and member.role in ROLES and member.active
-        if require_active_membership and not usable_member:
+        # Admin Portal access comes from staff status plus admin capabilities, never from a membership.
+        admin = admin_profile(account)
+        if require_active_membership and not usable_member and admin is None:
             raise Http404
-        role = member.role if member is not None and member.role in ROLES else privacy_role
+        role = member.role if usable_member or (member is not None and member.role in ROLES and admin is None) else privacy_role
         if role not in ROLES:
-            if not linked_courses:
+            if admin is not None:
+                role = "admin"
+            elif not linked_courses:
                 raise Http404
-            role = "student"  # Historical learner ownership is a consent-only display role.
+            else:
+                role = "student"  # Historical learner ownership is a consent-only display role.
         visible = Q(course_id__in=linked_courses)
         if usable_member:
             visible |= Q(active=True)
@@ -79,7 +86,7 @@ def me_for(account, *, require_active_membership=False, privacy_role=None):
         courses[course_id] = {"course_id": course_id, "access_role": "student",
                               "can_review": False, "can_publish": False,
                               "consent": consents.get(course_id, "none")}
-    return {
+    profile = {
         "id": str(account.pk), "role": role,
         "name": {"ar": account.display_name_ar, "en": account.display_name_en},
         "courses": [courses[key] for key in sorted(courses)],
@@ -87,6 +94,9 @@ def me_for(account, *, require_active_membership=False, privacy_role=None):
         # The form version POST /consent accepts, so the student consent screen can send it.
         "consent_version": settings.CONSENT_VERSION,
     }
+    if admin is not None:
+        profile["admin"] = admin
+    return profile
 
 
 def validated(serializer_cls, request):

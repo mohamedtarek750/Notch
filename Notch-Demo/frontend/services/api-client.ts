@@ -77,6 +77,8 @@ export function createApiClient(options: ClientOptions = {}) {
   const coursePath = (id: string) => `/courses/${encodeURIComponent(id)}`;
   const withCursor = (path: string, cursor?: string) => cursor ? `${path}?${new URLSearchParams({ cursor })}` : path;
   return {
+    /** Generic JSON call for feature modules with their own typed wrappers (the Admin Portal). */
+    request,
     login: (email: string, password: string) => request<Me>("/auth/login", "POST", { email, password }),
     logout: () => request<void>("/auth/logout", "POST"),
     me: () => request<Me>("/me"),

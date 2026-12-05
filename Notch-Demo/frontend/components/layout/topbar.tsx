@@ -4,6 +4,7 @@ import { isLiveMode } from "@/services/api-mode";
 import { LanguageControl } from "@/features/student/portal/language-control";
 import { InstructorLanguageControl } from "@/features/instructor/portal/language-control";
 import { InstructorTopbarExtras } from "@/features/instructor/dashboard/topbar-extras";
+import { AdminTopbarControls } from "@/features/admin/topbar";
 import { useShellCopy } from "@/components/layout/shell-copy";
 import Link from "next/link";
 import { ChevronRight, FlaskConical } from "lucide-react";
@@ -11,6 +12,9 @@ import { ContextControls } from "@/components/layout/context-selectors";
 import { MobileNavigation } from "@/components/layout/mobile-navigation";
 import { BrandMark } from "@/components/layout/brand";
 import { AppearanceControl } from "./appearance";
+import { CurrentTermBadge } from "./academic-term";
+import { useStudentPortal } from "@/features/student/portal/store";
+import { useInstructorPortal } from "@/features/instructor/portal/store";
 import { Badge } from "@/components/ui/badge";
 import { portalFor, routes } from "@/lib/routes";
 import type { Role } from "@/types";
@@ -39,9 +43,10 @@ export function Topbar({ role, studentWorkspace = false }: { role: Role; student
         </nav>
         {/* The Control Center has its own large context selectors. */}
         {role !== "demo" && !studentWorkspace ? <ContextControls hideLabel className="hidden w-[420px] shrink-0 xl:grid" /> : null}
-        {role === "student" && <LanguageControl />}
-        {role === "instructor" && studentWorkspace && <><InstructorLanguageControl /><InstructorTopbarExtras /></>}
+        {role === "student" && <><StudentTerm /><LanguageControl /></>}
+        {role === "instructor" && studentWorkspace && <><InstructorTerm /><InstructorLanguageControl /><InstructorTopbarExtras /></>}
         {isLiveMode() && (role === "student" || role === "advisor") && <PortalAccountMenu />}
+        {role === "admin" && <AdminTopbarControls />}
         <AppearanceControl />
         <Badge tone="ai" className="hidden sm:inline-flex" title={text("All people and outcomes are fictional and simulated")}>
           <FlaskConical aria-hidden="true" />
@@ -50,6 +55,14 @@ export function Topbar({ role, studentWorkspace = false }: { role: Role; student
       </div>
     </header>
   );
+}
+
+/** The platform's current term beside each portal's own language switch (read-only, live mode only). */
+function StudentTerm() {
+  return <CurrentTermBadge language={useStudentPortal((s) => s.language)} />;
+}
+function InstructorTerm() {
+  return <CurrentTermBadge language={useInstructorPortal((s) => s.language)} />;
 }
 
 /** Context strip below the top bar on screens narrower than 1280px. */

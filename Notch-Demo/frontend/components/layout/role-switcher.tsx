@@ -1,9 +1,10 @@
 "use client";
 import { StudentNavigation } from "@/features/student/portal/navigation";
 import { InstructorNavigation } from "@/features/instructor/portal/navigation";
+import { AdminNavigation } from "@/features/admin/navigation";
 import { useShellCopy } from "@/components/layout/shell-copy";
 import Link from "next/link";
-import { BookOpenCheck, GraduationCap, HeartHandshake, LayoutDashboard, type LucideIcon } from "lucide-react";
+import { BookOpenCheck, GraduationCap, HeartHandshake, LayoutDashboard, ShieldCheck, type LucideIcon } from "lucide-react";
 import { visiblePortals } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/types";
@@ -13,6 +14,7 @@ export const portalIcons: Record<Role, LucideIcon> = {
   student: GraduationCap,
   instructor: BookOpenCheck,
   advisor: HeartHandshake,
+  admin: ShieldCheck,
 };
 
 type Props = {
@@ -31,6 +33,7 @@ export function RoleSwitcher({ active, variant = "sidebar", onNavigate }: Props)
   const rail = variant === "sidebar";
   if (active === "student") return <StudentNavigation drawer={!rail} onNavigate={onNavigate} />;
   if (active === "instructor") return <InstructorNavigation drawer={!rail} onNavigate={onNavigate} />;
+  if (active === "admin") return <AdminNavigation drawer={!rail} onNavigate={onNavigate} />;
   return (
     <ul className="grid gap-1" role="list">
       {visiblePortals(active).map(p => {

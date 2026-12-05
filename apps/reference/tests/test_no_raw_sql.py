@@ -38,9 +38,10 @@ ALLOWED = {
         "current_tenant_id: one cursor and one SELECT current_setting; the second cursor() is the NoRawQuerySet docstring",
     ),
     "reference/records.py": (
-        counts(0, 9, 9),
+        counts(0, 10, 10),
         "create_graph_release and lock_catalog: advisory locks (2 cursors, 2 SQL); "
         "save_qb_settings and update_course: scoped UPDATEs (2 cursors, 2 SQL); "
+        "update_catalog_entry: Admin Portal UPDATE of one faculty or major record, scoped by tenant/kind/id (1 cursor, 1 SQL); "
         "remove_question_draft: scoped DELETE of a pending engine draft, D34 (1 cursor, 1 SQL); "
         "review_evidence_page: D35 UPDATE of status/review_note only, filtered by tenant/course/version/id (1 cursor, 1 SQL); "
         "publish_material_version: D36 UPDATE of status and two rights flags only, scoped by tenant/course/material (1 cursor, 1 SQL); "

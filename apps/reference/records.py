@@ -165,6 +165,22 @@ class RecordRepository:
             updated = cursor.rowcount
         return self.get_course(course_id) if updated else None
 
+    def update_catalog_entry(self, kind, record_id, raw):
+        """Admin Portal edits of a faculty or major (name, faculty link, archive flag); same rules as update_course."""
+        if kind not in {"faculty", "major"}:
+            raise ValueError("Only faculty and major entries are edited here.")
+        data = validate_record(kind, raw)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE records SET data = %s::jsonb, updated_at = now() "
+                "WHERE tenant_id = %s AND course_id IS NULL AND id = %s AND kind = %s",
+                [json.dumps(to_json(data)), require_tenant_id(), record_id, kind],
+            )
+            updated = cursor.rowcount
+        if not updated:
+            return None
+        return self.get_faculty(record_id) if kind == "faculty" else self.get_major(record_id)
+
     def get_tree_layout(self, record_id):
         row = self._rows("tree_layout", None).filter(id=record_id).first()
         return row.data if row else None

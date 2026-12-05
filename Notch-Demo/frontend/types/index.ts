@@ -5,7 +5,7 @@
 export type CourseId = "C-PY" | "C-MATH";
 
 /** Simulated role. Derived from the route segment, never from user input. */
-export type Role = "student" | "instructor" | "advisor" | "demo";
+export type Role = "student" | "instructor" | "advisor" | "admin" | "demo";
 
 export type Course = { id: CourseId; title: string; shortTitle: string };
 

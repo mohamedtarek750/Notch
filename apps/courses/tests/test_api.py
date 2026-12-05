@@ -195,7 +195,7 @@ def test_matrix_covers_every_catalog_route_and_method():
 
 # --- response shapes -------------------------------------------------------------------------
 
-COURSE_KEYS = {"id", "code", "title", "major_id", "prerequisites", "open_enrollment"}
+COURSE_KEYS = {"id", "code", "title", "major_id", "prerequisites", "open_enrollment", "term"}
 
 
 def test_create_shapes_and_audit_without_personal_data(world):

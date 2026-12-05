@@ -55,8 +55,14 @@ class Command(BaseCommand):
             repo = RecordRepository()
             existing_course = repo.get_course(course_id)
             if existing_course is None:
+                from apps.administration import terms
+
                 repo.create_course(course_id, course_data)
-                course_status = "created (unplaced, majorId=None)"
+                try:
+                    term = terms.link_new_course(course_id)
+                except terms.TermError as error:
+                    raise CommandError(error.message) from None
+                course_status = f"created (unplaced, majorId=None, term={term.code})"
             else:
                 course_status = "already present (unchanged)"
 
