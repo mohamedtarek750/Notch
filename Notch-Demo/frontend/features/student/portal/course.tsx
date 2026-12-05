@@ -1026,7 +1026,6 @@ export function LiveLectureLearning({ courseId, lectureKey }: { courseId: string
   const { t } = useStudent();
   const { me } = useLiveSession();
   const enrolled = me.courses.some((c) => c.course_id === courseId && c.access_role === "student");
-  const { name } = useLiveCourseTitle(courseId);
   const search = useSearchParams();
   const conceptParam = search.get("concept") ?? undefined;
   const viaParam = search.get("via") ?? undefined;
@@ -1039,23 +1038,16 @@ export function LiveLectureLearning({ courseId, lectureKey }: { courseId: string
     return () => { active = false; };
   }, [courseId, lectureKey, enrolled]);
   if (!enrolled) return <LiveNotEnrolled />;
-  const lectures = liveHref(courseId, "lectures");
   const ready = !lectureKey || lecture !== undefined;
   const conceptId = conceptParam ?? (objectiveParam || !lecture ? undefined : lectureStart(lecture));
-  return (
+  if (lectureKey && lecture === null && !conceptParam) return (
     <div className="space-y-5 animate-fade-in">
-      <nav aria-label={t("Breadcrumb", "مسار التنقل")} className="text-sm font-medium text-muted-foreground">
-        <Link href="/student/courses" className="hover:text-primary">{t("Courses", "المقررات")}</Link>{" / "}
-        <Link href={liveHref(courseId, "progress")} className="hover:text-primary">{name}</Link>{" / "}
-        <Link href={lectures} className="hover:text-primary">{t("Lectures", "المحاضرات")}</Link>
-        {lecture ? <>{" / "}<span className="text-foreground">{lecture.title}</span></> : null}
-      </nav>
-      <Button asChild variant="ghost" size="sm"><Link href={lectures}><ArrowLeft className="rtl:-scale-x-100" aria-hidden="true" />{t("Back to lectures", "العودة إلى المحاضرات")}</Link></Button>
-      {lectureKey && lecture === null && !conceptParam
-        ? <div className="rounded-xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">{t("This lecture is not available.", "هذه المحاضرة غير متاحة.")}</div>
-        : ready && <LearningPage courseId={courseId} conceptId={conceptId} objectiveId={conceptParam ? undefined : objectiveParam} viaId={conceptParam ? viaParam : undefined} />}
+      <Button asChild variant="ghost" size="sm"><Link href={liveHref(courseId, "lectures")}><ArrowLeft className="rtl:-scale-x-100" aria-hidden="true" />{t("Back to lectures", "العودة إلى المحاضرات")}</Link></Button>
+      <div className="rounded-xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">{t("This lecture is not available.", "هذه المحاضرة غير متاحة.")}</div>
     </div>
   );
+  return ready ? <LearningPage courseId={courseId} conceptId={conceptId} objectiveId={conceptParam ? undefined : objectiveParam} viaId={conceptParam ? viaParam : undefined}
+    lecture={lecture ? { key: lecture.key, title: lecture.title } : null} /> : <div className="h-96 animate-pulse rounded-xl bg-muted" />;
 }
 
 function LiveCourseAnnouncements({ courseId, courseName }: { courseId: string; courseName: string }) {

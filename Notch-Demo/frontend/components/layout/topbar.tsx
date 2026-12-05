@@ -48,10 +48,10 @@ export function Topbar({ role, studentWorkspace = false }: { role: Role; student
         {isLiveMode() && (role === "student" || role === "advisor") && <PortalAccountMenu />}
         {role === "admin" && <AdminTopbarControls />}
         <AppearanceControl />
-        <Badge tone="ai" className="hidden sm:inline-flex" title={text("All people and outcomes are fictional and simulated")}>
+        {!isLiveMode() && <Badge tone="ai" className="hidden sm:inline-flex" title={text("All people and outcomes are fictional and simulated")}>
           <FlaskConical aria-hidden="true" />
           {text("Demo · Simulated")}
-        </Badge>
+        </Badge>}
       </div>
     </header>
   );

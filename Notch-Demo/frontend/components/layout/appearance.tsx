@@ -30,7 +30,7 @@ function subscribe(update: () => void) {
   };
 }
 
-function selectAppearance(value: Appearance) {
+export function selectAppearance(value: Appearance) {
   applyAppearance(value);
   try {
     if (value === "dark") localStorage.removeItem(storageKey);
@@ -39,12 +39,17 @@ function selectAppearance(value: Appearance) {
   window.dispatchEvent(new Event("notch-appearance-change"));
 }
 
-export function AppearanceControl() {
-  const { text } = useShellCopy();
-  const value = useSyncExternalStore(subscribe,
-    () => document.documentElement.dataset.notchTheme ?? "dark",
+/** The current appearance ("dark" unless light was chosen), kept in sync across tabs. */
+export function useAppearance(): Appearance {
+  return useSyncExternalStore(subscribe,
+    () => (document.documentElement.dataset.notchTheme === "light" ? "light" : "dark"),
     () => "dark",
   );
+}
+
+export function AppearanceControl() {
+  const { text } = useShellCopy();
+  const value = useAppearance();
   return (
     <label title={text("Appearance")} className="relative grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
       <SunMoon className="size-5" aria-hidden="true" />

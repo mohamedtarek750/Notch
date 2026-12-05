@@ -1,4 +1,5 @@
 "use client";
+import { isLiveMode } from "@/services/api-mode";
 import { useShellCopy } from "@/components/layout/shell-copy";
 import { useState } from "react";
 import { FlaskConical, Menu } from "lucide-react";
@@ -29,7 +30,7 @@ export function MobileNavigation({ role }: { role: Role }) {
           <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-sidebar-muted">{text(role === "student" ? "Student" : role === "instructor" ? "Instructor" : role === "admin" ? "Administration" : "Workspaces")}</p>
           <RoleSwitcher active={role} variant="drawer" onNavigate={() => setOpen(false)} />
         </nav>
-        <div className="border-t border-sidebar-border p-3">
+        {!isLiveMode() && <div className="border-t border-sidebar-border p-3">
           <div className="rounded-lg bg-sidebar-accent p-3">
             <p className="flex items-center gap-2 text-xs font-semibold text-sidebar-strong">
               <FlaskConical className="size-3.5 text-primary" aria-hidden="true" />
@@ -37,7 +38,7 @@ export function MobileNavigation({ role }: { role: Role }) {
             </p>
             <p className="mt-1 text-xs leading-5">{text("Fictional students. Progress is simulated and stays in this browser.")}</p>
           </div>
-        </div>
+        </div>}
       </SheetContent>
     </Sheet>
   );

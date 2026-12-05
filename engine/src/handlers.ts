@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { deniedKeys } from "./guard";
 import { withBankInputs } from "./database";
@@ -422,6 +422,20 @@ async function pdfPages(bytes: Uint8Array): Promise<number> {
  * is recorded on the new version's metadata so Django can link the upload to it, and a lecture's
  * session type (lecture, tutorial or lab; Django resolves it, revisions keep their original's) with it.
  */
+const UPLOAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Whether a material version's stored upload still exists on the shared volume. */
+async function hasStoredOriginal(tenantId: string, versionId: string, dir: string) {
+  const row = (
+    await db.tenant(tenantId).query<{ upload_id: string | null }>(
+      "SELECT metadata->>'upload_id' AS upload_id FROM material_versions WHERE tenant_id=$1 AND id=$2",
+      [tenantId, versionId],
+    )
+  ).rows[0];
+  if (!row?.upload_id || !UPLOAD_ID.test(row.upload_id)) return false;
+  return access(join(dir, row.upload_id)).then(() => true, () => false);
+}
+
 const materialImport: Handler = async (job, { tenantId }) => {
   const p = job.payload;
   const ctx = await actor(job, tenantId, p.locale);
@@ -453,7 +467,9 @@ const materialImport: Handler = async (job, { tenantId }) => {
       : await importUmbrella(ctx, { ...common, rightsConfirmed: p.rights_confirmed, rightsReference: p.rights_reference ?? "" });
   const scoped = db.tenant(tenantId);
   await autoPublishVersion(tenantId, imported.id, job.requested_by);
-  if (imported.duplicate || imported.deduplicated)
+  // A duplicate keeps the earlier upload as its original file, unless that file is gone (for example storage
+  // that did not survive a redeploy): then this upload, with the same content, becomes the original.
+  if ((imported.duplicate || imported.deduplicated) && (await hasStoredOriginal(tenantId, imported.id, dir)))
     return {
       tokens: 0,
       result: { material_version_id: null, duplicate_of: imported.id, pages: imported.pages ?? 0, chunks: 0, ocr_pages_needed: [] },

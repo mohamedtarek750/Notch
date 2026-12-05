@@ -40,10 +40,11 @@ from apps.learning.domain.evidence import (
 )
 from apps.learning.domain.mastery import derive_objective
 from apps.learning.domain.prerequisites import hierarchy, prerequisite_walk
-from apps.learning.lectures import lecture_concepts, lecture_pages
+from apps.learning.lectures import lecture_concepts, lecture_pages, lecture_upload
 from apps.learning.models import InteractionEvent
 from apps.learning.serializers import LearningRequest
 from apps.reference.records import RecordRepository
+from apps.staff.pdf_response import original_pdf_response
 
 # The domain says `concept_support`; the API contract names that activity `explanation`.
 ACTIVITY_NAMES = {"concept_support": "explanation"}
@@ -353,3 +354,17 @@ class ExplanationView(AccountAPIView):
         load_course(course_id, learner).concept(data["objective_id"])
         event = write_event(learner, course_id, data, "explanation_shown", data["objective_id"], {**asked, "locale": locale})
         return Response({"event_id": str(event.pk), "duplicate": False}, status=201)
+
+
+class LectureDocumentView(AccountAPIView):
+    """The lecture's own PDF for an enrolled student (the Content panel of the learning page)."""
+
+    permission_classes = [IsCourseStudent]
+
+    def get(self, request, course_id, key):
+        active_learner(request.user, course_id)
+        with tenant_context():
+            upload_id = lecture_upload(course_id, key)
+        if upload_id is None:
+            raise Http404
+        return original_pdf_response(upload_id, request.headers.get("Range"))
