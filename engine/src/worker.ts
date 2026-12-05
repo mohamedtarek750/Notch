@@ -9,6 +9,8 @@ import { errors, load, type Kind } from "./schemas";
 
 export const POLL_MS = 5000;
 const kinds = Object.keys(HANDLERS) as Kind[];
+/** Kinds a person is waiting on. Their own lane keeps them from queuing behind long bank or build runs. */
+export const INTERACTIVE_KINDS: readonly Kind[] = ["tutor_answer"];
 
 export type Worker = { sql: pg.Pool; tenantId: string; model: ModelClient };
 
@@ -55,25 +57,46 @@ export async function runReady(w: Worker): Promise<number> {
   return count;
 }
 
-/** Wake on `NOTIFY engine_jobs` from Django, and poll every 5 s as the fallback. */
+/** Run every ready interactive job (tutor answers). Claims use SKIP LOCKED, so this lane and the
+ * main loop never take the same job. */
+export async function runInteractive(w: Worker): Promise<number> {
+  let count = 0;
+  for (let job = await claim(w.sql, INTERACTIVE_KINDS); job; job = await claim(w.sql, INTERACTIVE_KINDS)) {
+    await runJob(w, job);
+    count++;
+  }
+  return count;
+}
+
+/** Wake on `NOTIFY engine_jobs` from Django, and poll every 5 s as the fallback. Two lanes run side by
+ * side: the main loop (every kind, then builds and confidence) and the interactive lane (tutor answers). */
 export async function runForever(w: Worker, url: string): Promise<never> {
   const listener = new pg.Client({ connectionString: url });
   await listener.connect();
-  let wake: () => void = () => {};
-  listener.on("notification", () => wake());
+  const sleepers = new Set<() => void>();
+  listener.on("notification", () => {
+    for (const wake of [...sleepers]) wake();
+  });
   await listener.query("LISTEN engine_jobs");
-  for (;;) {
-    try {
-      await runReady(w);
-    } catch (error) {
-      console.error("engine loop error:", (error as Error)?.name ?? "error");
-    }
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, POLL_MS);
-      wake = () => {
+  const sleep = () =>
+    new Promise<void>((resolve) => {
+      const wake = () => {
         clearTimeout(timer);
+        sleepers.delete(wake);
         resolve();
       };
+      const timer = setTimeout(wake, POLL_MS);
+      sleepers.add(wake);
     });
-  }
+  const lane = async (name: string, pass: () => Promise<unknown>): Promise<never> => {
+    for (;;) {
+      try {
+        await pass();
+      } catch (error) {
+        console.error(`engine ${name} loop error:`, (error as Error)?.name ?? "error");
+      }
+      await sleep();
+    }
+  };
+  return Promise.race([lane("main", () => runReady(w)), lane("interactive", () => runInteractive(w))]);
 }

@@ -82,3 +82,9 @@ test("D23 guard finds denied keys at any depth, case-insensitively", async () =>
   ]);
   assert.deepEqual(deniedKeys({ item: { key: "a", answer: "b", feedback: {} } }), []);
 });
+
+test("tutor answers have their own lane so they never wait behind bank or build runs", async () => {
+  const { INTERACTIVE_KINDS } = await import("../src/worker");
+  assert.deepEqual([...INTERACTIVE_KINDS], ["tutor_answer"]);
+  for (const kind of INTERACTIVE_KINDS) assert.ok(KINDS.includes(kind));
+});
