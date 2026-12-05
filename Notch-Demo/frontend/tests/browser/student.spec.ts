@@ -31,10 +31,9 @@ test("first-time diagnostic, persistence, four-tab sidebar, and role isolation",
   ).toBeDisabled();
   await onboard(page);
   const sidebar = page.locator("aside").first();
-  for (const label of ["Home", "Dashboard", "Courses", "Roadmap", "Chatbot"])
-    await expect(
-      sidebar.getByRole("link", { name: label, exact: true }),
-    ).toBeVisible();
+  await expect(sidebar.getByRole("listitem").getByRole("link")).toHaveText(["Home", "Courses", "Dashboard", "Roadmap"]);
+  // The chatbot stays reachable from Home and course pages, not from the primary navigation.
+  await expect(sidebar.getByRole("link", { name: "Chatbot", exact: true })).toHaveCount(0);
   await expect(
     sidebar.getByRole("link", { name: /Instructor|Advisor/ }),
   ).toHaveCount(0);
@@ -164,15 +163,19 @@ test("drafts restore and submissions update academic pending count", async ({
     page.getByText("Your demo submission is saved and awaiting review."),
   ).toBeVisible();
   await page.goto("/student/dashboard");
+  await expect(page.getByRole("tab", { name: "Academic Planner" })).toHaveAttribute("aria-selected", "true");
+  const tasks = page.getByRole("list", { name: "Academic tasks" });
   await expect(
-    page
-      .locator('[data-slot="card"]')
-      .filter({ hasText: "Pending submissions" })
-      .first(),
-  ).toContainText("3");
-  await expect(
-    page.getByRole("link").filter({ hasText: "Functions in practice" }),
+    tasks.getByRole("link").filter({ hasText: "Functions in practice" }),
   ).toContainText("Submitted");
+  await page.getByRole("button", { name: "Due this week", exact: true }).click();
+  await expect(tasks.getByRole("link").filter({ hasText: "Functions in practice" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Submitted", exact: true }).click();
+  await expect(tasks.getByRole("link").filter({ hasText: "Functions in practice" })).toBeVisible();
+  await page.getByRole("tab", { name: "Learning Analytics" }).click();
+  await expect(page).toHaveURL(/\/student\/dashboard\?tab=analytics$/);
+  await expect(page.getByRole("heading", { name: "Mastery over time" })).toBeVisible();
+  await expect(page.getByText("Sample data")).toBeVisible();
 });
 
 test("tutor supports empty state, course-specific responses, history, and keyboard sending", async ({
@@ -218,7 +221,9 @@ test("calendar month/day selection, searchable courses, and download", async ({
     .getByRole("button", { name: "2 December, has events", exact: true })
     .click();
   await expect(
-    page.getByText("Academic writing assessment", { exact: true }),
+    page
+      .getByRole("region", { name: "Selected day" })
+      .getByText("Academic writing assessment", { exact: true }),
   ).toBeVisible();
   await page.goto("/student/courses");
   await page.getByRole("textbox", { name: "Search courses" }).fill("zzzz");

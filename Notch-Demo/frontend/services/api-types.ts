@@ -7,6 +7,8 @@ export type Me = {
   name: Bilingual;
   courses: { course_id: string; access_role: Role; consent: "none" | "active" | "withdrawn"; can_review?: boolean; can_publish?: boolean }[];
   preferences?: { lesson_language?: "ar" | "en" | "mixed"; presentation?: "short" | "detailed" | "steps" | "example"; ui_language?: "ar" | "en" };
+  /** The consent form version POST /consent accepts. */
+  consent_version?: string;
 };
 export type Course = {
   id: string;
@@ -298,3 +300,28 @@ export type Roadmap =
       levels: RoadmapLevel[];
       elective_groups: RoadmapElectiveGroup[];
     };
+
+// Student dashboard, Learning Analytics (GET /me/learning/*). Bands are the D43 evidence bands.
+export type BandCounts = Record<EvidenceBand, number>;
+export type DashboardCourse = { course_id: string; title: Bilingual; published: boolean; release_id: string | null };
+export type LearningHistory = {
+  timezone: "Africa/Cairo";
+  scope: "current_published_release";
+  courses: DashboardCourse[];
+  weeks: { week_start: string; bands: BandCounts; total: number }[];
+  insufficient_history: boolean;
+};
+export type LearningActivity = {
+  timezone: "Africa/Cairo";
+  days: { date: string; answers: number; hints: number; explanations: number; total: number }[];
+  weeks: { week_start: string; active_days: number; answers: number; hints: number; explanations: number }[];
+  active_days: number;
+};
+export type LearningOverviewCourse = DashboardCourse & {
+  bands: BandCounts;
+  total: number;
+  lectures: { key: string | null; title: string | null; session_type: string | null; bands: BandCounts; total: number }[];
+  focus: { concept_id: string; objective_id: string; label: Bilingual; evidence_band: EvidenceBand; n_evidence: number }[];
+};
+export type LearningOverview = { courses: LearningOverviewCourse[] };
+export type LearningQuery = { course_id?: string; weeks?: number };

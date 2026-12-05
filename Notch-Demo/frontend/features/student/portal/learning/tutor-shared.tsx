@@ -20,7 +20,7 @@ export function tutorFailure(e: unknown, t: Translate): string {
 }
 
 export const tutorConsent = (t: Translate) =>
-  t("Active course consent is required to use the tutor.", "يلزم وجود موافقة سارية لهذا المقرر لاستخدام المدرّس.");
+  t("Active course consent is required to use the tutor. Give it on the Consent & Privacy page.", "يلزم وجود موافقة سارية لهذا المقرر لاستخدام المدرّس. يمكنك إعطاؤها من صفحة الموافقة والخصوصية.");
 
 export const tutorBudget = (t: Translate) => t("The daily tutor budget is used up. Try again tomorrow.", "استُهلكت ميزانية المدرّس اليومية. حاول غداً.");
 
