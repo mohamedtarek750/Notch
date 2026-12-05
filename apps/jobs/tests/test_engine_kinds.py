@@ -330,6 +330,29 @@ def test_material_import_then_slide_ocr_of_the_sparse_page(course, tmp_path):
         assert c.fetchone() == ("approved",)
 
 
+def test_reuploading_a_lecture_whose_stored_file_is_gone_relinks_it(course, tmp_path):
+    pdf = synthetic_pdf([LONG_PAGE])
+    first = finished(upload(tmp_path, pdf), upload_dir=tmp_path)
+    version_id = service.job_result(first)["material_version_id"]
+    # While the original file exists, the same content is only a duplicate.
+    kept = finished(upload(tmp_path, pdf), upload_dir=tmp_path)
+    assert service.job_result(kept)["duplicate_of"] == version_id
+    with tenant_context():
+        assert RefMaterialVersion.objects.get(id=version_id).metadata["upload_id"] == first.payload["upload_id"]
+
+    with tenant_context():
+        versions = RefMaterialVersion.objects.filter(course_id=COURSE, role="instructor").count()
+    (tmp_path / first.payload["upload_id"]).unlink()  # e.g. storage lost on a redeploy
+    again = finished(upload(tmp_path, pdf), upload_dir=tmp_path)
+    assert again.status == "completed", again.error_message
+    result = service.job_result(again)
+    assert (result["material_version_id"], result["duplicate_of"]) == (version_id, None)
+    with tenant_context():
+        version = RefMaterialVersion.objects.get(id=version_id)
+        assert version.metadata["upload_id"] == again.payload["upload_id"]
+        assert RefMaterialVersion.objects.filter(course_id=COURSE, role="instructor").count() == versions
+
+
 def test_material_import_kind_comes_from_the_form_and_limits_apply(course, tmp_path):
     notes = b"# Bayes theorem\nA prior and a likelihood give the posterior probability of a class."
     umbrella = finished(upload(tmp_path, notes, kind="umbrella", file_name="notes.md", content_type="text/markdown",
