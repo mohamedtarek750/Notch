@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   BookOpen, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList,
-  Clock3, FileText, GraduationCap, PlugZap,
+  Clock3, FileText, FlaskConical, GraduationCap, Inbox, Lock,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,8 +19,9 @@ const KIND_LABEL: Record<TaskKind, readonly [string, string]> = {
   assignment: ["Assignment", "واجب"],
   quiz: ["Quiz", "اختبار قصير"],
   exam: ["Exam", "امتحان"],
+  practical: ["Practical", "عملي"],
 };
-const KIND_ICON = { assignment: FileText, quiz: ClipboardCheck, exam: GraduationCap } as const;
+const KIND_ICON = { assignment: FileText, quiz: ClipboardCheck, exam: GraduationCap, practical: FlaskConical } as const;
 const FILTER_LABEL: Record<TaskFilter, readonly [string, string]> = {
   all: ["All tasks", "كل المهام"],
   assignments: ["Assignments", "الواجبات"],
@@ -31,14 +32,15 @@ const FILTER_LABEL: Record<TaskFilter, readonly [string, string]> = {
 // Columns follow WEEK_START (Saturday).
 const WEEKDAYS = [["Sat", "س"], ["Sun", "ح"], ["Mon", "ن"], ["Tue", "ث"], ["Wed", "ر"], ["Thu", "خ"], ["Fri", "ج"]] as const;
 
-/** `source` is "demo" for labelled sample records and "unavailable" while no academic activities source exists. */
+/** `source` is "demo" for labelled sample records and "live" for published activities from GET /me/planner. */
 export function AcademicPlanner({ tasks, events, now, source }: {
   tasks: PlannerTask[];
   events: PlannerEvent[];
   now: Date;
-  source: "demo" | "unavailable";
+  source: "demo" | "live";
 }) {
-  const { t, date } = useStudent();
+  const { t, date, language } = useStudent();
+  const n = (value: number) => value.toLocaleString(language === "ar" ? "ar-EG" : "en-US");
   const today = cairoDay(now);
   const [filter, setFilter] = useState<TaskFilter>("all");
   const [course, setCourse] = useState<string>("");
@@ -62,10 +64,11 @@ export function AcademicPlanner({ tasks, events, now, source }: {
     switch (label.kind) {
       case "submitted": return <Badge tone="success"><CheckCircle2 aria-hidden="true" />{t("Submitted", "تم التسليم")}</Badge>;
       case "graded": return <Badge tone="success"><CheckCircle2 aria-hidden="true" />{t("Graded", "تم التقييم")}</Badge>;
+      case "closed": return <Badge tone="neutral"><Lock aria-hidden="true" />{t("Closed", "مغلق")}</Badge>;
       case "overdue": return <Badge tone="danger">{t("Overdue", "متأخر")}</Badge>;
       case "today": return <Badge tone="warning">{t("Due today", "يستحق اليوم")}</Badge>;
       case "tomorrow": return <Badge tone="warning">{t("Due tomorrow", "يستحق غدًا")}</Badge>;
-      default: return <Badge tone="neutral">{t(`In ${label.days} days`, label.days === 2 ? "بعد يومين" : label.days <= 10 ? `بعد ${label.days} أيام` : `بعد ${label.days} يومًا`)}</Badge>;
+      default: return <Badge tone="neutral">{t(`In ${label.days} days`, label.days === 2 ? "بعد يومين" : label.days <= 10 ? `بعد ${n(label.days)} أيام` : `بعد ${n(label.days)} يومًا`)}</Badge>;
     }
   };
 
@@ -82,13 +85,13 @@ export function AcademicPlanner({ tasks, events, now, source }: {
           </div>
           {source === "demo" && <Badge tone="outline">{t("Sample data", "بيانات تجريبية")}</Badge>}
         </div>
-        {source === "unavailable" ? (
+        {source === "live" && !tasks.length && !events.length ? (
           <div role="status" className="mt-6 flex flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
-            <PlugZap className="size-8 text-muted-foreground" aria-hidden="true" />
-            <h3 className="font-semibold">{t("No academic activities source is connected yet", "لا يوجد مصدر متصل للأنشطة الأكاديمية بعد")}</h3>
+            <Inbox className="size-8 text-muted-foreground" aria-hidden="true" />
+            <h3 className="font-semibold">{t("No assignments, quizzes or exams yet", "لا توجد واجبات أو اختبارات أو امتحانات بعد")}</h3>
             <p className="max-w-md text-sm text-muted-foreground">{t(
-              "Assignments, quizzes and exams will appear here once your institution's course records are connected. Your lectures and learning progress are in Courses.",
-              "ستظهر الواجبات والاختبارات والامتحانات هنا عند ربط سجلات المقررات في مؤسستك. تجد محاضراتك وتقدمك في التعلم داخل صفحة المقررات.",
+              "When your instructors publish academic activities in your courses, they appear here with their deadlines. Your lectures and learning progress are in Courses.",
+              "عندما ينشر أساتذتك أنشطة أكاديمية في مقرراتك، تظهر هنا مع مواعيدها. تجد محاضراتك وتقدمك في التعلم داخل صفحة المقررات.",
             )}</p>
             <Button asChild variant="outline" size="sm"><Link href="/student/courses"><BookOpen aria-hidden="true" />{t("Open courses", "افتح المقررات")}</Link></Button>
           </div>
@@ -156,7 +159,7 @@ export function AcademicPlanner({ tasks, events, now, source }: {
                 aria-label={`${date(`${day}T12:00:00+02:00`, { day: "numeric", month: "long" })}${busy ? t(", has events", "، توجد أحداث") : ""}`}
                 onClick={() => setSelected(selected === day ? null : day)}
                 className={cn("relative min-h-10 rounded-lg text-sm transition-colors", selected === day ? "bg-primary text-primary-foreground" : day === today ? "bg-secondary font-bold text-primary" : "hover:bg-muted")}>
-                {Number(day.slice(8))}
+                {n(Number(day.slice(8)))}
                 {busy && <span aria-hidden="true" className="absolute bottom-1 start-1/2 size-1 -translate-x-1/2 rounded-full bg-current" />}
               </button>
             );
@@ -198,9 +201,7 @@ export function AcademicPlanner({ tasks, events, now, source }: {
                     {status(task)}
                   </Link></li>
                 ))}
-                {!upcomingDeadlines(tasks, now).length && <li className="text-sm text-muted-foreground">{source === "unavailable"
-                  ? t("Deadlines will appear once academic activities are connected.", "ستظهر المواعيد عند ربط الأنشطة الأكاديمية.")
-                  : t("No upcoming deadlines.", "لا توجد مواعيد قادمة.")}</li>}
+                {!upcomingDeadlines(tasks, now).length && <li className="text-sm text-muted-foreground">{t("No upcoming deadlines.", "لا توجد مواعيد قادمة.")}</li>}
               </ul>
             </>
           )}

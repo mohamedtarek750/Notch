@@ -1,13 +1,18 @@
 "use client";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { BarChart3, CalendarDays } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { api } from "@/services/api-client";
 import { isLiveMode } from "@/services/api-mode";
 import { useStudent } from "@/features/student/portal/context";
 import { AcademicPlanner } from "./planner";
 import { LearningAnalytics } from "./analytics";
 import { DEMO_NOW, demoPlanner } from "./demo-planner";
+import { livePlanner } from "./live-planner";
+import { addDays, cairoDay } from "./planner-model";
 
 const TABS = [
   { id: "planner", icon: CalendarDays, label: ["Academic Planner", "المخطط الأكاديمي"] },
@@ -55,10 +60,31 @@ export function StudentDashboard() {
       <div role="tabpanel" id={`dashboard-panel-${tab}`} aria-labelledby={`dashboard-tab-${tab}`}>
         {tab === "planner"
           ? live
-            ? <AcademicPlanner tasks={[]} events={[]} now={new Date()} source="unavailable" />
+            ? <LivePlanner />
             : <AcademicPlanner tasks={demo!.tasks} events={demo!.events} now={DEMO_NOW} source="demo" />
           : <LearningAnalytics />}
       </div>
     </div>
   );
+}
+
+// The calendar can browse about four months back and eight ahead of today (the server allows 366 days).
+const PAST_DAYS = 120;
+const AHEAD_DAYS = 240;
+
+/** Published activities of the student's courses from GET /me/planner. */
+function LivePlanner() {
+  const { t } = useStudent();
+  const [state, setState] = useState<{ data?: ReturnType<typeof livePlanner>; now?: Date; error?: boolean }>({});
+  useEffect(() => {
+    let cancelled = false;
+    const today = cairoDay(new Date());
+    api.planner({ from: addDays(today, -PAST_DAYS), to: addDays(today, AHEAD_DAYS) })
+      .then(planner => { if (!cancelled) setState({ data: livePlanner(planner.items), now: new Date(planner.generated_at) }); })
+      .catch(() => { if (!cancelled) setState({ error: true }); });
+    return () => { cancelled = true; };
+  }, []);
+  if (state.error) return <Card role="alert" className="p-6 text-sm">{t("Your academic activities could not be loaded. Try again in a moment.", "تعذّر تحميل أنشطتك الأكاديمية. حاول مرة أخرى بعد قليل.")}</Card>;
+  if (!state.data) return <div className="grid gap-6 xl:grid-cols-2" aria-busy="true">{[0, 1].map(i => <Skeleton key={i} className="h-96 rounded-2xl" />)}</div>;
+  return <AcademicPlanner tasks={state.data.tasks} events={state.data.events} now={state.now!} source="live" />;
 }

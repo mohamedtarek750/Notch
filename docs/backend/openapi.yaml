@@ -36,6 +36,98 @@ components:
       description: Job accepted; poll GET /jobs/{id}
       content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } }
   schemas:
+    ActivityDates:
+      type: object
+      description: Times are UTC. closes_at later than due_at is a late window (late work accepted and flagged, no automatic penalty); null closes_at closes at due_at.
+      properties:
+        opens_at: { type: string, format: date-time, nullable: true }
+        due_at: { type: string, format: date-time, nullable: true }
+        closes_at: { type: string, format: date-time, nullable: true }
+    ActivityResource:
+      oneOf:
+        - { type: object, required: [type, source_key], additionalProperties: false, properties: { type: { enum: [material] }, source_key: { type: string } } }
+        - { type: object, required: [type, url, title], additionalProperties: false, properties: { type: { enum: [link] }, url: { type: string, pattern: '^https://' }, title: { $ref: '#/components/schemas/Bilingual' } } }
+    ActivityRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Create (kind, delivery, title required) or partial edit. Defaults: assistance_mode by kind (assignment/practical guided, quiz/exam strict);
+        assistance_scope all_courses for a strict online attempt, else course; online attempts get attempt_limit 1 and navigation free.
+        Refused: assignment with online_attempt, quiz/exam with file_submission, exam_type on a non-exam, online-only settings on other deliveries,
+        all_courses on a non-online activity, opens_at > due_at > closes_at, materials that are not this course's.
+      properties:
+        kind: { type: string, enum: [assignment, quiz, exam, practical] }
+        exam_type: { type: string, enum: [midterm, final, other], nullable: true }
+        delivery: { type: string, enum: [file_submission, online_attempt, offline] }
+        title: { $ref: '#/components/schemas/Bilingual' }
+        instructions: { type: object, properties: { ar: { type: string, maxLength: 8000 }, en: { type: string, maxLength: 8000 } } }
+        opens_at: { type: string, format: date-time, nullable: true }
+        due_at: { type: string, format: date-time, nullable: true }
+        closes_at: { type: string, format: date-time, nullable: true }
+        time_limit_minutes: { type: integer, minimum: 1, maximum: 600, nullable: true }
+        attempt_limit: { type: integer, minimum: 1, maximum: 20, nullable: true }
+        navigation: { type: string, enum: [free, sequential], nullable: true }
+        allow_resubmission: { type: boolean }
+        assistance_mode: { type: string, enum: [standard, guided, strict] }
+        assistance_scope: { type: string, enum: [course, all_courses] }
+        approved_resources: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/ActivityResource' } }
+        answer_release: { type: string, enum: [never, after_close] }
+        session_key: { type: string, nullable: true, description: A material source_key of this course (lecture or lab) }
+        policy_confirmed: { type: boolean, description: PATCH only. Required when the edit changes the policy of a published activity (409 policy_confirmation_required otherwise) }
+    Activity:
+      description: Instructor view. Each publication or confirmed policy change appends an immutable policy version (policy_version).
+      allOf:
+        - $ref: '#/components/schemas/ActivityRequest'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            course_id: { type: string }
+            status: { type: string, enum: [draft, published, archived] }
+            published_at: { type: string, format: date-time, nullable: true }
+            policy_version: { type: integer, minimum: 0 }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    StudentActivity:
+      description: Published activities only. availability and late_until are derived from the dates at request time; submission and attempt status arrive with later increments.
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        course_id: { type: string }
+        kind: { type: string, enum: [assignment, quiz, exam, practical] }
+        exam_type: { type: string, nullable: true }
+        delivery: { type: string, enum: [file_submission, online_attempt, offline] }
+        title: { $ref: '#/components/schemas/Bilingual' }
+        opens_at: { type: string, format: date-time, nullable: true }
+        due_at: { type: string, format: date-time }
+        closes_at: { type: string, format: date-time, description: Effective closing time (due_at when no late window) }
+        availability: { type: string, enum: [upcoming, open, late, closed] }
+        late_until: { type: string, format: date-time, nullable: true }
+        time_limit_minutes: { type: integer, nullable: true }
+        attempt_limit: { type: integer, nullable: true }
+        assistance_mode: { type: string, enum: [standard, guided, strict] }
+        instructions: { type: object, description: Detail only }
+        navigation: { type: string, nullable: true, description: Detail only }
+        allow_resubmission: { type: boolean, description: Detail only }
+        approved_resources: { type: array, items: { $ref: '#/components/schemas/ActivityResource' }, description: Detail only }
+        session_key: { type: string, nullable: true, description: Detail only }
+    Planner:
+      type: object
+      properties:
+        timezone: { type: string, example: Africa/Cairo }
+        week_start: { type: string, example: saturday }
+        generated_at: { type: string, format: date-time }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        items:
+          type: array
+          description: Late work first, then by due time. Offline activities are schedule entries (actionable false).
+          items:
+            allOf:
+              - $ref: '#/components/schemas/StudentActivity'
+              - type: object
+                properties:
+                  course: { type: object, properties: { id: { type: string }, title: { $ref: '#/components/schemas/Bilingual' } } }
+                  actionable: { type: boolean }
     BandCounts:
       description: Concepts per D43 evidence band (derive_objective + evidence_band; no other formula)
       type: object
@@ -642,6 +734,45 @@ paths:
       summary: Student dashboard - current bands per course and lecture, and concepts to practise (weeks is accepted and ignored)
       parameters: [{ name: course_id, in: query, schema: { type: string } }, { name: weeks, in: query, schema: { type: integer, minimum: 1, maximum: 26, default: 8 } }]
       responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/LearningOverview' } } } }, '400': { $ref: '#/components/responses/ValidationError' }, '404': { $ref: '#/components/responses/NotFound' } }
+  /courses/{courseId}/activities:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get:
+      tags: [academics]
+      summary: Course activities. Instructors see every status; enrolled students see published ones only (StudentActivity)
+      parameters: [{ name: kind, in: query, schema: { type: string } }, { name: status, in: query, schema: { type: string }, description: Instructors only }, { name: group, in: query, schema: { type: string, enum: [assignments, assessments] } }, { $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/Cursor' }]
+      responses: { '200': { description: "{items, next_cursor}" }, '400': { $ref: '#/components/responses/ValidationError' }, '404': { $ref: '#/components/responses/NotFound' } }
+    post:
+      tags: [academics]
+      summary: Create a draft (course instructor)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ActivityRequest' } } } }
+      responses: { '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/Activity' } } } }, '400': { $ref: '#/components/responses/ValidationError' }, '404': { $ref: '#/components/responses/NotFound' } }
+  /courses/{courseId}/activities/{activityId}:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: activityId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get: { tags: [academics], summary: One activity (Activity for instructors, StudentActivity with details for students; drafts are 404 to students), responses: { '200': { description: ok }, '404': { $ref: '#/components/responses/NotFound' } } }
+    patch:
+      tags: [academics]
+      summary: Edit (course instructor). Kind and delivery change only while a draft; archived activities are read-only
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ActivityRequest' } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Activity' } } } }, '400': { $ref: '#/components/responses/ValidationError' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { description: "activity_archived / published_locked / policy_confirmation_required", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } } }
+  /courses/{courseId}/activities/{activityId}/publish:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: activityId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [academics]
+      summary: Publish a draft (can_publish). Requires policy_confirmed true and a due_at; appends a policy version
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [policy_confirmed], additionalProperties: false, properties: { policy_confirmed: { type: boolean } } } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Activity' } } } }, '400': { $ref: '#/components/responses/ValidationError' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { description: not_a_draft, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } } }
+  /courses/{courseId}/activities/{activityId}/unpublish:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: activityId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post: { tags: [academics], summary: Published back to draft (can_publish), responses: { '200': { description: ok }, '404': { $ref: '#/components/responses/NotFound' }, '409': { description: invalid_transition } } }
+  /courses/{courseId}/activities/{activityId}/archive:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: activityId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post: { tags: [academics], summary: Archive a draft or published activity (can_publish; final), responses: { '200': { description: ok }, '404': { $ref: '#/components/responses/NotFound' }, '409': { description: invalid_transition } } }
+  /me/planner:
+    get:
+      tags: [academics]
+      summary: Student planner - published activities of the caller's active courses, due within [from, to] Cairo days (default 30 days back to 120 ahead, at most 366)
+      parameters: [{ name: from, in: query, schema: { type: string, format: date } }, { name: to, in: query, schema: { type: string, format: date } }, { name: course_id, in: query, schema: { type: string } }, { name: view, in: query, schema: { type: string, enum: [all, attention], default: all }, description: attention keeps open and late actionable work }, { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 200 } }]
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Planner' } } } }, '400': { $ref: '#/components/responses/ValidationError' }, '404': { $ref: '#/components/responses/NotFound' } }
   /consent:
     post:
       tags: [auth]

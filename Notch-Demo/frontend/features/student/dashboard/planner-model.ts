@@ -7,9 +7,10 @@ export const TIMEZONE = "Africa/Cairo";
 export const WEEK_START = 6;
 const weekIndex = (utcDay: number) => (utcDay - WEEK_START + 7) % 7;
 
-export type TaskKind = "assignment" | "quiz" | "exam";
-/** Status as the authoritative record states it. Overdue is derived from the deadline, never stored. */
-export type TaskRecordStatus = "pending" | "submitted" | "graded";
+export type TaskKind = "assignment" | "quiz" | "exam" | "practical";
+/** Status as the authoritative record states it. Overdue is derived from the deadline, never stored.
+ * "closed": the deadline and any late window have passed; submission tracking is not connected yet. */
+export type TaskRecordStatus = "pending" | "submitted" | "graded" | "closed";
 export type TaskStatus = TaskRecordStatus | "overdue";
 
 export type PlannerTask = {
@@ -66,7 +67,7 @@ export function weekOf(day: string): { start: string; end: string } {
   return { start, end: addDays(start, 6) };
 }
 
-export const isDone = (task: PlannerTask) => task.status !== "pending";
+export const isDone = (task: PlannerTask) => task.status === "submitted" || task.status === "graded";
 
 export function taskStatus(task: PlannerTask, now: Date): TaskStatus {
   if (task.status === "pending" && new Date(task.due).getTime() < now.getTime()) return "overdue";
@@ -74,7 +75,7 @@ export function taskStatus(task: PlannerTask, now: Date): TaskStatus {
 }
 
 export type DueLabel =
-  | { kind: "overdue" | "today" | "tomorrow" | "submitted" | "graded" }
+  | { kind: "overdue" | "today" | "tomorrow" | "submitted" | "graded" | "closed" }
   | { kind: "days"; days: number };
 
 /** What the student needs to know about a deadline, counted in Cairo calendar days. */
@@ -92,21 +93,21 @@ export function filterTasks(tasks: readonly PlannerTask[], filter: TaskFilter, c
   return tasks.filter(task => {
     if (courseId && task.courseId !== courseId) return false;
     switch (filter) {
-      case "assignments": return task.kind === "assignment";
-      case "assessments": return task.kind !== "assignment";
+      case "assignments": return task.kind === "assignment" || task.kind === "practical";
+      case "assessments": return task.kind === "quiz" || task.kind === "exam";
       case "submitted": return isDone(task);
       case "week": {
         const day = cairoDay(task.due);
-        return !isDone(task) && day >= week.start && day <= week.end;
+        return task.status === "pending" && day >= week.start && day <= week.end;
       }
       default: return true;
     }
   });
 }
 
-/** Overdue work first, then the nearest deadlines; completed work keeps its place at the end. */
+/** Overdue work first, then the nearest deadlines; completed and closed work keeps its place at the end. */
 export function sortTasks(tasks: readonly PlannerTask[], now: Date): PlannerTask[] {
-  const rank = (task: PlannerTask) => ({ overdue: 0, pending: 1, submitted: 2, graded: 2 })[taskStatus(task, now)];
+  const rank = (task: PlannerTask) => ({ overdue: 0, pending: 1, submitted: 2, graded: 2, closed: 2 })[taskStatus(task, now)];
   return [...tasks].sort((a, b) => rank(a) - rank(b) || a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
 }
 

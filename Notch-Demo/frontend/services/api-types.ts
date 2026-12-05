@@ -325,3 +325,29 @@ export type LearningOverviewCourse = DashboardCourse & {
 };
 export type LearningOverview = { courses: LearningOverviewCourse[] };
 export type LearningQuery = { course_id?: string; weeks?: number };
+
+/** GET /me/planner: published academic activities of the student's active courses (apps/academics). */
+export type ActivityKind = "assignment" | "quiz" | "exam" | "practical";
+export type ActivityDelivery = "file_submission" | "online_attempt" | "offline";
+export type ActivityAvailability = "upcoming" | "open" | "late" | "closed";
+export type PlannerItem = {
+  id: string;
+  course_id: string;
+  course: { id: string; title: Bilingual | null };
+  kind: ActivityKind;
+  exam_type: "midterm" | "final" | "other" | null;
+  delivery: ActivityDelivery;
+  title: Bilingual;
+  opens_at: string | null;
+  due_at: string;
+  /** Effective closing time: `due_at` when no late window. */
+  closes_at: string;
+  availability: ActivityAvailability;
+  late_until: string | null;
+  time_limit_minutes: number | null;
+  attempt_limit: number | null;
+  assistance_mode: "standard" | "guided" | "strict";
+  actionable: boolean;
+};
+export type Planner = { timezone: string; week_start: string; generated_at: string; from: string; to: string; items: PlannerItem[] };
+export type PlannerQuery = { from?: string; to?: string; course_id?: string; view?: "all" | "attention"; limit?: number };

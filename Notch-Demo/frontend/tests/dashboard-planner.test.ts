@@ -71,3 +71,20 @@ test("month grid starts on Saturday and day lookup uses Cairo days", () => {
   const found = onDay("2026-11-25", [task("x", "2026-11-24T23:30:00+02:00"), task("y", "2026-11-24T22:30:00Z")], []);
   assert.deepEqual(found.tasks.map(t => t.id), ["y"]);
 });
+
+test("closed work is neither due, submitted nor upcoming, and practicals count as assignments", () => {
+  const tasks = [
+    task("closed", "2026-11-20T10:00:00+02:00", { status: "closed" }),
+    task("lab", "2026-11-26T10:00:00+02:00", { kind: "practical" }),
+    task("quiz", "2026-11-26T11:00:00+02:00", { kind: "quiz" }),
+  ];
+  const ids = (list: PlannerTask[]) => list.map(t => t.id).sort();
+  assert.deepEqual(dueLabel(tasks[0], now), { kind: "closed" });
+  assert.equal(taskStatus(tasks[0], now), "closed");
+  assert.deepEqual(ids(filterTasks(tasks, "submitted", null, now)), []);
+  assert.deepEqual(ids(filterTasks(tasks, "assignments", null, now)), ["closed", "lab"]);
+  assert.deepEqual(ids(filterTasks(tasks, "assessments", null, now)), ["quiz"]);
+  assert.deepEqual(ids(filterTasks(tasks, "week", null, now)), ["lab", "quiz"]);
+  assert.deepEqual(sortTasks(tasks, now).map(t => t.id), ["lab", "quiz", "closed"]);
+  assert.deepEqual(upcomingDeadlines(tasks, now).map(t => t.id), ["lab", "quiz"]);
+});
