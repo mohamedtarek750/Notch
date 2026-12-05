@@ -17,7 +17,7 @@ type Session = { me: Me; setMe: (me: Me) => void; language: Language; t: Transla
 export const SessionContext = createContext<Session | null>(null);
 
 const NAV: Record<Role, { href: string; en: string; ar: string }[]> = {
-  student: [{ href: "/student/st14", en: "Exam plan", ar: "خطة الامتحان" }, { href: "/student/st15", en: "Mock exam", ar: "الاختبار التجريبي" }, { href: "/student/st19", en: "Post-test", ar: "الاختبار البعدي" }, { href: "/student/st20", en: "Survey", ar: "الاستبيان" }, { href: "/student/courses", en: "Courses", ar: "المقررات" }, { href: "/student/chatbot", en: "Tutor", ar: "المدرّس الذكي" }],
+  student: [{ href: "/student/st14", en: "Exam plan", ar: "خطة الامتحان" }, { href: "/student/st15", en: "Mock exam", ar: "الاختبار التجريبي" }, { href: "/student/st19", en: "Post-test", ar: "الاختبار البعدي" }, { href: "/student/st20", en: "Survey", ar: "الاستبيان" }, { href: "/student/courses", en: "Courses", ar: "المقررات" }, { href: "/student/chatbot", en: "Tutor", ar: "المدرّس الذكي" }, { href: "/student/st2", en: "Consent & Privacy", ar: "الموافقة والخصوصية" }],
   instructor: [
     { href: "/instructor/approvals", en: "Review queue", ar: "قائمة المراجعة" },
     { href: "/instructor/assessments", en: "Question bank", ar: "بنك الأسئلة" },
@@ -37,7 +37,7 @@ export function ApiFeedback({ error, t }: { error: unknown; t: Translate }) {
   if (!error) return null;
   const message = error instanceof ApiError
     ? error.code === "consent_required"
-      ? t("Course consent is required before practice. Contact your course team to complete consent.", "موافقة المشاركة في المقرر مطلوبة قبل التدريب. تواصل مع فريق المقرر لإتمام الموافقة.")
+      ? t("Course consent is required before practice. Give it on the Consent & Privacy page.", "موافقة المشاركة في المقرر مطلوبة قبل التدريب. يمكنك إعطاؤها من صفحة الموافقة والخصوصية.")
       : error.code === "no_practice_questions" || error.code === "not_published"
         ? t("No practice questions have been published for this selection yet.", "لم تُنشر أسئلة تدريب لهذا الاختيار بعد.")
       : error.code === "practice_exhausted"
@@ -53,6 +53,7 @@ export function ApiFeedback({ error, t }: { error: unknown; t: Translate }) {
   return <div role="alert" className="rounded-xl border border-danger bg-danger-soft p-4 text-danger-ink">
     <p>{message}</p>
     {error instanceof ApiError && error.status === 401 && error.code !== "invalid_credentials" && <Link className="mt-2 inline-block underline" href="/login">{t("Sign in", "تسجيل الدخول")}</Link>}
+    {error instanceof ApiError && error.code === "consent_required" && <Link className="mt-2 inline-block underline" href="/student/st2">{t("Open Consent & Privacy", "فتح صفحة الموافقة والخصوصية")}</Link>}
   </div>;
 }
 
@@ -174,7 +175,7 @@ export function DataBanner({ kind, language = "en" }: { kind: "real" | "simulate
 }
 
 /** Student routes that read the Notch backend in live mode; every other student screen keeps sample data. */
-const STUDENT_LIVE = [/^\/student$/, /^\/student\/courses$/, /^\/student\/courses\/[^/]+(?:\/(?:practice|path|progress|announcements|lectures(?:\/[^/]+)?))?$/, /^\/student\/st9$/, /^\/student\/chatbot$/, /^\/student\/roadmap$/, /^\/student\/st(3|14|15|18|19|20)$/];
+const STUDENT_LIVE = [/^\/student$/, /^\/student\/courses$/, /^\/student\/courses\/[^/]+(?:\/(?:practice|path|progress|announcements|lectures(?:\/[^/]+)?))?$/, /^\/student\/st9$/, /^\/student\/chatbot$/, /^\/student\/roadmap$/, /^\/student\/st(2|3|14|15|18|19|20)$/];
 
 /** Live mode keeps the Notch student portal shell and adds a Real data or Simulated banner per screen. */
 export function StudentModeLayout({ children }: { children: React.ReactNode }) {

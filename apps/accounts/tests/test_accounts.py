@@ -648,3 +648,12 @@ def test_no_registration_or_password_reset_routes():
     client = Client()
     for suffix in ("register", "invite", "reset", "password-reset"):
         assert client.post(f"/api/v1/auth/{suffix}").status_code == 404
+
+
+def test_me_exposes_the_consent_version_the_consent_endpoint_accepts(identities):
+    client = client_for(identities["student"])
+    version = client.get("/api/v1/me").json()["consent_version"]
+    assert version == settings.CONSENT_VERSION
+    response = client.post("/api/v1/consent", {"course_id": "T03-A", "action": "accept", "form_version": version}, format="json")
+    assert response.status_code == 200
+    assert {row["course_id"]: row["consent"] for row in response.json()["courses"]}["T03-A"] == "active"

@@ -96,6 +96,7 @@ components:
               can_publish: { type: boolean }
               consent: { enum: [none, active, withdrawn] }
         preferences: { $ref: '#/components/schemas/Preferences' }
+        consent_version: { type: string, description: The consent form version POST /consent accepts. }
     Preferences:
       type: object
       additionalProperties: false

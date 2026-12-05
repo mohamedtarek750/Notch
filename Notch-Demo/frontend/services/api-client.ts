@@ -69,6 +69,8 @@ export function createApiClient(options: ClientOptions = {}) {
     faculties: () => request<Faculty[]>("/catalog/faculties"),
     studyMap: (majorId: string) => request<StudyMap>(`/catalog/majors/${encodeURIComponent(majorId)}/study-map`),
     enroll: (courseId: string) => request<Me>(`${coursePath(courseId)}/enroll`, "POST"),
+    consent: (courseId: string, action: "accept" | "withdraw", formVersion: string) =>
+      request<Me>("/consent", "POST", { course_id: courseId, action, form_version: formVersion }),
     next: (courseId: string, input: PracticeRequest = {}) => request<Item>(`${coursePath(courseId)}/practice/next`, "POST", { objective_id: input.objective_id, kind: input.kind }),
     attempt: (courseId: string, input: AttemptRequest) => request<AttemptResult>(`${coursePath(courseId)}/attempts`, "POST", {
       delivery_id: input.delivery_id, client_sequence: input.client_sequence,

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.db.models import Q
 from django.http import Http404
@@ -83,6 +84,8 @@ def me_for(account, *, require_active_membership=False, privacy_role=None):
         "name": {"ar": account.display_name_ar, "en": account.display_name_en},
         "courses": [courses[key] for key in sorted(courses)],
         "preferences": preferences_for(account),
+        # The form version POST /consent accepts, so the student consent screen can send it.
+        "consent_version": settings.CONSENT_VERSION,
     }
 
 

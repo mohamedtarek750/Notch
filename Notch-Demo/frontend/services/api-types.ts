@@ -7,6 +7,8 @@ export type Me = {
   name: Bilingual;
   courses: { course_id: string; access_role: Role; consent: "none" | "active" | "withdrawn"; can_review?: boolean; can_publish?: boolean }[];
   preferences?: { lesson_language?: "ar" | "en" | "mixed"; presentation?: "short" | "detailed" | "steps" | "example"; ui_language?: "ar" | "en" };
+  /** The consent form version POST /consent accepts. */
+  consent_version?: string;
 };
 export type Course = {
   id: string;
