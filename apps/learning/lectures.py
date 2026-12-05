@@ -50,3 +50,12 @@ def lecture_concepts(concepts, pages):
         key, title, kind = page
         lectures.setdefault(key, {"key": key, "title": title, "session_type": kind, "concept_ids": []})["concept_ids"].append(concept.id)
     return sorted(lectures.values(), key=lambda lecture: _title_key(lecture["title"]))
+
+
+def lecture_upload(course_id, key):
+    """The stored upload id of a lecture's current instructor file (its source key), or None. Needs tenant_context()."""
+    metadata = RefMaterialVersion.objects.filter(
+        course_id=course_id, role="instructor", current_version=True, source_key=key,
+    ).values_list("metadata", flat=True).first()
+    upload_id = (metadata or {}).get("upload_id")
+    return upload_id if isinstance(upload_id, str) else None

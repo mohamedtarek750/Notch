@@ -12,7 +12,7 @@ import { TUTOR_REFUSAL, UI } from "./strings";
 import { StylePicker, tutorBudget, tutorConsent, tutorFailure } from "./tutor-shared";
 import { useLearningSession as useLiveSession } from "./session";
 
-const preferredStyle: Record<NonNullable<NonNullable<Me["preferences"]>["presentation"]>, TutorStyle> = {
+export const preferredStyle: Record<NonNullable<NonNullable<Me["preferences"]>["presentation"]>, TutorStyle> = {
   short: "summary",
   steps: "step_by_step",
   example: "worked_example",
@@ -24,8 +24,10 @@ const preferredStyle: Record<NonNullable<NonNullable<Me["preferences"]>["present
  * (POST learning/explanations); later ones for the same objective are marked `regenerated`.
  * Answers live in component memory only (D13).
  */
-export function ConceptExplanation({ courseId, concept, disabled, contextual = false }: {
+export function ConceptExplanation({ courseId, concept, disabled, contextual = false, style: chosenStyle }: {
   courseId: string; concept: ConceptState; disabled?: boolean; contextual?: boolean;
+  /** Set by the page (its Personalize menu): the style picker is then not shown here. */
+  style?: TutorStyle;
 }) {
   const { me, t, tp, text, language } = useLiveSession();
   const id = useId();
@@ -33,7 +35,7 @@ export function ConceptExplanation({ courseId, concept, disabled, contextual = f
   const [question, setQuestion] = useState("");
   const [styleOverride, setStyle] = useState<TutorStyle>();
   const presentation = me.preferences?.presentation;
-  const style = styleOverride ?? (presentation ? preferredStyle[presentation] : "default");
+  const style = chosenStyle ?? styleOverride ?? (presentation ? preferredStyle[presentation] : "default");
   const [answer, setAnswer] = useState<TutorAnswer | null>(null);
   const [shown, setShown] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -89,7 +91,7 @@ export function ConceptExplanation({ courseId, concept, disabled, contextual = f
         onChange={event => setQuestion(event.target.value)} disabled={busy || disabled} />
     </div>}
     <div className="flex flex-wrap items-end gap-3">
-      <StylePicker id={`${id}-style`} value={style} onChange={setStyle} tp={tp} disabled={busy} />
+      {!chosenStyle && <StylePicker id={`${id}-style`} value={style} onChange={setStyle} tp={tp} disabled={busy} />}
       <Button onClick={explain} disabled={busy || disabled || (contextual && !question.trim())} variant={answer ? "outline" : "default"}>
         {answer ? <RefreshCw aria-hidden="true" /> : <Sparkles aria-hidden="true" />}{contextual ? t("Send question", "أرسل السؤال") : answer ? tp(UI.another) : tp(UI.explain)}
       </Button>

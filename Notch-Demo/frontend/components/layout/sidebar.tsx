@@ -1,4 +1,5 @@
 "use client";
+import { isLiveMode } from "@/services/api-mode";
 import { useShellCopy } from "@/components/layout/shell-copy";
 import Link from "next/link";
 import { FlaskConical, PanelLeftClose, PanelLeftOpen } from "lucide-react";
@@ -36,13 +37,13 @@ export function Sidebar({ role }: { role: Role }) {
       </nav>
 
       <div className="shrink-0 border-t border-sidebar-border p-3">
-        <div className="rounded-lg bg-sidebar-accent p-3 md:max-lg:hidden lg:group-data-[collapsed=true]/sidebar:hidden">
+        {!isLiveMode() && <div className="rounded-lg bg-sidebar-accent p-3 md:max-lg:hidden lg:group-data-[collapsed=true]/sidebar:hidden">
           <p className="flex items-center gap-2 text-xs font-semibold text-sidebar-strong">
             <FlaskConical className="size-3.5 text-primary" aria-hidden="true" />
             {text("Simulation mode")}
           </p>
           <p className="mt-1 text-xs leading-5 text-sidebar-foreground">{text("Fictional students. Progress is simulated and stays in this browser.")}</p>
-        </div>
+        </div>}
         <button
           type="button"
           onClick={toggle}
