@@ -906,6 +906,9 @@ paths:
   /courses/{courseId}/learning/structure:
     parameters: [{ $ref: '#/components/parameters/CourseId' }]
     get: { tags: [learning], summary: "Lectures, concepts and sub-concepts of the published graph with the learner evidence band and state (D43)", responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/LearningStructure' } } } }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' } } }
+  /courses/{courseId}/lectures/{key}/document:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: key, in: path, required: true, schema: { type: string }, description: "Lecture key from learning/structure" }]
+    get: { tags: [learning], summary: "The lecture's current PDF for an enrolled student; supports a single byte range", responses: { '200': { description: ok, content: { application/pdf: { schema: { type: string, format: binary } } } }, '206': { description: partial content }, '404': { $ref: '#/components/responses/NotFound' } } }
   /courses/{courseId}/learning/readiness:
     parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: objective_id, in: query, required: true, schema: { type: string } }]
     get: { tags: [learning], summary: "Prerequisite readiness for one concept: direct and indirect prerequisites (depth 2), warning level, recommended action. Learning is never blocked (can_proceed is always true)", responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/PrerequisiteReadiness' } } } }, '400': { $ref: '#/components/responses/ValidationError' }, '404': { $ref: '#/components/responses/NotFound' } } }

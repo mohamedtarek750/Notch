@@ -1,0 +1,79 @@
+/* The lecture learning page: the three-panel design of the personalized learning preview, on live course data. */
+.shell{height:calc(100dvh - 128px);min-height:560px;display:flex;flex-direction:column;gap:8px;color:var(--notch-ink)}
+.topline{height:44px;flex:none;display:flex;align-items:center;gap:20px;font-size:13px;color:var(--notch-muted)}
+.topline span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.topline a{color:var(--notch-ink);font-weight:650;text-decoration:none;white-space:nowrap}
+.topline button,.learningBar button,.popover button,.actions button,.bottomNav button,.docControls button,.docControls a,.roadmapAction{border:1px solid var(--notch-line);border-radius:9px;padding:8px 12px;background:var(--notch-surface);color:var(--notch-ink);cursor:pointer;text-decoration:none;font:inherit}
+.columns{flex:1;min-height:0;display:grid;grid-template-columns:minmax(210px,22%) minmax(0,1fr) minmax(270px,29%);border:1px solid var(--notch-line);border-radius:18px;background:var(--notch-surface);overflow:hidden;box-shadow:var(--notch-shadow-small)}
+.columns>*{min-width:0;min-height:0;overflow-y:auto;scrollbar-width:thin}.columns>*+*{border-inline-start:1px solid var(--notch-line)}
+.roadmap{padding:22px 18px;background:var(--notch-surface)}
+.roadmap small,.eyebrow{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--notch-accent-text);text-transform:uppercase}
+.roadmap h2{font-size:19px;line-height:1.25;margin:10px 0 18px}
+.roadmap progress{width:100%;height:7px;accent-color:var(--notch-primary)}
+.progress{font-size:12px;color:var(--notch-muted);margin:8px 0 18px}
+.roadmap details{border-top:1px solid var(--notch-line);padding:14px 0}
+.roadmap .single{margin:0;padding:4px 0;border-top:1px solid var(--notch-line)}.roadmap .single+.single{border-top:0}.roadmap details+.single{margin-top:0}.roadmap summary{font-weight:700;cursor:pointer}
+.roadmap ol{list-style:none;padding:0;padding-inline-start:8px;margin:9px 0}
+.roadmap li button{display:flex;gap:6px;width:100%;padding:9px 8px;border:0;border-radius:8px;background:transparent;color:var(--notch-muted);font:inherit;font-size:14px;text-align:start;cursor:pointer}
+.roadmap li button:hover{background:var(--notch-subtle);color:var(--notch-ink)}
+.roadmap li button[aria-current]{background:var(--notch-accent-soft);color:var(--notch-accent-text);font-weight:650}
+.roadmap li button[data-done]{color:var(--notch-ink)}
+.learning{position:relative;background:var(--notch-canvas)}
+.learningBar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 22px;border-bottom:1px solid var(--notch-line);background:var(--notch-surface);font-size:12px;color:var(--notch-muted)}
+.learningBar span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lesson{max-width:780px;margin:auto;padding:24px clamp(20px,3vw,44px) 20px}
+.lesson h1{font-size:clamp(25px,2.2vw,34px);letter-spacing:-.025em;line-height:1.2;margin:5px 0 10px}
+.lead{font-size:16px;line-height:1.5;color:var(--notch-muted);margin:0 0 20px}
+.lead button{border:0;background:none;padding:0;color:var(--notch-accent-text);font:inherit;text-decoration:underline;cursor:pointer}
+.card,.check{border:1px solid var(--notch-line);border-radius:14px;padding:17px;background:var(--notch-surface);margin:15px 0}
+.card h2,.check h2{margin:0 0 8px;font-size:19px}
+.notice,.warning{border-radius:9px;padding:10px 12px;background:var(--notch-info-soft);font-size:13px;margin:12px 0}.warning{background:var(--notch-warning-soft)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.actions button:disabled,.bottomNav button:disabled{opacity:.45;cursor:default}
+.actions .primary{background:var(--notch-primary);color:var(--notch-on-primary);border-color:transparent}
+.bottomNav{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--notch-line);margin-top:22px;padding-top:14px;font-size:12px;color:var(--notch-muted)}
+.bottomNav span{text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.popover{position:absolute;z-index:5;top:58px;inset-inline-end:18px;width:min(320px,calc(100% - 36px));padding:16px;border:1px solid var(--notch-line);border-radius:13px;background:var(--notch-raised);box-shadow:var(--notch-shadow-overlay)}
+.popover h2{font-size:18px;margin:0}.popover p{font-size:12px;color:var(--notch-muted)}.popover label{display:block;font-size:13px;margin:12px 0}
+.popover select{display:block;width:100%;margin-top:5px;padding:9px;border:1px solid var(--notch-line);border-radius:8px;background:var(--notch-surface);color:var(--notch-ink)}.popover button{margin:4px}
+.support{display:flex;flex-direction:column;padding:16px;background:var(--notch-surface)}
+.tabs{display:flex;gap:4px;background:var(--notch-subtle);border-radius:10px;padding:4px;flex:none}
+.tabs button{flex:1;border:0;border-radius:8px;padding:9px;background:transparent;color:var(--notch-muted);font:inherit;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--notch-raised);color:var(--notch-ink);font-weight:700;box-shadow:var(--notch-shadow-small)}
+.chat{flex:1;min-height:0;display:flex;flex-direction:column}
+.chatHistory{flex:1;min-height:100px;overflow:auto;padding:16px 0}
+.chatHistory p{max-width:90%;padding:11px 13px;border-radius:12px;background:var(--notch-subtle);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.chatHistory p[data-from=you]{margin-inline-start:auto;background:var(--notch-accent-soft)}
+.chatHistory p[data-error]{background:var(--notch-warning-soft)}
+.chatHistory strong{font-size:11px}.chatIntro span,.thinking{color:var(--notch-muted)}
+.sources{display:block;margin-top:6px;font-size:11px;color:var(--notch-muted)}
+.chatBottom{flex:none;border-top:1px solid var(--notch-line);padding-top:10px}
+.disclaimer{font-size:10px;color:var(--notch-muted)}
+.suggestions{display:grid;gap:5px;margin-bottom:10px}
+.suggestions button{border:0;border-radius:8px;background:var(--notch-accent-soft);color:var(--notch-accent-text);padding:9px 11px;text-align:start;font:inherit;font-size:12px;cursor:pointer}
+.suggestions button:disabled{opacity:.5;cursor:default}
+.chatBottom label{font-size:11px;font-weight:650}
+.chatBottom form>div{display:flex;align-items:end;gap:4px;border:1px solid var(--notch-line);border-radius:11px;padding:5px}
+.chatBottom textarea{flex:1;min-width:0;min-height:48px;border:0;resize:vertical;background:transparent;color:var(--notch-ink);font:inherit;font-size:13px;outline:none}
+.chatBottom form button{border:0;background:var(--notch-primary);color:var(--notch-on-primary);border-radius:8px;padding:9px;cursor:pointer}
+.chatBottom form button:disabled{opacity:.5;cursor:default}
+.content{flex:1;min-height:0;display:flex;flex-direction:column}.content>p{font-size:12px;color:var(--notch-muted)}
+.documentPage{flex:1;min-height:260px;overflow:auto;border:1px solid var(--notch-line);background:#e8e8eb;text-align:center}
+.documentPage canvas{display:block;max-width:none;margin:0 auto;background:white}
+.documentStatus{display:grid;gap:8px;justify-items:center;padding:40px 12px;font-size:12px;color:#55545e}
+.documentStatus button{border:1px solid #c9c8cf;border-radius:8px;padding:6px 10px;background:white;color:#17161f;cursor:pointer}
+.hidden{display:none}
+.docControls{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding-top:8px;font-size:11px}.docControls button,.docControls a{padding:6px}
+.docControls button:disabled{opacity:.45;cursor:default}
+.mobileNav{display:none}
+@media(max-width:850px){
+  .shell{height:auto;min-height:calc(100dvh - 128px)}
+  .columns{display:block;min-height:calc(100dvh - 290px)}
+  .columns>*{display:none;overflow:visible}
+  .columns[data-panel=roadmap] .roadmap,.columns[data-panel=learning] .learning{display:block}
+  .columns[data-panel=support] .support{display:flex;min-height:65dvh}
+  .columns>*+*{border-inline-start:0}
+  .mobileNav{display:flex;gap:5px}
+  .mobileNav button{flex:1;border:1px solid var(--notch-line);border-radius:8px;background:var(--notch-surface);color:var(--notch-ink);padding:9px 3px;font:inherit;font-size:11px}
+  .mobileNav button[aria-current]{background:var(--notch-accent-soft);color:var(--notch-accent-text)}
+  .topline{gap:9px}.lesson{padding:22px 16px}
+  .popover{position:fixed;top:auto;bottom:10px;inset-inline-end:10px;max-height:75dvh;overflow:auto}
+}
