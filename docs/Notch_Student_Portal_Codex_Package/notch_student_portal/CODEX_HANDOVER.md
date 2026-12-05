@@ -1,0 +1,24 @@
+# Codex Handover — Implement Notch Student Portal
+4 December 2026
+
+## Master instruction (paste into Codex or reference this file)
+You are implementing the student portal of Notch in the existing repository. Read these six documents as one package: this handover, STUDENT_PORTAL_MASTER_SPEC.md, STUDENT_PORTAL_FRONTEND.md, STUDENT_PORTAL_ARCHITECTURE.md, STUDENT_PORTAL_DECISIONS.md and STUDENT_PORTAL_IMPLEMENTATION.md. Follow repository AGENTS.md and current authoritative architecture/decision contracts. The goal is an end-to-end real adaptive learning experience, not a new demo or separate database.
+
+The student portal is the scope. Preserve instructor authority, academic records, existing approvals, pinned Tilwa reference schema, Django session/CSRF, tenant/RLS and restricted TS worker. Do not rewrite instructor pages except explicitly coordinated shared integration fixes. Do not duplicate course/lecture/concept/question/learner/mastery/session models or create another backend/queue. Preserve existing live and demo modes, with no demo substitution in live mode.
+
+Start with WP0 targeted contract mapping using the actual checkout. Identify current commit, schema owners, endpoints, serializers, migrations, existing services, tests and latest P0 fixes. Historical audit findings are leads, not guaranteed current defects. Record compatibility matrix and minimal plan; proceed with compatible work in WP order without asking the user to relay another lengthy audit. Ask only for material unresolved choices affecting authorization, privacy, academic policy, scope or destructive migrations. Do not infer missing A/B/C option wording.
+
+Core vertical slice: real provisioned learner → authorized course/lecture → three-panel workspace (roadmap, personalized content/activity/practice, contextual tutor and academic support) → validated practice → evidence update and recommendation → diagnostic/remediation if warranted → resume original target. Preserve English technical concept names; Arabic practice when selected per existing policy. No student complex KM graph or whiteboard. Use existing branding. Implement one functional interactive simulation through safe reusable components. AI outputs structured validated data, not arbitrary executable code. Keep academic routing deterministic, model-independent tracer contract; BKT is baseline, not final research selection. D43 thresholds and two-level remediation bound stay unless formally changed. D18 v1 no open-answer or assignment-submission expansion.
+
+Apply independent graph/concept, evidence, material rights, question/activity approval gates; fail closed on uncertain authorization. Current consent immediately before provider calls including embeddings, and submission/delivery/consumption checks. Preserve D13 stateless tutor, D16 protected exam, D21 retention, D22 evidence rules, D40 asynchronous 202/poll and D43/D44 aggregate refusal counters. Do not store restricted answer text/duration or question transcripts. No persistent tutor memory. Do not use staff-only source endpoint to serve student content.
+
+Implement incremental work packages and tests from IMPLEMENTATION. Prefer reuse and additive owned changes after mapping. Preserve historical versions and prior releases; never edit pinned migrations or reset shared databases. Run isolated fresh and populated upgrade tests, real PostgreSQL integration, frontend build/typecheck, worker and live browser tests. Verify instructor regressions including known graph-label issue. Report actual results with commands and blockers; do not claim tests passed if unavailable. Never deploy without separate explicit permission and verified release gates.
+
+## Required output from Codex
+1. Current commit and compact WP0 mapping (feature → existing owner/path/API → gap → planned change).
+2. Incremental code/test changes for compatible work, with updated contracts and justified migrations.
+3. Acceptance matrix with pass/fail/blocked/not-in-scope, actual commands and evidence; note remaining research and security gates.
+4. Concise handover: what works live, what remains, files changed, migration/recovery instructions and any decisions needing approval. No fabricated completion claims.
+
+## Handling conflicting information
+Latest explicit product decisions establish desired experience, existing security/privacy/instructor contracts constrain implementation, current checkout establishes actual state, proposals define reasonable defaults only where compatible. If a proposal conflicts with a frozen policy, do not bypass policy. Record and resolve explicitly. Missing transcript text, final tracer selection, exact diagnostic stopping/ranking, activity evidence/privacy extensions, and graph/source boundary are flagged in DECISIONS. Continue safe independent work; do not force the user into another repeated audit cycle.

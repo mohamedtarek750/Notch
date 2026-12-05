@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "fixture_only": true,
+  "course_id": "fixture-course",
+  "release_id": "fixture-release",
+  "lecture_key": "fixture-lecture",
+  "actors": [
+    {
+      "id": "fixture-instructor",
+      "role": "instructor",
+      "enrolled": false
+    },
+    {
+      "id": "fixture-student-one",
+      "role": "student",
+      "enrolled": true,
+      "consent": "active",
+      "presentation": "steps",
+      "knowledge": "developing",
+      "protected_exam": false
+    },
+    {
+      "id": "fixture-student-two",
+      "role": "student",
+      "enrolled": true,
+      "consent": "active",
+      "presentation": "example",
+      "knowledge": "not_assessed",
+      "protected_exam": false
+    },
+    {
+      "id": "fixture-outsider",
+      "role": "student",
+      "enrolled": false,
+      "consent": "none"
+    }
+  ],
+  "objectives": [
+    {
+      "id": "fixture-prerequisite",
+      "released": true
+    },
+    {
+      "id": "fixture-target",
+      "released": true
+    }
+  ],
+  "prerequisite": {
+    "from": "fixture-prerequisite",
+    "to": "fixture-target"
+  },
+  "items": [
+    {
+      "revision": "fixture-practice-v1",
+      "family": "fixture-practice-family",
+      "objective": "fixture-target",
+      "approved": true,
+      "purpose": "practice"
+    },
+    {
+      "revision": "fixture-check-v1",
+      "family": "fixture-check-family",
+      "objective": "fixture-prerequisite",
+      "approved": true,
+      "purpose": "diagnosis"
+    }
+  ],
+  "diagnosis_cases": [
+    {
+      "name": "suspected",
+      "outcome": null
+    },
+    {
+      "name": "independent_gap",
+      "outcome": "CONFIRMED"
+    },
+    {
+      "name": "independent_clear",
+      "outcome": "CLEARED"
+    },
+    {
+      "name": "no_eligible_evidence",
+      "outcome": "INCONCLUSIVE"
+    }
+  ],
+  "sources": [
+    {
+      "id": "fixture-page-a",
+      "published": true,
+      "model_eligible": true,
+      "student_display": true
+    },
+    {
+      "id": "fixture-page-b",
+      "published": true,
+      "model_eligible": true,
+      "student_display": false
+    },
+    {
+      "id": "fixture-page-c",
+      "published": false,
+      "model_eligible": false,
+      "student_display": false
+    }
+  ],
+  "activities": [
+    {
+      "id": "fixture-activity-a",
+      "template": "fixture-stepper",
+      "version": 1,
+      "objective": "fixture-target",
+      "source": "fixture-page-a",
+      "configuration": {
+        "steps": [
+          1,
+          2,
+          3
+        ]
+      },
+      "expected": "eligible",
+      "evidence": "exploration_only"
+    },
+    {
+      "id": "fixture-activity-b",
+      "template": "fixture-stepper",
+      "version": 1,
+      "objective": "fixture-target",
+      "source": "fixture-page-c",
+      "configuration": {
+        "steps": []
+      },
+      "expected": "ineligible",
+      "evidence": "exploration_only"
+    }
+  ],
+  "authorization_cases": [
+    {
+      "name": "withdrawn_while_queued",
+      "actor": "fixture-student-one",
+      "consent": "withdrawn",
+      "protected_exam": false
+    },
+    {
+      "name": "protected_exam",
+      "actor": "fixture-student-one",
+      "consent": "active",
+      "protected_exam": true
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+# File ownership
+
+Paths below are repository-relative. A dependent submits a PR or request to the listed maintainer for shared-file edits.
+
+| Existing path | Responsibility and owner | Allowed changes and dependencies |
+|---|---|---|
+| `apps/learning/domain/`, `apps/learning/learning_page.py`, `apps/learning/tests/` | Person 1 for learning policy and regressions | Add episode-bound diagnosis, routing and evidence using current graph and tracer contracts. Person 3 reviews workspace projections. |
+| `apps/learning/api.py`, `apps/learning/serializers.py` | Person 3 coordinates shared integration | Person 1 owns practice/evidence sections. Person 3 owns tutor and source authorization sections. Use focused commits, assign one editor during overlap. Person 2 integrates generated content through agreed APIs. |
+| `apps/learning/models.py`, `apps/learning/migrations/` | Person 3 maintains combined model registry and migration order | Person 1 owns proposed episode fields, Person 2 owns activity persistence; neither selects a migration number independently. |
+| `apps/accounts/api.py`, `apps/accounts/services.py`, `apps/accounts/models.py` | Person 3 owns Student Portal preference and consent integration | Preserve ownership, D25, erasure and role checks. Person 2 consumes read-only preferences. |
+| `apps/learning/urls.py`, `config/urls.py`, `docs/backend/openapi.yaml`, `Notch-Demo/frontend/services/api-client.ts`, `Notch-Demo/frontend/services/api-types.ts` | Person 3 maintains API paths, schema and frontend client | One compatible change per contract. Person 1/2 review typed consumers. No second API version. |
+| `Notch-Demo/frontend/features/student/portal/learning/learning-page.tsx`, `learning-nav.tsx` and `assist-panel.tsx` in the same directory | Person 3 maintains shell, roadmap and module composition | Point to owner-supplied typed components. Person 1 approves diagnosis, warning and remediation integration. |
+| `Notch-Demo/frontend/features/student/portal/learning/practice-card.tsx`, `Notch-Demo/frontend/services/practice-session.ts` | Person 1 owns academic practice UI and API behavior | Person 3 consumes it in standalone and embedded flows. |
+| `Notch-Demo/frontend/features/student/portal/learning/explanation.tsx` | Person 3 maintains the shared file until a focused split | Person 2 takes presentation and activity rendering after shared transport/presentation split. Person 3 retains contextual tutor and permissions. |
+| `Notch-Demo/frontend/features/student/live/`, `Notch-Demo/frontend/features/student/portal/`, `Notch-Demo/frontend/app/student/` | Person 3 owns student journey outside feature exceptions above | Preserve existing routes, live/demo split, responsive design and API errors. No instructor redesign. |
+| `apps/jobs/service.py`, `engine/src/handlers.ts`, `engine/schemas/` | Person 3 coordinates common job changes | Person 2 proposes scoped generation contract, Person 3 reviews protected exam, consent and rights. No new worker privileges without review. |
+| `apps/reference/`, `reference/tilwa/migrations/`, `db/sql/engine-grants.sql`, `apps/knowledge/`, `apps/staff/bank.py`, `apps/staff/bank_catalog.py`, instructor frontend | Existing academic ownership | Consume, extend only with owner review across domains. Never edit pinned migrations or duplicate course, objective, bank or learner identities. |
+| `compose.yaml`, `.github/workflows/`, `Notch-Demo/frontend/tests/live/`, `Notch-Demo/frontend/tests/browser/` | Person 3 maintains shared configuration and integrated browser verification | Person 1/2 own domain tests and supply scenario/fixture updates. Never connect fixtures to shared data. |

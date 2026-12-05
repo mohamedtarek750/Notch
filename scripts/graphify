@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+# Project-local Graphify launcher. Uses the pipx build (0.9.x) by full path and disables
+# the auto-refresh of the shared global skill, so other projects on this machine are untouched.
+GRAPHIFY_NO_AUTO_REFRESH=1 exec "$HOME/.local/bin/graphify.exe" "$@"

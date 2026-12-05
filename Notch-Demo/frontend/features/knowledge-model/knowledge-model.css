@@ -1,0 +1,75 @@
+/* Knowledge Model colour tokens. light-dark() follows the Notch appearance (color-scheme). */
+.km-root {
+  /* Node kinds */
+  --km-major-bg: light-dark(#1F2C5C, #26346E);
+  --km-major-border: light-dark(#1F2C5C, #6F86D6);
+  --km-major-ink: #FFFFFF;
+  --km-major-icon-bg: light-dark(rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.14));
+
+  --km-course-bg: light-dark(#E4EDFC, #16233D);
+  --km-course-border: light-dark(#6E98E3, #4F7BC9);
+  --km-course-icon: light-dark(#244F9E, #9CBEFF);
+  --km-course-icon-bg: light-dark(#CBDCFA, #22355A);
+
+  --km-lecture-bg: light-dark(#F0EBFF, #211B38);
+  --km-lecture-border: light-dark(#9A82EE, #7C64D8);
+  --km-lecture-icon: light-dark(#5B36C8, #C4B0FF);
+  --km-lecture-icon-bg: light-dark(#DFD5FF, #322856);
+
+  --km-concept-bg: light-dark(#E7F6ED, #132A20);
+  --km-concept-border: light-dark(#6DBD8E, #3E9A69);
+  --km-concept-icon: light-dark(#1C6B43, #8FE2B8);
+  --km-concept-icon-bg: light-dark(#CBEBD8, #1D3E2F);
+
+  --km-ref-bg: light-dark(#FFF3E3, #33240F);
+  --km-ref-border: light-dark(#D9771A, #F0A04B);
+  --km-ref-icon: light-dark(#A3540A, #FFC17A);
+  --km-ref-icon-bg: light-dark(#FFE1BD, #4A3416);
+
+  --km-node-ink: light-dark(#19152B, #F1F0F7);
+  --km-node-sub: light-dark(#57526A, #A9A5BE);
+
+  /* Lines: strong, high-contrast colours; the hierarchy line is deliberately quiet. */
+  --km-prerequisite: light-dark(#26315E, #D5DCFF);
+  --km-related: light-dark(#0C7C7E, #5DD9D5);
+  --km-reference: light-dark(#C9650A, #FFA94D);
+  --km-hierarchy: light-dark(#8E87A6, #77708F);
+  --km-bridge: light-dark(#4A5878, #AEBBDA);
+  --km-part-of: light-dark(#8A2BB0, #E0A3FF);
+  --km-is-a: light-dark(#B4236E, #FF8FC4);
+  --km-used-in: light-dark(#2F6B1F, #A6E08A);
+  --km-solves: light-dark(#7A5A00, #F2D46B);
+  --km-other: light-dark(#5E5A6B, #B8B4C6);
+
+  --km-canvas: light-dark(#F7F6FB, #0F0E15);
+  --km-dot: light-dark(#DCD8E8, #2A2838);
+}
+
+.km-root .react-flow {
+  --xy-background-color: var(--km-canvas);
+  --xy-node-border-radius: 16px;
+  --xy-edge-stroke: var(--km-prerequisite);
+}
+
+.km-root .react-flow__node {
+  /* Card styling lives on the inner element. */
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.km-root .react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+  min-width: 1px;
+  min-height: 1px;
+  width: 1px;
+  height: 1px;
+  border: 0;
+}
+
+.km-root .km-edge-label {
+  position: absolute;
+  pointer-events: none;
+}

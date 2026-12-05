@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "notch:engine/tutor_answer/result",
+  "title": "tutor_answer result (docs/backend/engine-payloads.md)",
+  "anyOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "answer": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "locale": {
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          },
+          "required": [
+            "text",
+            "locale"
+          ]
+        },
+        "citations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "refused": {
+          "type": "null"
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "answer",
+        "citations",
+        "refused",
+        "tokens"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "refused": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "enum": [
+                "out_of_scope",
+                "injection",
+                "exam_protected",
+                "no_evidence"
+              ]
+            }
+          },
+          "required": [
+            "reason"
+          ]
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "citations",
+        "refused",
+        "tokens"
+      ]
+    }
+  ]
+}

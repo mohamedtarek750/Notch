@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "notch:engine/material_import/payload",
+  "title": "material_import payload (docs/backend/engine-payloads.md)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "upload_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "course_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "file_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "content_type": {
+      "enum": [
+        "application/pdf",
+        "text/plain",
+        "text/markdown"
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "size_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "locale": {
+      "enum": [
+        "en",
+        "ar"
+      ]
+    },
+    "kind": {
+      "enum": [
+        "lecture",
+        "umbrella"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "revision_of": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 200
+    },
+    "source_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 200
+    },
+    "rights_confirmed": {
+      "const": true
+    },
+    "rights_reference": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 500
+    },
+    "session_type": {
+      "enum": [
+        "lecture",
+        "tutorial",
+        "lab"
+      ]
+    }
+  },
+  "required": [
+    "upload_id",
+    "course_id",
+    "file_name",
+    "content_type",
+    "sha256",
+    "size_bytes",
+    "locale",
+    "kind",
+    "title",
+    "revision_of",
+    "source_key",
+    "rights_confirmed",
+    "rights_reference"
+  ]
+}

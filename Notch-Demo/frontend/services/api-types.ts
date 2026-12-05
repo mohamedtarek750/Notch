@@ -1,0 +1,300 @@
+/** Student API shapes from docs/backend/openapi.yaml. */
+export type Bilingual = { ar: string; en: string };
+export type Role = "student" | "instructor" | "advisor";
+export type Me = {
+  id: string;
+  role: Role;
+  name: Bilingual;
+  courses: { course_id: string; access_role: Role; consent: "none" | "active" | "withdrawn"; can_review?: boolean; can_publish?: boolean }[];
+  preferences?: { lesson_language?: "ar" | "en" | "mixed"; presentation?: "short" | "detailed" | "steps" | "example"; ui_language?: "ar" | "en" };
+};
+export type Course = {
+  id: string;
+  code?: string;
+  title: Bilingual;
+  major_id?: string | null;
+  prerequisites?: string[];
+  open_enrollment?: boolean;
+  tutor_strictness?: "hints-only" | "hints-then-answer" | "answer-allowed";
+};
+export type Page<T> = { items: T[]; next_cursor: string | null };
+export type Major = { id: string; faculty_id?: string; name: Bilingual };
+export type Faculty = { id: string; name: Bilingual; majors?: Major[] };
+export type StudyMap = { major?: Major; terms?: { label: string; courses: Course[] }[] };
+export type ItemKind = "choice" | "transfer" | "critique";
+export type Item = {
+  delivery_id: string;
+  item_id?: string;
+  objective_id: string;
+  kind: ItemKind;
+  difficulty?: "easy" | "medium" | "hard";
+  prompt: Bilingual;
+  options?: { id: string; text: Bilingual }[];
+  steps?: { id: string; text: Bilingual }[];
+  hints_available?: number;
+  answered?: boolean;
+  reason?: "continue" | "review_prerequisite" | "spaced_review" | "exam_focus" | "diagnostic";
+};
+export type PracticeRequest = { objective_id?: string; kind?: ItemKind };
+export type AttemptRequest = {
+  delivery_id: string;
+  client_sequence: number;
+  selected_option_id?: string;
+  unknown?: boolean;
+  context?: "practice" | "diagnostic" | "mock" | "review" | "lecture_check" | "posttest";
+};
+export type AttemptResult = {
+  event_id: string;
+  is_correct?: boolean;
+  duplicate: boolean;
+  feedback?: Bilingual;
+  correct_option_id?: string;
+  mastery?: number;
+  band?: "needs_support" | "developing" | "proficient" | "mastered";
+  recommendation?: { next_objective_id?: string; reason_code?: "continue" | "review_prerequisite" | "spaced_review" | "exam_focus"; path?: string[] };
+};
+export type HintRequest = { delivery_id: string; client_sequence: number };
+export type HintResult = { event_id?: string; hint?: Bilingual; hint_level?: number; duplicate?: boolean };
+export type Band = NonNullable<AttemptResult["band"]>;
+export type Recommendation = NonNullable<AttemptResult["recommendation"]>;
+export type Path = {
+  diagnostic_done?: boolean;
+  next?: Recommendation;
+  objectives?: { objective: { id: string; course_id?: string; title?: Bilingual }; mastery?: number; assessed?: boolean; practice_available?: boolean; band?: Band; unlocked?: boolean }[];
+  unavailable_concepts?: { id: string; title: Bilingual }[];
+  has_practice_questions?: boolean;
+};
+export type TutorStrictness = NonNullable<Course["tutor_strictness"]>;
+export type CourseSettings = { tutor_strictness: TutorStrictness };
+export type PageStatus = "pending" | "approved" | "quarantined" | "rejected";
+export type MaterialSource =
+  | { available: true; content_type: "application/pdf"; reason: null }
+  | { available: false; content_type: null; reason: "not_stored" | "removed" | "not_pdf" };
+export type MaterialPage = { id: string; page: number; status: PageStatus };
+export type Material = {
+  id: string;
+  source_key?: string;
+  title: string;
+  role?: "instructor" | "umbrella";
+  /** Lecture files only (from material metadata; lecture when not set); null for references. */
+  session_type?: SessionType | null;
+  status?: string;
+  page_count?: number;
+  current_version?: boolean;
+  upload_id?: string | null;
+  file_name?: string | null;
+  duplicate_of?: string;
+  error_code?: string | null;
+  /** D46: lecture position in the course; null for references and unnumbered lectures. */
+  lecture_number?: number | null;
+  pages?: MaterialPage[];
+  source?: MaterialSource;
+};
+export type PageReview = { status: Exclude<PageStatus, "pending">; note?: string };
+export type ConfidenceState = {
+  applied_threshold?: number | null;
+  override_available?: boolean;
+  attempt_number?: number;
+  history?: { kind: string; occurred_at: string }[];
+  status: "scoring" | "needs_approval" | "awaiting_publication" | "published" | "rejected";
+  confidence: number | null;
+  scoring_error: string | null;
+};
+export type ConfidenceConcept = ConfidenceState & { id: string; label: Bilingual; proposal_id?: string };
+export type ConfidenceOverview = { threshold: number; concepts: ConfidenceConcept[]; publish_error: string | null };
+export type LectureConcept = ConfidenceConcept & { summary: Bilingual | null; pages: number[] };
+export type LectureMaterial = { material: Material; concepts: LectureConcept[]; extraction_complete: boolean; publish_error?: string | null };
+export type CaseloadStudent = { student_id: string; name: Bilingual; risk?: "none" | "watch" | "at_risk"; reason_code?: string; last_active?: string | null };
+export type Caseload = { students: CaseloadStudent[]; next_cursor?: string | null };
+export type Locale = "ar" | "en" | "mixed";
+export type TutorStyle = "default" | "analogy" | "step_by_step" | "worked_example" | "real_world" | "summary";
+export type TutorRequest = { question: string; locale?: Locale; style?: TutorStyle; purpose?: "document" | "official"; objective_id?: string };
+export type TutorAnswer = {
+  answer?: { text?: string; locale?: "ar" | "en" };
+  citations?: string[];
+  refused?: { reason: "out_of_scope" | "injection" | "exam_protected" | "no_evidence" } | null;
+};
+export type JobStatus = "queued" | "processing" | "completed" | "failed" | "cancelled";
+export type Job = { id: string; kind: string; status: JobStatus; result?: Record<string, unknown> | null; error_code?: string | null; created_at?: string; completed_at?: string | null };
+export type BankSettings = {
+  kinds: { choice: number; critique: number; open: number; transfer: number };
+  difficulty: { easy: number; medium: number; hard: number };
+  per_concept: number;
+  style_notes?: string;
+  exemplars?: string[];
+};
+export type BankCoverage = { objectives_total?: number; objectives_measurable?: number; drafts_pending?: number; items_approved?: number };
+export type BankSection = "practice" | "exam";
+export type BankQuestionKind = "choice" | "critique" | "transfer";
+export type SavedExamStyle = { style_notes: string; exemplars: string[] };
+export type BankStats = {
+  total: number; approved: number; pending: number; covered: number;
+  by_type: Partial<Record<BankQuestionKind, number>>;
+  by_difficulty: Partial<Record<"easy" | "medium" | "hard", number>>;
+  by_concept: Record<string, number>;
+};
+export type BankDashboard = {
+  settings: BankSettings;
+  coverage: BankCoverage;
+  banks: Record<BankSection, BankStats>;
+  catalog: BankOptions;
+  exam_style: SavedExamStyle | null;
+};
+export type BankSource = {
+  id: string; version_id: string; title: string; page: number | null; section: string | null;
+  excerpt: string; language: "ar" | "en"; pdf_available: boolean;
+};
+export type BankItem = {
+  id: string; bank: BankSection; kind: BankQuestionKind; concept_id: string;
+  difficulty: "easy" | "medium" | "hard"; stem: Bilingual;
+  options: { id: string; label: Bilingual }[];
+  key: string; feedback: Bilingual; steps: Bilingual[]; hints: Bilingual[]; sources: BankSource[];
+  created_at: string;
+};
+export type DraftMix = {
+  kinds: Omit<BankSettings["kinds"], "open">;
+  difficulty: BankSettings["difficulty"];
+  per_concept: number;
+};
+export type BankOptions = {
+  concepts: { id: string; label: Bilingual; available: boolean; locations: { lecture_id: string; page: number | null }[] }[];
+  lectures: { id: string; title: string; number: number | null }[];
+};
+export type BankRun = {
+  id: string;
+  bank?: BankSection;
+  running: boolean;
+  paused: number;
+  concepts: {
+    objective_id: string;
+    label: Bilingual | null;
+    status: JobStatus | "partial" | "paused";
+    reasons: string[];
+    published: number;
+    planned: number;
+  }[];
+};
+export type BankDraftStatus = "draft" | "approved" | "rejected";
+export type BankDraft = { id: string; objective_id: string; kind: ItemKind; difficulty?: "easy" | "medium" | "hard"; status: BankDraftStatus; stem: Bilingual; options?: object[]; key?: string };
+export type BankReview = { ids: string[]; decision: "approve" | "reject" };
+export type BuildCreate = { locale?: "en" | "ar"; document_ids?: string[]; recheck_lecture_id?: string };
+export type BuildAction = { action: "cancel" | "retry" };
+export type BuildDocument = {
+  version_id: string;
+  title: string;
+  role: "instructor" | "umbrella";
+  status: JobStatus;
+  completedSteps: number | null;
+  error_code?: string | null;
+};
+export type KnowledgeBuild = {
+  id: string;
+  status: JobStatus;
+  created_at: string;
+  documents: BuildDocument[];
+  concepts_found: number | null;
+  links_found: number | null;
+  no_links_reason: "no_concepts" | "no_matching_reference" | "no_supported_links" | "partial_link_extraction" | null;
+};
+export type BuildHistory = { items: KnowledgeBuild[]; request: Job | null };
+export type EdgeType = "prerequisite" | "related" | "optional_bridge" | "is_a" | "part_of" | "used_in" | "solves";
+export type EdgeReview = { proposal_id: string; accept: { from: string; to: string; type?: EdgeType }[]; resolutions?: Record<string, string>; reject_concepts?: string[] };
+export type GraphRelease = { release_id?: string; published_at?: string; concepts?: { id: string; label: Bilingual; evidence_ids?: string[]; /** Instructors only: "foundation" for a concept the course builds on. */ scope?: "course" | "foundation"; /** Instructors only: the course that teaches an imported concept. */ imported_from?: string }[]; edges?: { from: string; to: string; type?: string; evidence_ids?: string[]; origin?: string }[] };
+export type Announcement = { id: string; title: Bilingual; body: Bilingual; created_at?: string };
+
+export type Dashboard = { course_id: string; students: number; objectives: { objective_id: string; title: Bilingual; mean_mastery: number; bands: Record<string, number> }[]; at_risk: { student_id: string; name: Bilingual; reason_code: string }[]; scope_misses?: ScopeMisses };
+/** D44(5): refused tutor questions, numbers only. */
+export type ScopeMisses = { total: number; last_7_days: number; by_reason: { no_evidence: number; out_of_scope: number } };
+export type ConceptDetailData = { objective: { id: string; title: Bilingual; prerequisite_ids?: string[]; measurable?: boolean }; bands: Record<string, number>; common_wrong_options: { item_id: string; option_id: string; count: number }[] };
+
+export type GraphProposal = { proposal_id: string | null; build_job_id: string | null; concepts: { id: string; label: Bilingual; evidence_ids: string[] }[]; edges: { id: string; from_concept: string; to_concept: string; kind: string; status: "proposed" | "kept" | "dropped"; evidence_ids: string[] }[]; /** Why automatic publication failed (a cycle, a concept without evidence); null once published. */ publish_error?: string | null };
+
+export type ExamPlan = { name: string; date: string; concepts: { concept_id: string; weight: number }[] };
+export type ExamConcept = { concept_id: string; title: Bilingual; questions: number };
+export type Readiness = {
+  exam_id?: string; readiness?: number | null; score?: number | null; days_left?: number | null;
+  questions_available?: number; planned_questions?: number; covered_weight?: number;
+  assessed_weight?: number; total_weight?: number;
+  concepts?: ExamConcept[];
+  by_concept?: (ExamConcept & { score: number | null; weight: number })[];
+};
+export type SurveyAnswers = Record<"usefulness" | "trust" | "language" | "ease" | "hints" | "map" | "pace" | "recommend", number>;
+
+export type AdvisorStudentView = { student_id: string; name: Bilingual; risk: string; reasons: { kind: string; value?: number; objective_id?: string | null; label?: Bilingual | null }[]; last_active?: string | null; courses: { course_id: string; readiness?: number; objectives?: { objective_id: string; label?: Bilingual; p_mastery?: number; status?: string }[] }[]; notes: { note_id: string; course_id: string; body: string; created_at: string }[] };
+
+/** T-12 learning page (D43). Bands, warning levels and actions are decided by the backend only. */
+export type EvidenceBand = "not_assessed" | "insufficient_evidence" | "developing" | "mastered";
+export type ConceptState = { concept_id: string; objective_id: string; label: Bilingual; p_mastery: number; n_evidence: number; evidence_band: EvidenceBand };
+export type ConceptNodeState = "completed" | "locked" | "available";
+/** A sub-concept occurrence under one top-level concept. A shared sub-concept (several parents) is the same
+ * concept everywhere it appears: same id, objective, evidence and state; only `parent_id` (this occurrence's context) differs. */
+export type SubConcept = ConceptState & { state: ConceptNodeState; parent_id?: string; depth?: number; parent_ids?: string[]; shared?: boolean };
+/** `sub_concept_coverage` is derived progress (mastered sub-concepts, each once), not verified mastery of the concept itself. */
+export type StructureNode = ConceptState & { state: ConceptNodeState; scope: "course" | "foundation" | null; prerequisite_ids: string[]; sub_concepts: SubConcept[]; sub_concept_coverage?: { mastered: number; total: number } };
+export type SessionType = "lecture" | "tutorial" | "lab";
+export type LearningStructure = { release_id: string; recent_practice_objective_id?: string | null; lectures: { key: string; title: string; session_type?: SessionType; concepts: StructureNode[] }[]; unassigned: StructureNode[] };
+export type WarningLevel = "significant" | "minor" | "low_confidence";
+export type RecommendedAction = "proceed" | "learn_with_support" | "collect_evidence" | "diagnostic_first" | "remediate";
+export type ReadinessPrerequisite = ConceptState & { depth: 1 | 2; via: string | null; warning_level: WarningLevel | null };
+export type LearningReadiness = {
+  target: ConceptState;
+  prerequisites: ReadinessPrerequisite[];
+  warning_level: WarningLevel | null;
+  recommended_action: RecommendedAction;
+  remediation_target: ConceptState | null;
+  reason_code: string;
+  reason: string;
+  can_proceed: true;
+};
+export type NextActivityKind = "practice" | "prerequisite_check" | "remediation" | "explanation";
+export type NextActivity = {
+  objective_id: string;
+  concept_id: string;
+  label: Bilingual;
+  activity: NextActivityKind;
+  reason_code: string;
+  reason: string;
+  needs_prerequisite_check: boolean;
+  remediation_required: boolean;
+  can_proceed: true;
+  original_target: ConceptState;
+  reactive: boolean;
+};
+export type WarningDecision = "shown" | "diagnostic_started" | "overridden";
+export type PrerequisiteWarningRequest = { target_objective_id: string; prerequisite_objective_id: string; decision: WarningDecision; client_sequence: number };
+export type PrerequisiteWarningResult = { event_id: string; warning_level: WarningLevel; duplicate: boolean };
+export type ExplanationShownRequest = { job_id: string; objective_id: string; style: TutorStyle; regenerated?: boolean; client_sequence: number };
+export type ExplanationShownResult = { event_id: string; duplicate: boolean };
+
+/** GET /me/roadmap: the student's assigned published curriculum. Academic status is never mastery. */
+export type RoadmapCourseStatus = "completed" | "enrolled" | "not_enrolled";
+export type RoadmapCourseKind = "course" | "elective" | "internship" | "project" | "elective_option";
+export type RoadmapCourse = {
+  code: string;
+  title: string;
+  kind: RoadmapCourseKind;
+  credit_hours: number | null;
+  contact_hours: number | null;
+  workload: number | null;
+  lecture: number | null;
+  tutorial: number | null;
+  lab: number | null;
+  description: string | null;
+  prerequisites: string[];
+  dependents: string[];
+  status: RoadmapCourseStatus;
+  academic_record: { status: "completed" | "failed" | "withdrawn"; term: string } | null;
+  /** Only for a linked course the student is enrolled in; null otherwise. */
+  course_id: string | null;
+  knowledge_map: boolean;
+};
+export type RoadmapLevel = { level: number; label: string; terms: { label: string; courses: RoadmapCourse[] }[]; courses: RoadmapCourse[] };
+export type RoadmapElectiveGroup = { code: string; title: string; select: number | null; options: RoadmapCourse[]; chosen: string[] };
+export type Roadmap =
+  | { state: "no_curriculum" }
+  | {
+      state: "ready";
+      curriculum: { major_id: string; major_name: Bilingual | null; program_title: string | null; version: number; label: string };
+      levels: RoadmapLevel[];
+      elective_groups: RoadmapElectiveGroup[];
+    };

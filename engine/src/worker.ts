@@ -1,0 +1,79 @@
+import pg from "pg";
+import { runConfidenceEvaluations } from "./confidence";
+import { db, drainCourse } from "./reference";
+import { HANDLERS } from "./handlers";
+import { Stopped, failure } from "./errors";
+import { MAX_FAILURES, claim, complete, fail, heartbeat, release, retryLater, type ClaimedJob } from "./jobs";
+import { counting, type ModelClient } from "./model";
+import { errors, load, type Kind } from "./schemas";
+
+export const POLL_MS = 5000;
+const kinds = Object.keys(HANDLERS) as Kind[];
+
+export type Worker = { sql: pg.Pool; tenantId: string; model: ModelClient };
+
+/** Log ids, kinds and codes only: never payloads, results or document text. */
+const log = (job: ClaimedJob, outcome: string) => console.log(`engine job ${job.id} ${job.kind} ${outcome}`);
+
+export async function runJob(w: Worker, job: ClaimedJob): Promise<void> {
+  const step = async () => {
+    if (!(await heartbeat(w.sql, job))) throw new Stopped();
+  };
+  try {
+    const { model, used } = counting(w.model);
+    const done = await HANDLERS[job.kind](job, { tenantId: w.tenantId, model, used, step });
+    if (errors(done.result, load(job.kind, "result")).length) throw new Error("invalid_result");
+    await complete(w.sql, job, done.result, done.tokens);
+    log(job, "completed");
+  } catch (error) {
+    if (error instanceof Stopped) {
+      await release(w.sql, job);
+      return log(job, "stopped");
+    }
+    const f = failure(error);
+    const quota = job.kind === "question_draft" && job.payload.run && f.code === "provider_quota";
+    if (f.retry && !quota && job.failures + 1 < MAX_FAILURES) await retryLater(w.sql, job, f.code, f.message);
+    else await fail(w.sql, job, f.code, f.message);
+    log(job, `${f.retry ? "retry/" : ""}failed ${f.code}`);
+  }
+}
+
+/** Run every ready nb_engine_job, then drain ready km_build_jobs with the reference `drainCourse`. */
+export async function runReady(w: Worker): Promise<number> {
+  let count = 0;
+  for (let job = await claim(w.sql, kinds); job; job = await claim(w.sql, kinds)) {
+    await runJob(w, job);
+    count++;
+  }
+  const courses = await db.tenant(w.tenantId).query<{ course_id: string }>(
+    `SELECT DISTINCT course_id FROM km_build_jobs WHERE tenant_id=$1 AND status IN ('queued','processing')
+       AND next_attempt <= now() AND (lease_until IS NULL OR lease_until < now())`,
+    [w.tenantId],
+  );
+  for (const { course_id } of courses.rows) await drainCourse(w.tenantId, course_id);
+  await runConfidenceEvaluations(w.tenantId, w.model);
+  return count;
+}
+
+/** Wake on `NOTIFY engine_jobs` from Django, and poll every 5 s as the fallback. */
+export async function runForever(w: Worker, url: string): Promise<never> {
+  const listener = new pg.Client({ connectionString: url });
+  await listener.connect();
+  let wake: () => void = () => {};
+  listener.on("notification", () => wake());
+  await listener.query("LISTEN engine_jobs");
+  for (;;) {
+    try {
+      await runReady(w);
+    } catch (error) {
+      console.error("engine loop error:", (error as Error)?.name ?? "error");
+    }
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, POLL_MS);
+      wake = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+  }
+}

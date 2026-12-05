@@ -1,0 +1,38 @@
+name: Backend
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: notch_t01
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d notch_t01"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      POSTGRES_USER: ci
+      POSTGRES_PASSWORD: ci
+      POSTGRES_DB: notch_t01
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: pip install -r requirements.txt
+      - run: |
+          export PGPASSWORD="$POSTGRES_PASSWORD"
+          psql -h localhost -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "CREATE ROLE ci_app LOGIN CREATEDB NOSUPERUSER NOBYPASSRLS PASSWORD 'ci'"
+          psql -h localhost -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c 'ALTER DATABASE notch_t01 OWNER TO ci_app'
+      - run: ruff check config apps/core manage.py
+      - run: python manage.py check
+      - run: pytest

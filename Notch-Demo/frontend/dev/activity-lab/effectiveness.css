@@ -1,0 +1,14 @@
+.effectiveness-header a { color: var(--notch-accent-text); }
+.effectiveness-controls, .effectiveness-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--notch-space-16); }
+.effectiveness-controls { margin-block: var(--notch-space-24); }
+.effectiveness-grid { margin-block: var(--notch-space-16); }
+.effectiveness-table { font-variant-numeric: tabular-nums; table-layout: auto; }
+.effectiveness-table th, .effectiveness-table td { padding: var(--notch-space-8); border-bottom: 1px solid var(--notch-line); }
+.effectiveness-table th:first-child { width: auto; }
+.effectiveness-scroll { overflow-x: auto; }
+.suggestion { margin-block: var(--notch-space-16); }
+.decision-actions { margin-block-start: var(--notch-space-12); }
+.diagnostics summary { cursor: pointer; color: var(--notch-accent-text); font-weight: 600; }
+@media (max-width: 680px) {
+  .effectiveness-grid, .effectiveness-controls { grid-template-columns: minmax(0, 1fr); }
+}

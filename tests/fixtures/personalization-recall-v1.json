@@ -1,0 +1,9 @@
+{
+  "fixture_only": true,
+  "course_id": "CET351",
+  "objective_id": "recall.calculate",
+  "template": "simulation",
+  "template_version": 1,
+  "evidence_policy": "exploration_only",
+  "configuration": {"tp": 6, "fp": 20, "fn": 4, "tn": 970}
+}

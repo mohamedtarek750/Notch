@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "notch:engine/build_request/payload",
+  "title": "build_request payload (docs/backend/engine-payloads.md)",
+  "anyOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "const": "create"
+        },
+        "document_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "minItems": 1,
+          "maxItems": 300
+        },
+        "locale": {
+          "enum": [
+            "en",
+            "ar"
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "document_ids",
+        "locale"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "const": "recheck-lecture"
+        },
+        "lecture_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "locale": {
+          "enum": [
+            "en",
+            "ar"
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "lecture_id",
+        "locale"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "const": "retry"
+        },
+        "job_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "locale": {
+          "enum": [
+            "en",
+            "ar"
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "job_id",
+        "locale"
+      ]
+    }
+  ]
+}

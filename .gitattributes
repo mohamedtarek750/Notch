@@ -1,0 +1,4 @@
+# Shell scripts must keep LF so they run in Git Bash on Windows
+scripts/graphify text eol=lf
+*.sh text eol=lf
+Notch-Demo/frontend/dev/activity-lab/classification-outcomes-synthetic.pdf -text -diff

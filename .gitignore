@@ -1,15 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.sqlite3
+.venv/
+venv/
+env/
+
+# Django / local configuration
 .env
-.env.*
-!.env.example
-.vercel/
-.next/
-node_modules/
-.tilwa-private/
-Tilwa_Pilot_Inputs.zip
-**/Lec *-ML.pdf
-playwright-report/
-test-results/
+staticfiles/
+media/
+upload/
+.codex/
 
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
 
-*.tsbuildinfo
-.env.local
+# Graphify output (rebuilt locally with `graphify update .`)
+graphify-out/
+
+# real course materials for manual testing (never committed)
+test-materials/*
+!test-materials/README.txt

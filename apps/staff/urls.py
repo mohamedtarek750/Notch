@@ -1,0 +1,121 @@
+from django.urls import path
+
+from .views import (
+    AdvisorCaseloadView,
+    AdvisorNotesView,
+    AdvisorStudentView,
+    AnnouncementsView,
+    ConceptDetailView,
+    CourseSettingsView,
+    DashboardView,
+    EvidencePageReviewView,
+    InterventionsView,
+    MaterialPublishView,
+    MaterialSourceView,
+    MaterialsView,
+    MaterialView,
+    OverridesView,
+    OverrideView,
+    QuestionBankExamStyleView,
+    QuestionBankOptionsView,
+    QuestionBankRepositoryView,
+    QuestionBankRunView,
+    QuestionBankView,
+    QuestionDraftsView,
+    QuestionReviewView,
+)
+
+urlpatterns = [
+    path(
+        "courses/<str:courseId>/dashboard",
+        DashboardView.as_view(),
+        name="staff-dashboard",
+    ),
+    path(
+        "courses/<str:courseId>/concepts/<str:objectiveId>",
+        ConceptDetailView.as_view(),
+        name="staff-concept-detail",
+    ),
+    path(
+        "courses/<str:courseId>/question-bank",
+        QuestionBankView.as_view(),
+        name="staff-question-bank",
+    ),
+    path(
+        "courses/<str:courseId>/question-bank/drafts",
+        QuestionDraftsView.as_view(),
+        name="staff-question-drafts",
+    ),
+    path("courses/<str:courseId>/question-bank/options", QuestionBankOptionsView.as_view(), name="staff-question-bank-options"),
+    path("courses/<str:courseId>/question-bank/run", QuestionBankRunView.as_view(), name="staff-question-bank-run"),
+    path("courses/<str:courseId>/question-bank/items", QuestionBankRepositoryView.as_view(), name="staff-question-bank-items"),
+    path("courses/<str:courseId>/question-bank/exam-style", QuestionBankExamStyleView.as_view(), name="staff-question-bank-exam-style"),
+    path(
+        "courses/<str:courseId>/question-bank/review",
+        QuestionReviewView.as_view(),
+        name="staff-question-review",
+    ),
+    path(
+        "materials/<str:materialId>/publish",
+        MaterialPublishView.as_view(),
+        name="staff-material-publish",
+    ),
+    path(
+        "courses/<str:courseId>/materials/<str:materialId>/source",
+        MaterialSourceView.as_view(),
+        name="staff-material-source",
+    ),
+    path(
+        "courses/<str:courseId>/materials/<str:materialId>/pages/<str:pageId>/review",
+        EvidencePageReviewView.as_view(),
+        name="staff-evidence-page-review",
+    ),
+    path(
+        "courses/<str:courseId>/materials/<str:materialId>",
+        MaterialView.as_view(),
+        name="staff-material",
+    ),
+    path(
+        "courses/<str:courseId>/materials",
+        MaterialsView.as_view(),
+        name="staff-materials",
+    ),
+    path(
+        "advisor/students/<str:studentId>",
+        AdvisorStudentView.as_view(),
+        name="staff-advisor-student",
+    ),
+    path(
+        "advisor/caseload", AdvisorCaseloadView.as_view(), name="staff-advisor-caseload"
+    ),
+    path(
+        "courses/<str:courseId>/settings",
+        CourseSettingsView.as_view(),
+        name="staff-settings",
+    ),
+    path(
+        "courses/<str:courseId>/announcements",
+        AnnouncementsView.as_view(),
+        name="staff-announcements",
+    ),
+    path(
+        "courses/<str:courseId>/interventions",
+        InterventionsView.as_view(),
+        name="staff-interventions",
+    ),
+    path(
+        "courses/<str:courseId>/overrides",
+        OverridesView.as_view(),
+        name="staff-overrides",
+    ),
+    path(
+        "courses/<str:courseId>/overrides/<str:overrideId>",
+        OverrideView.as_view(),
+        name="staff-override",
+    ),
+    path(
+        "advisor/students/<str:studentId>/notes",
+        AdvisorNotesView.as_view(),
+        name="staff-advisor-notes",
+    ),
+]

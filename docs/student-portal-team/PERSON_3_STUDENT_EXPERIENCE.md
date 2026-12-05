@@ -1,0 +1,21 @@
+# Person 3 — Student Experience, Tutor and Integration
+
+## Product and authority
+Own the journey from staff-provisioned sign-in through first-access consent and optional preferences, home, My Courses, course overview, learning workspace, standalone practice, exam preparation, progress and settings. Show academic support tasks and announcements only when an existing server contract supports them. Preserve standalone tutor where compatible. No assignment submission, SIS, new student graph or whiteboard. Preserve instructor experience, academic release controls and clearance.
+
+## Starting point and ownership
+Read `Notch-Demo/frontend/AGENTS.md`, `Notch-Demo/RULES.md`, `Notch-Demo/DEMO-AGREEMENTS.md`, `Notch-Demo/SCREEN-MAP.md`, `Notch-Demo/shared/{COMPONENTS,ARCHITECTURE}.md`, and the frontend README and tokens. Own `Notch-Demo/frontend/app/student/`, the portal shell, navigation and shared learning composition, plus `apps/accounts/api.py`, tutor portions of `apps/learning/api.py`, shared paths, schemas, frontend clients, integration fixtures and browser verification. Retain current authentication/CSRF, role isolation, model consent, source rights and protected exams. Read [file ownership](FILE_OWNERSHIP.md) before touching a shared file.
+
+## Work order
+1. Start with existing live modes, existing provider and server session. Keep demo fallback out of live paths. Offer optional onboarding preference and consent as separate controls. Current global preferences use /me; temporary presentation/tutor overrides stay within the session. Add a persistent setting only when the account contract supports it.
+2. Compose course-linked header and three-panel workspace using existing branding, semantic tokens and accessibility. Left is released roadmap with advisory warnings. Middle hosts Person 2 explanation/activity and Person 1 practice/diagnosis components. Right is objective-bound tutor and academic support. On tablet/mobile preserve task focus with accessible drawers and keyboard navigation; provide loading, stale, pending, denied, offline and unavailable states.
+3. Integrate resume from authoritative session content and episode references. Recheck permissions, preserve the original learning objective through remediation and reload, and derive progress presentation from Person 1 state. Distinguish completion from mastery. Preserve the shared practice item and exam blueprint services.
+4. Keep contextual tutor stateless and objective-bound. Use async 202/poll, UUID idempotency, consent at submission, dispatch including embedding, delivery and consumption, and the protected-exam response. A late result must not appear under another objective. Keep D21 retention and aggregate refusal rules. Coordinate the transport split from Person 2's presentation components.
+5. Propose an opaque citation handle and student source capability with a fresh server check on open. Reuse evidence and material rights. Fail closed for unpublished, revoked, stale/foreign course and tenant cases. Keep source metadata, excerpts, pages and documents independently gated. No staff route reuse and no implicit authorization from graph membership or prior citations.
+6. Maintain shared schemas and routes, serialize migration integration, coordinate owner review, and run actual Chromium with isolated Django and PostgreSQL. Test role denial, consent withdrawal, protected exam, release changes, source revocation and accessibility alongside instructor regression.
+
+## Verification and done
+Prove full live navigation, persistent and temporary preferences, adaptive learning without demo state, restore or controlled stale state, practice feedback, grounded tutor and safe source access. Validate responsive keyboard operation, Arabic/RTL where supported and production styles. No duplicate intelligence, practice engines, activity engines or independent mastery formulas.
+
+## Individual Codex prompt
+> On feature/student-experience, read this spec, the product docs and shared contracts. Compose the existing three-panel workspace using Person 1/2 components and preserve live/demo, auth, CSRF, consent and academic rights. Implement the student source boundary only for authorized display facets, keep async tutor guards, coordinate shared files and migration review, and run the real browser harness. Do not push or deploy without approval.

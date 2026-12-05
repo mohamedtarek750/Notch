@@ -1,0 +1,55 @@
+/* Standalone harness styling. Semantic values come from the shared Notch CSS. */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--notch-canvas); color: var(--notch-ink); font: 1rem/1.625 var(--notch-font-en); }
+header { display: flex; flex-wrap: wrap; gap: var(--notch-space-12); align-items: center; justify-content: space-between; min-height: 64px; padding: var(--notch-space-12) max(var(--notch-grid-margin), calc((100vw - var(--notch-grid-max)) / 2)); background: var(--notch-surface); border-bottom: 1px solid var(--notch-line); }
+.brand { font-weight: 600; }
+.brand span, a { color: var(--notch-accent-text); }
+.fixture, .course, .muted { color: var(--notch-muted); font-size: .875rem; }
+main { max-width: var(--notch-grid-max); margin: auto; padding: var(--notch-space-24) var(--notch-grid-margin) var(--notch-space-48); }
+.intro { padding-bottom: var(--notch-space-24); }
+h1, h2, p { margin: 0 0 var(--notch-space-12); }
+h2 { font-size: 1.125rem; line-height: 1.44444; font-weight: 600; letter-spacing: -.01em; }
+.layout { display: grid; grid-template-columns: minmax(172px, .8fr) minmax(0, 2.15fr) minmax(175px, .85fr); gap: var(--notch-space-16); align-items: start; }
+.panel { background: var(--notch-surface); padding: var(--notch-space-24); border: 1px solid var(--notch-line); border-radius: var(--notch-radius-card); box-shadow: var(--notch-shadow-small); min-width: 0; }
+.activity-heading, .actions, .prediction { display: flex; flex-wrap: wrap; gap: var(--notch-space-8); align-items: center; }
+.activity-heading { justify-content: space-between; margin-bottom: var(--notch-space-12); }
+label { display: block; margin: var(--notch-space-12) 0 var(--notch-space-4); font-weight: 500; font-size: .875rem; line-height: 1.42857; }
+.activity-heading label, .prediction label { margin: 0; }
+select, input, textarea, button { font: inherit; color: var(--notch-ink); }
+select, input, textarea { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: var(--notch-space-4); border: 1px solid var(--notch-control); border-radius: var(--notch-radius-control); padding: var(--notch-space-8) var(--notch-space-12); background: var(--notch-raised); }
+button { cursor: pointer; min-height: 44px; padding: var(--notch-space-8) var(--notch-space-16); border: 1px solid var(--notch-control); border-radius: var(--notch-radius-control); background: var(--notch-surface); font-size: .9375rem; font-weight: 600; line-height: 1.4667; }
+button:hover:not(:disabled) { background: var(--notch-subtle); }
+button[aria-current] { background: var(--notch-accent-soft); color: var(--notch-accent-text); border-color: var(--notch-primary); }
+button.primary { background: var(--notch-primary); color: var(--notch-on-primary); border-color: transparent; }
+button.primary:hover:not(:disabled) { background: var(--notch-hover); }
+button.primary:active:not(:disabled) { background: var(--notch-active); }
+button:disabled, button.primary:disabled { cursor: default; background: var(--notch-disabled-bg); color: var(--notch-disabled-text); border-color: transparent; }
+:focus-visible { outline: 2px solid var(--notch-focus); outline-offset: 2px; }
+.plan { padding-inline-start: var(--notch-space-24); }
+.plan li { padding-block: var(--notch-space-4); }
+.plan button { width: 100%; text-align: start; }
+.instruction, .feedback { padding: var(--notch-space-12) var(--notch-space-16); background: var(--notch-info-soft); color: var(--notch-info); border-radius: var(--notch-radius-small); }
+[data-tone="warning"] { background: var(--notch-warning-soft); color: var(--notch-warning); }
+[data-tone="success"] { background: var(--notch-success-soft); color: var(--notch-success); }
+[data-tone="error"], .workspace-alert { background: var(--notch-error-soft); color: var(--notch-error); }
+table { border-collapse: separate; border-spacing: var(--notch-space-4); width: 100%; margin: var(--notch-space-12) 0; table-layout: fixed; }
+caption { text-align: start; font-weight: 600; }
+th, td { text-align: start; vertical-align: middle; overflow-wrap: anywhere; font-size: .875rem; }
+th:first-child, thead td { width: 22%; }
+.cell { padding: var(--notch-space-8); margin: 0; border: 1px solid var(--notch-line); border-radius: var(--notch-radius-small); }
+.cell.relevant { border-color: var(--notch-primary); background: var(--notch-accent-soft); }
+.cell small { display: block; margin-top: var(--notch-space-4); font-weight: 400; color: var(--notch-muted); }
+.prediction label { width: 105px; }
+.feedback { margin: var(--notch-space-12) 0; }
+.feedback p { margin: var(--notch-space-4) 0 0; }
+.steps { padding-inline-start: var(--notch-space-24); }
+.steps li { margin-block: var(--notch-space-8); padding: var(--notch-space-12); background: var(--notch-subtle); border-radius: var(--notch-radius-small); }
+figure { margin: var(--notch-space-12) 0; }
+.diagram { list-style: none; margin: 0 0 var(--notch-space-12); padding: 0; }
+.diagram li { display: flex; gap: var(--notch-space-8); align-items: center; margin: var(--notch-space-8) 0; }
+.diagram li span:first-child, .diagram li span:last-child { padding: var(--notch-space-8); color: var(--notch-accent-text); background: var(--notch-accent-soft); border: 1px solid var(--notch-line); border-radius: var(--notch-radius-small); }
+pre { overflow: auto; max-height: 220px; padding: var(--notch-space-8); background: var(--notch-subtle); border-radius: var(--notch-radius-small); font: .75rem/1.5 var(--notch-font-code); white-space: pre-wrap; overflow-wrap: anywhere; }
+[role=alert] { color: var(--notch-error); }
+@media (max-width: 1050px) { .layout { grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr); } .inspector { grid-column: 2; } }
+@media (max-width: 680px) { .layout { grid-template-columns: minmax(0, 1fr); } .inspector { grid-column: auto; } }
+@media (max-width: 599px) { .panel { padding: var(--notch-space-16); } }

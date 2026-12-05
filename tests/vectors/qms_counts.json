@@ -1,0 +1,98 @@
+[
+  {
+    "input": {
+      "eligible": 10,
+      "assessed": 8,
+      "attaining": 6
+    },
+    "expected": {
+      "eligible": 10,
+      "assessed": 8,
+      "attaining": 6,
+      "attainment": 75,
+      "coverage": 80
+    }
+  },
+  {
+    "input": {
+      "eligible": 0,
+      "assessed": 0,
+      "attaining": 0
+    },
+    "expected": {
+      "eligible": 0,
+      "assessed": 0,
+      "attaining": 0,
+      "attainment": null,
+      "coverage": null
+    }
+  },
+  {
+    "input": {
+      "eligible": 5,
+      "assessed": 0,
+      "attaining": 0
+    },
+    "expected": {
+      "eligible": 5,
+      "assessed": 0,
+      "attaining": 0,
+      "attainment": null,
+      "coverage": 0
+    }
+  },
+  {
+    "input": {
+      "eligible": 5,
+      "assessed": 5,
+      "attaining": 5
+    },
+    "expected": {
+      "eligible": 5,
+      "assessed": 5,
+      "attaining": 5,
+      "attainment": 100,
+      "coverage": 100
+    }
+  },
+  {
+    "input": {
+      "eligible": 3,
+      "assessed": 5,
+      "attaining": 1
+    },
+    "error": "AppError"
+  },
+  {
+    "input": {
+      "eligible": 5,
+      "assessed": 3,
+      "attaining": 4
+    },
+    "error": "AppError"
+  },
+  {
+    "input": {
+      "eligible": -1,
+      "assessed": 0,
+      "attaining": 0
+    },
+    "error": "AppError"
+  },
+  {
+    "input": {
+      "eligible": 5,
+      "assessed": -1,
+      "attaining": 0
+    },
+    "error": "AppError"
+  },
+  {
+    "input": {
+      "eligible": 5,
+      "assessed": 3,
+      "attaining": -1
+    },
+    "error": "AppError"
+  }
+]

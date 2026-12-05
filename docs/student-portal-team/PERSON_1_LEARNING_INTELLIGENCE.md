@@ -1,0 +1,21 @@
+# Person 1 — Learning Intelligence
+
+## Product and authority
+Own what to learn next, evidence, knowledge state, readiness, diagnosis, reassessment, remediation, mastery and progress calculations. The workspace is guided and advisory unless an academic or security gate prohibits access. Use released prerequisites, objective/family IDs and the approved bank. Treat no history as unknown. Preserve current D43 thresholds and warning precedence, depth two, override and D22 first independent attempt per family. Never interpret a generic later answer as an episode outcome. Preserve separate learningGain rules. Retain BKT as the operational comparator only.
+
+## Starting point and coordination
+Read `apps/learning/{learning_page,api,models,serializers,lectures}.py`, `apps/learning/domain/{tracing,mastery,evidence,prerequisites,path,qms,gain}.py`, `apps/learning/tests/`, `apps/reference/records.py`, and `apps/staff/{bank,bank_catalog}.py`. The existing API yields `ConceptState`, readiness, next recommendation and warning events. A recent objective can be reopened, but there is no durable diagnosis episode. Use the [shared contracts](SHARED_CONTRACTS.md) and [migration review](DATABASE_OWNERSHIP.md). Person 2 consumes knowledge state and release context; Person 3 owns composition and routing. Maintain `practice-card.tsx`, practice delivery client behavior and diagnosis/remediation-specific frontend components in the existing learning feature.
+
+## Work order
+1. Verify current model/version and evidence behavior. Publish a projection with objective, distinct evidence and normalized mastery. Reuse model-independent tracing without changing current estimates. Preserve baseline pre-answer prediction semantics.
+2. Reuse proactive readiness and reactive struggle inputs, and propose misconception and prerequisite-importance signals grounded in authorized, eligible evidence. Keep selection/ranking deterministic. Provide reasons and authorization or coverage unavailable states.
+3. Propose episode outcome, evidence and stopping policy before enabling production decisions. Show examples for CONFIRMED, CLEARED, INCONCLUSIVE, assistance, repeated family, exhaustion and override. Durable records carry learner/session/release, original target, prerequisite, depth and eligible delivery bindings. Never treat a lack of items or evidence as a gap.
+4. Bind server-delivered approved items to the episode and validate every response through existing grading. Persist lifecycle and reassessment. Retry safely, and keep exits and unresolved outcomes distinct. Restore the original target and recheck release/authorization. Avoid cycles and enforce depth two.
+5. Supply controlled practice, warning, diagnosis and remediation components. Keep current API clients compatible; Person 3 integrates shells and shared routing. Own proposed episode migrations, coordinated before numbers are assigned.
+6. Compare BKT, DKT, AKT, simpleKT and graph-aware candidates as offline research. Use learner/time splits without future leakage; report cold start, calibration, AUC and accuracy, interpretability, latency and cost. Separate next-answer predictions from interpretable knowledge estimates. No production switch without approval.
+
+## Verification and done
+Use domain vectors, isolated PostgreSQL, concurrent/duplicate submissions, assistance/family restrictions, role and tenant tests, release changes, all three outcomes, exhaustion, two-level traversal, override and interrupted remediation. Require a real browser to prove practice and return with Person 3. Done when original target and authorization survive resume and the server owns recommendation and evidence. No presentation ranking, renderer, shell or tutor UI ownership.
+
+## Individual Codex prompt
+> On feature/student-learning-intelligence, read repository instructions, this spec and the team contracts. Implement the learning-intelligence sequence with existing records, bank and evidence. Keep BKT as the baseline, propose any unapproved outcome rules before activation, coordinate episode migrations, ship feature components for Person 3, and report deterministic tests and open policy. Do not push, deploy or change unrelated flows.

@@ -1,0 +1,12 @@
+target-version = "py314"
+extend-exclude = [
+    "reference",
+    "Notch-Demo",
+    "Notch Demo",
+    "knowledge-graph-enginex",
+    "graphify-out",
+]
+
+[lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]

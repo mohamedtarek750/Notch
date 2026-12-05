@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "notch:engine/tutor_answer/payload",
+  "title": "tutor_answer payload (docs/backend/engine-payloads.md)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "authorization_tenant": { "type": "string", "minLength": 1 },
+    "consent_version": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "purpose": { "enum": ["document", "official"] },
+    "release_id": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "concept_id": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "locale": {
+      "enum": [
+        "ar",
+        "en",
+        "mixed"
+      ]
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "strictness": {
+      "enum": [
+        "hints-only",
+        "hints-then-answer",
+        "answer-allowed"
+      ]
+    },
+    "course_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "minItems": 1
+    },
+    "mastery_context": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "objective_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "band": {
+            "enum": [
+              "needs_support",
+              "developing",
+              "proficient",
+              "mastered"
+            ]
+          }
+        },
+        "required": [
+          "objective_id",
+          "band"
+        ]
+      }
+    },
+    "preferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "presentation": {
+          "enum": [
+            "short",
+            "detailed",
+            "steps",
+            "example"
+          ]
+        }
+      },
+      "required": [
+        "presentation"
+      ]
+    },
+    "style": {
+      "enum": [
+        "default",
+        "analogy",
+        "step_by_step",
+        "worked_example",
+        "real_world",
+        "summary"
+      ]
+    },
+    "objective_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 160
+    }
+  },
+  "required": [
+    "locale",
+    "question",
+    "strictness",
+    "course_ids",
+    "mastery_context",
+    "preferences"
+  ]
+}

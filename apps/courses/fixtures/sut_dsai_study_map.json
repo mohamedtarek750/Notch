@@ -1,0 +1,867 @@
+{
+ "programTitle": "Data Science and Artificial Intelligence Technology Program",
+ "source": {
+  "fileName": "sut_study_map.pdf",
+  "sha256": "c53c53c0827a2e9b3c8c4e82600d2b8f17f6722e8f9ed5497bb8cbbb5d63c84b",
+  "mediaType": "application/pdf",
+  "pages": 81,
+  "pageRange": [
+   8,
+   13
+  ],
+  "extractionNotes": [],
+  "extractor": "sut-study-map-v1"
+ },
+ "levels": [
+  {
+   "level": 1,
+   "label": "Level 1",
+   "terms": [
+    {
+     "label": "Fall",
+     "courses": [
+      {
+       "code": "GEN111",
+       "title": "Applied Mathematics I",
+       "creditHours": 4,
+       "contactHours": 5,
+       "workload": 150,
+       "lecture": 3,
+       "tutorial": 2,
+       "lab": 0,
+       "prerequisites": [
+        "GEN011"
+       ],
+       "sourcePage": 8
+      },
+      {
+       "code": "HUM111",
+       "title": "English Language I",
+       "creditHours": 2,
+       "contactHours": 2,
+       "workload": 60,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 0,
+       "prerequisites": [
+        "HUM011"
+       ],
+       "sourcePage": 8
+      },
+      {
+       "code": "CET111",
+       "title": "Introduction to Computer and Programming",
+       "creditHours": 4,
+       "contactHours": 6,
+       "workload": 180,
+       "lecture": 3,
+       "tutorial": 0,
+       "lab": 3,
+       "prerequisites": [],
+       "sourcePage": 8
+      },
+      {
+       "code": "EPT111",
+       "title": "Computer Aided Engineering Drawing",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [],
+       "sourcePage": 8
+      },
+      {
+       "code": "HUM121",
+       "title": "Principles of Law, Human Rights & Ethics",
+       "creditHours": 2,
+       "contactHours": 2,
+       "workload": 60,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 0,
+       "prerequisites": [],
+       "sourcePage": 8
+      }
+     ]
+    },
+    {
+     "label": "Spring",
+     "courses": [
+      {
+       "code": "CET112",
+       "title": "Object Oriented Programming",
+       "creditHours": 4,
+       "contactHours": 6,
+       "workload": 180,
+       "lecture": 3,
+       "tutorial": 0,
+       "lab": 3,
+       "prerequisites": [
+        "CET111"
+       ],
+       "sourcePage": 8
+      },
+      {
+       "code": "CET161",
+       "title": "Network Basics",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [],
+       "sourcePage": 8
+      },
+      {
+       "code": "GEN112",
+       "title": "Applied Discrete Mathematics",
+       "creditHours": 3,
+       "contactHours": 5,
+       "workload": 150,
+       "lecture": 2,
+       "tutorial": 2,
+       "lab": 1,
+       "prerequisites": [],
+       "sourcePage": 8
+      },
+      {
+       "code": "GEN122",
+       "title": "Principles of Physics",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 1,
+       "lab": 1,
+       "prerequisites": [],
+       "sourcePage": 8
+      },
+      {
+       "code": "HUMUE1",
+       "title": "University Elective I",
+       "creditHours": 2,
+       "contactHours": 2,
+       "workload": 60,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 0,
+       "prerequisites": [],
+       "sourcePage": 8,
+       "kind": "elective"
+      },
+      {
+       "code": "CET141",
+       "title": "Database Management Systems",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [],
+       "sourcePage": 8
+      }
+     ]
+    }
+   ],
+   "courses": [
+    {
+     "code": "CET191",
+     "title": "CET Internship I",
+     "kind": "internship",
+     "creditHours": 3,
+     "workload": 180,
+     "contactHours": 6,
+     "prerequisites": [],
+     "sourcePage": 8
+    }
+   ]
+  },
+  {
+   "level": 2,
+   "label": "Level 2",
+   "terms": [
+    {
+     "label": "Fall",
+     "courses": [
+      {
+       "code": "CET211",
+       "title": "Data Structures & Algorithms",
+       "creditHours": 4,
+       "contactHours": 6,
+       "workload": 180,
+       "lecture": 3,
+       "tutorial": 0,
+       "lab": 3,
+       "prerequisites": [
+        "CET112"
+       ],
+       "sourcePage": 9
+      },
+      {
+       "code": "CET212",
+       "title": "Operating Systems",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [],
+       "sourcePage": 9
+      },
+      {
+       "code": "CET214",
+       "title": "Web Programming",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET112"
+       ],
+       "sourcePage": 9
+      },
+      {
+       "code": "CET291",
+       "title": "CET Project I",
+       "creditHours": 2,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [],
+       "sourcePage": 9
+      },
+      {
+       "code": "GEN211",
+       "title": "Probability & Statistics",
+       "creditHours": 3,
+       "contactHours": 5,
+       "workload": 150,
+       "lecture": 2,
+       "tutorial": 2,
+       "lab": 1,
+       "prerequisites": [
+        "GEN111"
+       ],
+       "sourcePage": 9
+      },
+      {
+       "code": "HUM231",
+       "title": "Presentation Skills and Technical Writing",
+       "creditHours": 2,
+       "contactHours": 2,
+       "workload": 60,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 0,
+       "prerequisites": [
+        "HUM111"
+       ],
+       "sourcePage": 9
+      }
+     ]
+    },
+    {
+     "label": "Spring",
+     "courses": [
+      {
+       "code": "CET216",
+       "title": "Linux and Shell Programming",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET212"
+       ],
+       "sourcePage": 9
+      },
+      {
+       "code": "CET241",
+       "title": "Cloud Databases",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET141"
+       ],
+       "sourcePage": 9
+      },
+      {
+       "code": "CET242",
+       "title": "Data Analytics and Visualization",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "GEN211"
+       ],
+       "sourcePage": 9
+      },
+      {
+       "code": "CET251",
+       "title": "Artificial Intelligence",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "GEN211"
+       ],
+       "sourcePage": 9
+      },
+      {
+       "code": "CET292",
+       "title": "CET Project II",
+       "creditHours": 4,
+       "contactHours": 8,
+       "workload": 240,
+       "lecture": 4,
+       "tutorial": 0,
+       "lab": 4,
+       "prerequisites": [
+        "CET291"
+       ],
+       "sourcePage": 9
+      }
+     ]
+    }
+   ],
+   "courses": []
+  },
+  {
+   "level": 3,
+   "label": "Level 3",
+   "terms": [
+    {
+     "label": "Fall",
+     "courses": [
+      {
+       "code": "CET213",
+       "title": "Software Engineering",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET112"
+       ],
+       "sourcePage": 9
+      },
+      {
+       "code": "CET321",
+       "title": "Internet of Things",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET111"
+       ],
+       "sourcePage": 9
+      },
+      {
+       "code": "CET322",
+       "title": "Cloud Computing",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET212",
+        "CET161"
+       ],
+       "sourcePage": 9
+      },
+      {
+       "code": "CET341",
+       "title": "Data Cleansing and Migration",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET141"
+       ],
+       "sourcePage": 9
+      },
+      {
+       "code": "CET351",
+       "title": "Machine Learning",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET251"
+       ],
+       "sourcePage": 9
+      },
+      {
+       "code": "HUMUE2",
+       "title": "University Elective II",
+       "creditHours": 2,
+       "contactHours": 2,
+       "workload": 60,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 0,
+       "prerequisites": [],
+       "sourcePage": 9,
+       "kind": "elective"
+      }
+     ]
+    },
+    {
+     "label": "Spring",
+     "courses": [
+      {
+       "code": "CET342",
+       "title": "Data Mining",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET111",
+        "CET141"
+       ],
+       "sourcePage": 10
+      },
+      {
+       "code": "CET343",
+       "title": "Big Data Analytics",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET242"
+       ],
+       "sourcePage": 10
+      },
+      {
+       "code": "CET344",
+       "title": "Algorithms for Data Science",
+       "creditHours": 4,
+       "contactHours": 6,
+       "workload": 180,
+       "lecture": 3,
+       "tutorial": 0,
+       "lab": 3,
+       "prerequisites": [
+        "CET211"
+       ],
+       "sourcePage": 10
+      },
+      {
+       "code": "HUM311",
+       "title": "English Language II",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "HUM111"
+       ],
+       "sourcePage": 10
+      },
+      {
+       "code": "CET352",
+       "title": "Image Processing and Computer Vision",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET111"
+       ],
+       "sourcePage": 10
+      }
+     ]
+    }
+   ],
+   "courses": [
+    {
+     "code": "CET392",
+     "title": "CET Internship II",
+     "kind": "internship",
+     "creditHours": 3,
+     "workload": 180,
+     "contactHours": 6,
+     "prerequisites": [],
+     "sourcePage": 10
+    }
+   ]
+  },
+  {
+   "level": 4,
+   "label": "Level 4",
+   "terms": [
+    {
+     "label": "Fall",
+     "courses": [
+      {
+       "code": "CET491",
+       "title": "CET Project III",
+       "creditHours": 4,
+       "contactHours": 8,
+       "workload": 240,
+       "lecture": 4,
+       "tutorial": 0,
+       "lab": 4,
+       "prerequisites": [
+        "CET292"
+       ],
+       "sourcePage": 10
+      },
+      {
+       "code": "CET3E2",
+       "title": "DS Major Elective I",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [],
+       "sourcePage": 10,
+       "kind": "elective"
+      },
+      {
+       "code": "HUM431",
+       "title": "Project Management",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [],
+       "sourcePage": 10
+      },
+      {
+       "code": "CET231",
+       "title": "Cyber & Information Security",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET161"
+       ],
+       "sourcePage": 10
+      },
+      {
+       "code": "CET451",
+       "title": "Neural Networks and Deep Learning",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET351"
+       ],
+       "sourcePage": 10
+      }
+     ]
+    },
+    {
+     "label": "Spring",
+     "courses": [
+      {
+       "code": "CET414",
+       "title": "Parallel Programming",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET211"
+       ],
+       "sourcePage": 11
+      },
+      {
+       "code": "CET452",
+       "title": "Natural Language Processing",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET251"
+       ],
+       "sourcePage": 11
+      },
+      {
+       "code": "CET492",
+       "title": "CET Project IV",
+       "creditHours": 4,
+       "contactHours": 8,
+       "workload": 240,
+       "lecture": 4,
+       "tutorial": 0,
+       "lab": 4,
+       "prerequisites": [
+        "CET491"
+       ],
+       "sourcePage": 11
+      },
+      {
+       "code": "CET4E2",
+       "title": "DS Major Elective II",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [],
+       "sourcePage": 11,
+       "kind": "elective"
+      },
+      {
+       "code": "CET453",
+       "title": "Advanced Machine Learning",
+       "creditHours": 3,
+       "contactHours": 4,
+       "workload": 120,
+       "lecture": 2,
+       "tutorial": 0,
+       "lab": 2,
+       "prerequisites": [
+        "CET351"
+       ],
+       "sourcePage": 11
+      }
+     ]
+    }
+   ],
+   "courses": []
+  }
+ ],
+ "electiveGroups": [
+  {
+   "code": "HUMUE1",
+   "title": "University Elective I",
+   "sourcePage": 11,
+   "options": [
+    {
+     "code": "HUM141",
+     "title": "Principles of Economics",
+     "sourcePage": 11
+    },
+    {
+     "code": "HUM131",
+     "title": "Innovation & Entrepreneurship",
+     "sourcePage": 11
+    },
+    {
+     "code": "HUM133",
+     "title": "Communication and Negotiation Skills",
+     "sourcePage": 11
+    },
+    {
+     "code": "HUM132",
+     "title": "Management and Leadership Skills",
+     "sourcePage": 11
+    },
+    {
+     "code": "HUM152",
+     "title": "History of Art & Architecture",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM151",
+     "title": "History of Engineering & Technology",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM153",
+     "title": "The Character of Egypt",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM154",
+     "title": "Arabic",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM251",
+     "title": "Safety and risk",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM114",
+     "title": "Italian Language",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM113",
+     "title": "German Language",
+     "sourcePage": 12
+    }
+   ]
+  },
+  {
+   "code": "HUMUE2",
+   "title": "University Elective II",
+   "sourcePage": 12,
+   "options": [
+    {
+     "code": "HUM141",
+     "title": "Principles of Economics",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM131",
+     "title": "Innovation & Entrepreneurship",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM133",
+     "title": "Communication and Negotiation Skills",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM132",
+     "title": "Management and Leadership Skills",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM152",
+     "title": "History of Art & Architecture",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM151",
+     "title": "History of Engineering & Technology",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM153",
+     "title": "The Character of Egypt",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM154",
+     "title": "Arabic",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM251",
+     "title": "Safety and risk",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM114",
+     "title": "Italian Language",
+     "sourcePage": 12
+    },
+    {
+     "code": "HUM113",
+     "title": "German Language",
+     "sourcePage": 12
+    }
+   ]
+  },
+  {
+   "code": "CET3E2",
+   "title": "DS Major Elective I",
+   "sourcePage": 12,
+   "options": [
+    {
+     "code": "CET441",
+     "title": "Business & Social Analytics",
+     "sourcePage": 12
+    },
+    {
+     "code": "CET413",
+     "title": "Product Management",
+     "sourcePage": 12
+    },
+    {
+     "code": "CET431",
+     "title": "Software Security",
+     "sourcePage": 12
+    },
+    {
+     "code": "CET442",
+     "title": "Selected Topic in Data Science I",
+     "sourcePage": 12
+    }
+   ]
+  },
+  {
+   "code": "CET4E2",
+   "title": "DS Major Elective II",
+   "sourcePage": 12,
+   "options": [
+    {
+     "code": "CET417",
+     "title": "Advanced Software Engineering",
+     "sourcePage": 13
+    },
+    {
+     "code": "CET434",
+     "title": "Cloud and IoT Security",
+     "sourcePage": 13
+    },
+    {
+     "code": "CET443",
+     "title": "Block Chain & Data Science",
+     "sourcePage": 13
+    },
+    {
+     "code": "CET444",
+     "title": "Selected Topic in Data Science II",
+     "sourcePage": 13
+    }
+   ]
+  }
+ ]
+}

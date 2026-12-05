@@ -1,0 +1,127 @@
+import { afterEach, beforeEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { ApiError, createApiClient } from "@/services/api-client";
+import { isLiveMode } from "@/services/api-mode";
+
+const originalMode = process.env.NEXT_PUBLIC_API_MODE;
+beforeEach(() => { process.env.NEXT_PUBLIC_API_MODE = "live"; });
+afterEach(() => {
+  if (originalMode === undefined) delete process.env.NEXT_PUBLIC_API_MODE;
+  else process.env.NEXT_PUBLIC_API_MODE = originalMode;
+});
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+test("demo is the default and never makes API calls", async () => {
+  delete process.env.NEXT_PUBLIC_API_MODE;
+  assert.equal(isLiveMode(), false);
+  const api = createApiClient({ fetch: async () => { throw new Error("must not fetch"); } });
+  await assert.rejects(api.me(), /demo/i);
+});
+
+test("login bootstraps CSRF, includes session cookies, and reads the rotated cookie for each write", async () => {
+  let cookie = "other=value";
+  const calls: { path: string; init?: RequestInit }[] = [];
+  const api = createApiClient({
+    readCookie: () => cookie,
+    fetch: async (path, init) => {
+      calls.push({ path: String(path), init });
+      if (path === "/api/v1/auth/csrf") { cookie = "other=value; csrftoken=first%2Dtoken"; return new Response(null, { status: 204 }); }
+      if (path === "/api/v1/auth/login") { cookie = "csrftoken=rotated-token"; return json({ id: "account", role: "student", name: { ar: "اسم", en: "Name" }, courses: [] }); }
+      return json({ items: [], next_cursor: null });
+    },
+  });
+  await api.login("student@example.test", "test-password");
+  await api.enroll("course / 1");
+  await api.me();
+  assert.deepEqual(calls.map(c => c.path), ["/api/v1/auth/csrf", "/api/v1/auth/login", "/api/v1/courses/course%20%2F%201/enroll", "/api/v1/me"]);
+  assert.equal(new Headers(calls[1].init?.headers).get("X-CSRFToken"), "first-token");
+  assert.equal(new Headers(calls[2].init?.headers).get("X-CSRFToken"), "rotated-token");
+  assert.equal(new Headers(calls[3].init?.headers).has("X-CSRFToken"), false);
+  assert.deepEqual(JSON.parse(String(calls[1].init?.body)), { email: "student@example.test", password: "test-password" });
+  for (const c of calls) { assert.equal(c.init?.credentials, "same-origin"); assert.equal(c.init?.cache, "no-store"); }
+});
+
+test("missing CSRF after bootstrap refuses the write", async () => {
+  const calls: string[] = [];
+  const api = createApiClient({ readCookie: () => "", fetch: async (path) => { calls.push(String(path)); return new Response(null, { status: 204 }); } });
+  await assert.rejects(api.login("student@example.test", "test-password"), /CSRF/i);
+  assert.deepEqual(calls, ["/api/v1/auth/csrf"]);
+});
+
+test("courses paginate; catalog and practice use only contracted paths and payload keys", async () => {
+  const calls: { path: string; body: unknown }[] = [];
+  const api = createApiClient({ readCookie: () => "csrftoken=token", fetch: async (path, init) => {
+    calls.push({ path: String(path), body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    return json({ items: [], next_cursor: null });
+  } });
+  await api.courses("cursor /+");
+  await api.faculties();
+  await api.studyMap("major /1");
+  await api.next("CET351", { objective_id: "objective", kind: "critique" });
+  await api.attempt("CET351", { delivery_id: "delivery", client_sequence: 12, selected_option_id: "step_a", context: "practice", answer: "private", elapsedMs: 50, email: "private" } as never);
+  await api.hint("CET351", { delivery_id: "delivery", client_sequence: 13, answer: "private" } as never);
+  assert.deepEqual(calls, [
+    { path: "/api/v1/courses?cursor=cursor+%2F%2B", body: undefined },
+    { path: "/api/v1/catalog/faculties", body: undefined },
+    { path: "/api/v1/catalog/majors/major%20%2F1/study-map", body: undefined },
+    { path: "/api/v1/courses/CET351/practice/next", body: { objective_id: "objective", kind: "critique" } },
+    { path: "/api/v1/courses/CET351/attempts", body: { delivery_id: "delivery", client_sequence: 12, selected_option_id: "step_a", context: "practice" } },
+    { path: "/api/v1/courses/CET351/hints", body: { delivery_id: "delivery", client_sequence: 13 } },
+  ]);
+});
+
+test("API errors retain status/code/details without retrying unsafe requests", async () => {
+  let calls = 0;
+  const api = createApiClient({ readCookie: () => "csrftoken=token", fetch: async () => { calls++; return json({ error: { code: "consent_required", message: "Consent required", details: { course_id: "CET351" } } }, 409); } });
+  await assert.rejects(api.next("CET351"), (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === "consent_required" && e.details?.course_id === "CET351");
+  assert.equal(calls, 1);
+});
+
+test("non-JSON errors and empty logout responses are handled", async () => {
+  const api = createApiClient({ readCookie: () => "csrftoken=token", fetch: async (path) => path === "/api/v1/auth/logout" ? new Response(null, { status: 204 }) : new Response("upstream unavailable", { status: 503 }) });
+  await assert.rejects(api.me(), (e: unknown) => e instanceof ApiError && e.status === 503);
+  assert.equal(await api.logout(), undefined);
+});
+
+test("learning page reads use contracted paths and encode the objective", async () => {
+  const calls: { path: string; method?: string }[] = [];
+  const api = createApiClient({ readCookie: () => "csrftoken=token", fetch: async (path, init) => { calls.push({ path: String(path), method: init?.method }); return json({}); } });
+  await api.structure("CET 351");
+  await api.learningReadiness("CET351", "c:loops & arrays");
+  await api.nextActivity("CET351");
+  await api.nextActivity("CET351", "objective:loops");
+  assert.deepEqual(calls, [
+    { path: "/api/v1/courses/CET%20351/learning/structure", method: "GET" },
+    { path: "/api/v1/courses/CET351/learning/readiness?objective_id=c%3Aloops+%26+arrays", method: "GET" },
+    { path: "/api/v1/courses/CET351/learning/next", method: "GET" },
+    { path: "/api/v1/courses/CET351/learning/next?objective_id=objective%3Aloops", method: "GET" },
+  ]);
+});
+
+test("learning page writes send only contracted keys (no answer text, timing or names)", async () => {
+  const calls: { path: string; body: unknown; csrf: string | null }[] = [];
+  const api = createApiClient({ readCookie: () => "csrftoken=token", fetch: async (path, init) => {
+    calls.push({ path: String(path), body: JSON.parse(String(init?.body)), csrf: new Headers(init?.headers).get("X-CSRFToken") });
+    return json({ event_id: "e1", duplicate: false }, 201);
+  } });
+  await api.prerequisiteWarning("CET351", { target_objective_id: "c:b", prerequisite_objective_id: "c:a", decision: "shown", client_sequence: 7, answer: "private", elapsedMs: 9, name: "x" } as never);
+  await api.explanationShown("CET351", { job_id: "6f1c1f9e-0000-4000-8000-000000000001", objective_id: "c:b", style: "analogy", client_sequence: 8, question: "private" } as never);
+  await api.explanationShown("CET351", { job_id: "6f1c1f9e-0000-4000-8000-000000000002", objective_id: "c:b", style: "summary", regenerated: true, client_sequence: 9 });
+  assert.deepEqual(calls, [
+    { path: "/api/v1/courses/CET351/learning/prerequisite-warnings", csrf: "token", body: { target_objective_id: "c:b", prerequisite_objective_id: "c:a", decision: "shown", client_sequence: 7 } },
+    { path: "/api/v1/courses/CET351/learning/explanations", csrf: "token", body: { job_id: "6f1c1f9e-0000-4000-8000-000000000001", objective_id: "c:b", style: "analogy", regenerated: false, client_sequence: 8 } },
+    { path: "/api/v1/courses/CET351/learning/explanations", csrf: "token", body: { job_id: "6f1c1f9e-0000-4000-8000-000000000002", objective_id: "c:b", style: "summary", regenerated: true, client_sequence: 9 } },
+  ]);
+});
+
+test("tutor forwards style and objective_id only when given and returns the job on 202", async () => {
+  const bodies: unknown[] = [];
+  const api = createApiClient({ readCookie: () => "csrftoken=token", fetch: async (_path, init) => { bodies.push(JSON.parse(String(init?.body))); return json({ id: "job-1", kind: "tutor_answer", status: "queued" }, 202); } });
+  const first = await api.tutor("CET351", { question: "What is a loop?", locale: "en" });
+  await api.tutor("CET351", { purpose: "official", question: "What is a loop?", locale: "ar", style: "step_by_step", objective_id: "c:loops" });
+  assert.deepEqual(first, { job: { id: "job-1", kind: "tutor_answer", status: "queued" } });
+  assert.deepEqual(bodies, [
+    { question: "What is a loop?", locale: "en" },
+    { purpose: "official", question: "What is a loop?", locale: "ar", style: "step_by_step", objective_id: "c:loops" },
+  ]);
+});

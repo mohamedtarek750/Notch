@@ -1,0 +1,56 @@
+from django.urls import path
+
+from .api import (
+    AttemptView,
+    ExamFinishView,
+    ExamPlanView,
+    ExamReadinessView,
+    ExamStartView,
+    GraphView,
+    HintView,
+    JobPollView,
+    MockFinishView,
+    MockStartView,
+    PathView,
+    PracticeView,
+    ResearchExportView,
+    SessionCompleteView,
+    SurveyView,
+    TutorView,
+)
+from .learning_page import (
+    ExplanationView,
+    NextView,
+    PrerequisiteWarningView,
+    ReadinessView,
+    StructureView,
+)
+
+urlpatterns = [
+    path("courses/<str:course_id>/tutor", TutorView.as_view()),
+    path("jobs/<uuid:job_id>", JobPollView.as_view()),
+    path("courses/<str:course_id>/posttest/start", ExamStartView.as_view()),
+    path("courses/<str:course_id>/posttest/finish", ExamFinishView.as_view()),
+    path("courses/<str:course_id>/mock-exams/<str:exam_id>/start", MockStartView.as_view()),
+    path("courses/<str:course_id>/mock-exams/<str:exam_id>/finish", MockFinishView.as_view()),
+    path("courses/<str:course_id>/exam-plan", ExamPlanView.as_view()),
+    path("courses/<str:course_id>/readiness", ExamReadinessView.as_view()),
+    path("courses/<str:course_id>/survey", SurveyView.as_view()),
+    path("courses/<str:course_id>/sessions/<uuid:session_id>/complete", SessionCompleteView.as_view()),
+    path("courses/<str:course_id>/research-export", ResearchExportView.as_view()),
+    path("courses/<str:course_id>/path", PathView.as_view(), name="learning-path"),
+    path("courses/<str:course_id>/graph", GraphView.as_view(), name="learning-graph"),
+    path("courses/<str:course_id>/practice/next", PracticeView.as_view(), name="learning-practice"),
+    path("courses/<str:course_id>/attempts", AttemptView.as_view(), name="learning-attempt"),
+    path("courses/<str:course_id>/hints", HintView.as_view(), name="learning-hint"),
+    path("courses/<str:course_id>/learning/structure", StructureView.as_view(), name="learning-structure"),
+    path("courses/<str:course_id>/learning/readiness", ReadinessView.as_view(), name="learning-readiness"),
+    path("courses/<str:course_id>/learning/next", NextView.as_view(), name="learning-next"),
+    path("courses/<str:course_id>/learning/prerequisite-warnings", PrerequisiteWarningView.as_view(), name="learning-prerequisite-warnings"),
+    path("courses/<str:course_id>/learning/explanations", ExplanationView.as_view(), name="learning-explanations"),
+]
+
+
+
+
+

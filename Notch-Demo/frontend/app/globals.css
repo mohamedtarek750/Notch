@@ -1,0 +1,226 @@
+@import "tailwindcss";
+@import "./notch-tokens.css";
+@import "./notch-type.css";
+
+/* Shared utility roles used by the three portals. */
+:root {
+  --background: var(--notch-canvas);
+  --foreground: var(--notch-ink);
+  --card: var(--notch-surface);
+  --card-foreground: var(--notch-ink);
+  --popover: var(--notch-raised);
+  --popover-foreground: var(--notch-ink);
+  --primary: var(--notch-primary);
+  --primary-foreground: var(--notch-on-primary);
+  --secondary: var(--notch-accent-soft);
+  --secondary-foreground: var(--notch-accent-text);
+  --muted: var(--notch-subtle);
+  --muted-foreground: var(--notch-muted);
+  --accent: var(--notch-accent-soft);
+  --accent-foreground: var(--notch-accent-text);
+  --destructive: var(--notch-error);
+  --destructive-foreground: var(--notch-surface);
+  --border: var(--notch-line);
+  --input: var(--notch-control);
+  --ring: var(--notch-focus);
+  --radius: var(--notch-radius-card);
+  --progress: var(--notch-primary);
+  --progress-soft: var(--notch-accent-soft);
+  --progress-ink: var(--notch-accent-text);
+  --ai: var(--notch-brand-signature-violet);
+  --ai-soft: var(--notch-accent-soft);
+  --ai-ink: var(--notch-accent-text);
+  --success: var(--notch-success);
+  --success-soft: var(--notch-success-soft);
+  --success-ink: var(--notch-success);
+  --warning: var(--notch-warning);
+  --warning-soft: var(--notch-warning-soft);
+  --warning-ink: var(--notch-warning);
+  --danger: var(--notch-error);
+  --danger-soft: var(--notch-error-soft);
+  --danger-ink: var(--notch-error);
+  --info: var(--notch-info);
+  --info-soft: var(--notch-info-soft);
+  --info-ink: var(--notch-info);
+  --sidebar: var(--notch-surface);
+  --sidebar-foreground: var(--notch-muted);
+  --sidebar-strong: var(--notch-ink);
+  --sidebar-muted: var(--notch-muted);
+  --sidebar-accent: var(--notch-subtle);
+  --sidebar-active: var(--notch-accent-soft);
+  --sidebar-border: var(--notch-line);
+
+  --sidebar-width: 260px;
+  --sidebar-collapsed: 72px;
+  --header-height: 64px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-brand: var(--notch-primary);
+  --color-brand-2: var(--notch-accent-text);
+  --color-brand-soft: var(--notch-accent-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-ink: var(--info-ink);
+  --color-progress: var(--progress);
+  --color-progress-soft: var(--progress-soft);
+  --color-progress-ink: var(--progress-ink);
+  --color-ai: var(--ai);
+  --color-ai-soft: var(--ai-soft);
+  --color-ai-ink: var(--ai-ink);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-ink: var(--success-ink);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-ink: var(--warning-ink);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-ink: var(--danger-ink);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-strong: var(--sidebar-strong);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-border: var(--sidebar-border);
+
+  --font-sans: var(--notch-font-en);
+  --font-arabic: var(--notch-font-ar);
+  --radius-sm: var(--notch-radius-small);
+  --radius-md: var(--notch-radius-small);
+  --radius-lg: var(--notch-radius-control);
+  --radius-xl: var(--notch-radius-card);
+  --radius-2xl: var(--notch-radius-feature);
+  --shadow-card: var(--notch-shadow-small);
+  --shadow-raised: var(--notch-shadow-overlay);
+  --default-transition-duration: var(--notch-motion-control);
+  --default-transition-timing-function: var(--notch-ease);
+
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+  --animate-fade-in: fade-in var(--notch-motion-state) var(--notch-ease);
+  --animate-sheet-in: sheet-in var(--notch-motion-panel) var(--notch-ease);
+  --animate-sheet-in-rtl: sheet-in-rtl var(--notch-motion-panel) var(--notch-ease);
+  --animate-dialog-in: dialog-in var(--notch-motion-state) var(--notch-ease);
+
+  @keyframes shimmer {
+    from { background-position: 150% 0; }
+    to { background-position: -50% 0; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes sheet-in {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(0); }
+  }
+  @keyframes sheet-in-rtl {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+  @keyframes dialog-in {
+    from { opacity: 0; scale: 0.97; }
+    to { opacity: 1; scale: 1; }
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: calc(var(--header-height) + 16px);
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    line-height: 1.625;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  :lang(ar),
+  [dir="rtl"] {
+    font-family: var(--notch-font-ar);
+    line-height: 1.75;
+  }
+  .lucide { stroke-width: 1.75; }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--notch-accent-soft);
+    color: var(--notch-accent-text);
+  }
+}
+
+@layer components {
+  /* Shimmer skeleton: a static block when motion is reduced. */
+  .skeleton-shimmer {
+    background-color: var(--muted);
+    background-image: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--card) 70%, transparent) 45%, transparent 70%);
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: var(--animate-shimmer);
+  }
+  /* Guided tour target highlight */
+  [data-tour-active="true"] {
+    position: relative;
+    z-index: 41;
+    box-shadow: 0 0 0 3px var(--ring), 0 0 0 8px color-mix(in srgb, var(--ring) 18%, transparent);
+    border-radius: var(--radius);
+    transition: box-shadow 200ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton-shimmer {
+    animation: none !important;
+    background-image: none;
+  }
+}
+
+/* Tracking utilities on English navigation must not separate Arabic letterforms. */
+:where([dir="rtl"], [lang="ar"]) :is([class*="tracking-"], [class*="uppercase"]) {
+  letter-spacing: 0;
+}
+
+/* Instructor accessibility preferences (Settings → Language & Accessibility). */
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+html[data-underline-links="true"] a:not([role="button"]) { text-decoration: underline; text-underline-offset: 3px; }

@@ -1,0 +1,86 @@
+{
+  "course_id": "CET351",
+  "course": {
+    "id": "course:CET351",
+    "data": {
+      "code": "CET351",
+      "majorId": null,
+      "openEnrollment": true,
+      "title": {
+        "ar": "تعلّم الآلة",
+        "en": "Machine Learning"
+      },
+      "semester": {
+        "ar": "الفصل الدراسي الأول ٢٠٢٦",
+        "en": "Fall 2026"
+      },
+      "institution": {
+        "ar": "جامعة تِلوا التجريبية",
+        "en": "Tilwa Demo University"
+      },
+      "fixture": true
+    }
+  },
+  "objectives": [
+    {
+      "id": "objective:recall.calculate",
+      "data": {
+        "objectiveId": "recall.calculate",
+        "title": {
+          "ar": "حساب الاستدعاء",
+          "en": "Calculate recall"
+        },
+        "conceptId": "recall",
+        "fixture": true
+      }
+    },
+    {
+      "id": "objective:metric.choose",
+      "data": {
+        "objectiveId": "metric.choose",
+        "title": {
+          "ar": "اختيار المقياس",
+          "en": "Choose a metric"
+        },
+        "conceptId": "recall",
+        "fixture": true
+      }
+    },
+    {
+      "id": "objective:metric.justify",
+      "data": {
+        "objectiveId": "metric.justify",
+        "title": {
+          "ar": "تبرير الاختيار",
+          "en": "Justify the metric"
+        },
+        "conceptId": "recall",
+        "fixture": true
+      }
+    },
+    {
+      "id": "objective:solution.review",
+      "data": {
+        "objectiveId": "solution.review",
+        "title": {
+          "ar": "مراجعة خطوات الحل",
+          "en": "Review a solution"
+        },
+        "conceptId": "recall",
+        "fixture": true
+      }
+    },
+    {
+      "id": "objective:gradient.transfer",
+      "data": {
+        "objectiveId": "gradient.transfer",
+        "title": {
+          "ar": "نقل فهم المشتقة",
+          "en": "Transfer derivative knowledge"
+        },
+        "conceptId": "gradient",
+        "fixture": true
+      }
+    }
+  ]
+}

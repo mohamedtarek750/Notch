@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "notch:engine/prerequisite_extract/payload",
+  "title": "prerequisite_extract payload (docs/backend/engine-payloads.md)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "lecture_source_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "lecture_only_allowed": {
+      "type": "boolean"
+    },
+    "recheck_published": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "lecture_source_key",
+    "lecture_only_allowed",
+    "recheck_published"
+  ]
+}

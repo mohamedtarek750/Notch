@@ -1,0 +1,19 @@
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+.venv
+venv
+graphify-out
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+Notch Demo
+Notch-Demo
+knowledge-graph-enginex
+reference/tilwa/node_modules
+reference/tilwa/.next
+reference/tilwa/docs/evidence
+engine/node_modules

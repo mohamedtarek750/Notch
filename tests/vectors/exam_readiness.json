@@ -1,0 +1,854 @@
+[
+  {
+    "input": {
+      "exams": [
+        {
+          "id": "half-about",
+          "name": "half-about",
+          "date": "2026-06-21",
+          "concepts": [
+            {
+              "concept_id": "h",
+              "weight": 1,
+              "label": null
+            }
+          ]
+        },
+        {
+          "id": "half-share",
+          "name": "half-share",
+          "date": "2026-06-21",
+          "concepts": [
+            {
+              "concept_id": "q",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "u1",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "u2",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "u3",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "u4",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "u5",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "u6",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "u7",
+              "weight": 1,
+              "label": null
+            }
+          ]
+        },
+        {
+          "id": "half-minutes",
+          "name": "half-minutes",
+          "date": "2026-06-09",
+          "concepts": [
+            {
+              "concept_id": "u1",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "u2",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "u3",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "u4",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "u5",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "s1",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "s2",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "s3",
+              "weight": 1,
+              "label": null
+            }
+          ]
+        }
+      ],
+      "states": [
+        {
+          "objective_id": "c:h",
+          "status": "developing",
+          "probability": 0.425
+        },
+        {
+          "objective_id": "c:q",
+          "status": "developing",
+          "probability": 0.2
+        },
+        {
+          "objective_id": "c:s1",
+          "status": "secure",
+          "probability": 0.9
+        },
+        {
+          "objective_id": "c:s2",
+          "status": "secure",
+          "probability": 0.9
+        },
+        {
+          "objective_id": "c:s3",
+          "status": "secure",
+          "probability": 0.9
+        }
+      ],
+      "objectives": [],
+      "now": "2026-06-01T00:00:00.000Z"
+    },
+    "expected": [
+      {
+        "exam_id": "half-about",
+        "name": "half-about",
+        "date": "2026-06-21",
+        "days_left": 20,
+        "about": 45,
+        "assessed_share": 100,
+        "costliest": [
+          {
+            "concept_id": "h",
+            "label": null,
+            "objective_id": null,
+            "weight": 1,
+            "probability": 0.425,
+            "assessed": true
+          }
+        ],
+        "suggested_minutes_per_day": 10,
+        "concepts": 1
+      },
+      {
+        "exam_id": "half-share",
+        "name": "half-share",
+        "date": "2026-06-21",
+        "days_left": 20,
+        "about": 20,
+        "assessed_share": 13,
+        "costliest": [
+          {
+            "concept_id": "q",
+            "label": null,
+            "objective_id": null,
+            "weight": 1,
+            "probability": 0.2,
+            "assessed": true
+          },
+          {
+            "concept_id": "u1",
+            "label": null,
+            "objective_id": null,
+            "weight": 1,
+            "probability": 0.2,
+            "assessed": false
+          },
+          {
+            "concept_id": "u2",
+            "label": null,
+            "objective_id": null,
+            "weight": 1,
+            "probability": 0.2,
+            "assessed": false
+          },
+          {
+            "concept_id": "u3",
+            "label": null,
+            "objective_id": null,
+            "weight": 1,
+            "probability": 0.2,
+            "assessed": false
+          }
+        ],
+        "suggested_minutes_per_day": 10,
+        "concepts": 8
+      },
+      {
+        "exam_id": "half-minutes",
+        "name": "half-minutes",
+        "date": "2026-06-09",
+        "days_left": 8,
+        "about": 45,
+        "assessed_share": 38,
+        "costliest": [
+          {
+            "concept_id": "u1",
+            "label": null,
+            "objective_id": null,
+            "weight": 1,
+            "probability": 0.2,
+            "assessed": false
+          },
+          {
+            "concept_id": "u2",
+            "label": null,
+            "objective_id": null,
+            "weight": 1,
+            "probability": 0.2,
+            "assessed": false
+          },
+          {
+            "concept_id": "u3",
+            "label": null,
+            "objective_id": null,
+            "weight": 1,
+            "probability": 0.2,
+            "assessed": false
+          },
+          {
+            "concept_id": "u4",
+            "label": null,
+            "objective_id": null,
+            "weight": 1,
+            "probability": 0.2,
+            "assessed": false
+          }
+        ],
+        "suggested_minutes_per_day": 15,
+        "concepts": 8
+      }
+    ]
+  },
+  {
+    "input": {
+      "exams": [
+        {
+          "id": "e1",
+          "name": "Midterm",
+          "date": "2026-06-21",
+          "concepts": [
+            {
+              "concept_id": "a",
+              "weight": 3,
+              "label": null
+            },
+            {
+              "concept_id": "b",
+              "weight": 2,
+              "label": "B label"
+            },
+            {
+              "concept_id": "c",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "d",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "e",
+              "weight": 4,
+              "label": null
+            }
+          ]
+        },
+        {
+          "id": "e2",
+          "name": "Past",
+          "date": "2026-05-01",
+          "concepts": [
+            {
+              "concept_id": "a",
+              "weight": 1,
+              "label": null
+            }
+          ]
+        },
+        {
+          "id": "e3",
+          "name": "Empty",
+          "date": "2026-07-01",
+          "concepts": []
+        },
+        {
+          "id": "e4",
+          "name": "Strong",
+          "date": "2026-06-02",
+          "concepts": [
+            {
+              "concept_id": "a",
+              "weight": 1,
+              "label": null
+            }
+          ]
+        }
+      ],
+      "states": [
+        {
+          "objective_id": "c:a",
+          "status": "secure",
+          "probability": 0.99
+        },
+        {
+          "objective_id": "c:b",
+          "status": "developing",
+          "probability": 0.4
+        },
+        {
+          "objective_id": "c:c",
+          "status": "unassessed",
+          "probability": 0.2
+        }
+      ],
+      "objectives": [
+        {
+          "objective_id": "c:a",
+          "title": {
+            "ar": "أ",
+            "en": "A"
+          }
+        },
+        {
+          "objective_id": "c:b",
+          "title": {
+            "ar": "ب",
+            "en": "B"
+          }
+        },
+        {
+          "objective_id": "c:c",
+          "title": {
+            "ar": "ج",
+            "en": "C"
+          }
+        }
+      ],
+      "now": "2026-06-01T00:00:00.000Z"
+    },
+    "expected": [
+      {
+        "exam_id": "e1",
+        "name": "Midterm",
+        "date": "2026-06-21",
+        "days_left": 20,
+        "about": 45,
+        "assessed_share": 45,
+        "costliest": [
+          {
+            "concept_id": "e",
+            "label": null,
+            "objective_id": null,
+            "weight": 4,
+            "probability": 0.2,
+            "assessed": false
+          },
+          {
+            "concept_id": "b",
+            "label": {
+              "ar": "ب",
+              "en": "B"
+            },
+            "objective_id": "c:b",
+            "weight": 2,
+            "probability": 0.4,
+            "assessed": true
+          },
+          {
+            "concept_id": "c",
+            "label": {
+              "ar": "ج",
+              "en": "C"
+            },
+            "objective_id": "c:c",
+            "weight": 1,
+            "probability": 0.2,
+            "assessed": false
+          },
+          {
+            "concept_id": "d",
+            "label": null,
+            "objective_id": null,
+            "weight": 1,
+            "probability": 0.2,
+            "assessed": false
+          }
+        ],
+        "suggested_minutes_per_day": 10,
+        "concepts": 5
+      },
+      {
+        "exam_id": "e2",
+        "name": "Past",
+        "date": "2026-05-01",
+        "days_left": -31,
+        "about": 95,
+        "assessed_share": 100,
+        "costliest": [
+          {
+            "concept_id": "a",
+            "label": {
+              "ar": "أ",
+              "en": "A"
+            },
+            "objective_id": "c:a",
+            "weight": 1,
+            "probability": 0.99,
+            "assessed": true
+          }
+        ],
+        "suggested_minutes_per_day": null,
+        "concepts": 1
+      },
+      {
+        "exam_id": "e3",
+        "name": "Empty",
+        "date": "2026-07-01",
+        "days_left": 30,
+        "about": 5,
+        "assessed_share": 0,
+        "costliest": [],
+        "suggested_minutes_per_day": 10,
+        "concepts": 0
+      },
+      {
+        "exam_id": "e4",
+        "name": "Strong",
+        "date": "2026-06-02",
+        "days_left": 1,
+        "about": 95,
+        "assessed_share": 100,
+        "costliest": [
+          {
+            "concept_id": "a",
+            "label": {
+              "ar": "أ",
+              "en": "A"
+            },
+            "objective_id": "c:a",
+            "weight": 1,
+            "probability": 0.99,
+            "assessed": true
+          }
+        ],
+        "suggested_minutes_per_day": 10,
+        "concepts": 1
+      }
+    ]
+  },
+  {
+    "input": {
+      "exams": [
+        {
+          "id": "e1",
+          "name": "Midterm",
+          "date": "2026-06-21",
+          "concepts": [
+            {
+              "concept_id": "a",
+              "weight": 3,
+              "label": null
+            },
+            {
+              "concept_id": "b",
+              "weight": 2,
+              "label": "B label"
+            },
+            {
+              "concept_id": "c",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "d",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "e",
+              "weight": 4,
+              "label": null
+            }
+          ]
+        },
+        {
+          "id": "e2",
+          "name": "Past",
+          "date": "2026-05-01",
+          "concepts": [
+            {
+              "concept_id": "a",
+              "weight": 1,
+              "label": null
+            }
+          ]
+        },
+        {
+          "id": "e3",
+          "name": "Empty",
+          "date": "2026-07-01",
+          "concepts": []
+        },
+        {
+          "id": "e4",
+          "name": "Strong",
+          "date": "2026-06-02",
+          "concepts": [
+            {
+              "concept_id": "a",
+              "weight": 1,
+              "label": null
+            }
+          ]
+        }
+      ],
+      "states": [],
+      "objectives": [],
+      "now": "2026-06-01T00:00:00.000Z"
+    },
+    "expected": [
+      {
+        "exam_id": "e1",
+        "name": "Midterm",
+        "date": "2026-06-21",
+        "days_left": 20,
+        "about": 20,
+        "assessed_share": 0,
+        "costliest": [
+          {
+            "concept_id": "e",
+            "label": null,
+            "objective_id": null,
+            "weight": 4,
+            "probability": 0.2,
+            "assessed": false
+          },
+          {
+            "concept_id": "a",
+            "label": null,
+            "objective_id": null,
+            "weight": 3,
+            "probability": 0.2,
+            "assessed": false
+          },
+          {
+            "concept_id": "b",
+            "label": "B label",
+            "objective_id": null,
+            "weight": 2,
+            "probability": 0.2,
+            "assessed": false
+          },
+          {
+            "concept_id": "c",
+            "label": null,
+            "objective_id": null,
+            "weight": 1,
+            "probability": 0.2,
+            "assessed": false
+          }
+        ],
+        "suggested_minutes_per_day": 10,
+        "concepts": 5
+      },
+      {
+        "exam_id": "e2",
+        "name": "Past",
+        "date": "2026-05-01",
+        "days_left": -31,
+        "about": 20,
+        "assessed_share": 0,
+        "costliest": [
+          {
+            "concept_id": "a",
+            "label": null,
+            "objective_id": null,
+            "weight": 1,
+            "probability": 0.2,
+            "assessed": false
+          }
+        ],
+        "suggested_minutes_per_day": null,
+        "concepts": 1
+      },
+      {
+        "exam_id": "e3",
+        "name": "Empty",
+        "date": "2026-07-01",
+        "days_left": 30,
+        "about": 5,
+        "assessed_share": 0,
+        "costliest": [],
+        "suggested_minutes_per_day": 10,
+        "concepts": 0
+      },
+      {
+        "exam_id": "e4",
+        "name": "Strong",
+        "date": "2026-06-02",
+        "days_left": 1,
+        "about": 20,
+        "assessed_share": 0,
+        "costliest": [
+          {
+            "concept_id": "a",
+            "label": null,
+            "objective_id": null,
+            "weight": 1,
+            "probability": 0.2,
+            "assessed": false
+          }
+        ],
+        "suggested_minutes_per_day": 20,
+        "concepts": 1
+      }
+    ]
+  },
+  {
+    "input": {
+      "exams": [
+        {
+          "id": "e1",
+          "name": "Midterm",
+          "date": "2026-06-21",
+          "concepts": [
+            {
+              "concept_id": "a",
+              "weight": 3,
+              "label": null
+            },
+            {
+              "concept_id": "b",
+              "weight": 2,
+              "label": "B label"
+            },
+            {
+              "concept_id": "c",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "d",
+              "weight": 1,
+              "label": null
+            },
+            {
+              "concept_id": "e",
+              "weight": 4,
+              "label": null
+            }
+          ]
+        }
+      ],
+      "states": [
+        {
+          "objective_id": "c:a",
+          "status": "secure",
+          "probability": 0.9
+        },
+        {
+          "objective_id": "c:b",
+          "status": "secure",
+          "probability": 0.9
+        },
+        {
+          "objective_id": "c:c",
+          "status": "secure",
+          "probability": 0.9
+        }
+      ],
+      "objectives": [
+        {
+          "objective_id": "c:a",
+          "title": {
+            "ar": "أ",
+            "en": "A"
+          }
+        },
+        {
+          "objective_id": "c:b",
+          "title": {
+            "ar": "ب",
+            "en": "B"
+          }
+        },
+        {
+          "objective_id": "c:c",
+          "title": {
+            "ar": "ج",
+            "en": "C"
+          }
+        }
+      ],
+      "now": "2026-06-01T00:00:00.000Z"
+    },
+    "expected": [
+      {
+        "exam_id": "e1",
+        "name": "Midterm",
+        "date": "2026-06-21",
+        "days_left": 20,
+        "about": 60,
+        "assessed_share": 55,
+        "costliest": [
+          {
+            "concept_id": "e",
+            "label": null,
+            "objective_id": null,
+            "weight": 4,
+            "probability": 0.2,
+            "assessed": false
+          },
+          {
+            "concept_id": "d",
+            "label": null,
+            "objective_id": null,
+            "weight": 1,
+            "probability": 0.2,
+            "assessed": false
+          },
+          {
+            "concept_id": "a",
+            "label": {
+              "ar": "أ",
+              "en": "A"
+            },
+            "objective_id": "c:a",
+            "weight": 3,
+            "probability": 0.9,
+            "assessed": true
+          },
+          {
+            "concept_id": "b",
+            "label": {
+              "ar": "ب",
+              "en": "B"
+            },
+            "objective_id": "c:b",
+            "weight": 2,
+            "probability": 0.9,
+            "assessed": true
+          }
+        ],
+        "suggested_minutes_per_day": 10,
+        "concepts": 5
+      }
+    ]
+  },
+  {
+    "input": {
+      "exams": [
+        {
+          "id": "e4",
+          "name": "Strong",
+          "date": "2026-06-02",
+          "concepts": [
+            {
+              "concept_id": "a",
+              "weight": 1,
+              "label": null
+            }
+          ]
+        }
+      ],
+      "states": [
+        {
+          "objective_id": "c:a",
+          "status": "secure",
+          "probability": 0.99
+        },
+        {
+          "objective_id": "c:b",
+          "status": "developing",
+          "probability": 0.4
+        },
+        {
+          "objective_id": "c:c",
+          "status": "unassessed",
+          "probability": 0.2
+        }
+      ],
+      "objectives": [
+        {
+          "objective_id": "c:a",
+          "title": {
+            "ar": "أ",
+            "en": "A"
+          }
+        },
+        {
+          "objective_id": "c:b",
+          "title": {
+            "ar": "ب",
+            "en": "B"
+          }
+        },
+        {
+          "objective_id": "c:c",
+          "title": {
+            "ar": "ج",
+            "en": "C"
+          }
+        }
+      ],
+      "now": "2026-06-01T00:00:00.000Z"
+    },
+    "expected": [
+      {
+        "exam_id": "e4",
+        "name": "Strong",
+        "date": "2026-06-02",
+        "days_left": 1,
+        "about": 95,
+        "assessed_share": 100,
+        "costliest": [
+          {
+            "concept_id": "a",
+            "label": {
+              "ar": "أ",
+              "en": "A"
+            },
+            "objective_id": "c:a",
+            "weight": 1,
+            "probability": 0.99,
+            "assessed": true
+          }
+        ],
+        "suggested_minutes_per_day": 10,
+        "concepts": 1
+      }
+    ]
+  }
+]

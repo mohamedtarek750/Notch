@@ -1,0 +1,31 @@
+# Secrets and local config
+.env
+.env.*
+!.env.example
+.codex/
+
+# Dependencies, build output, caches
+node_modules/
+.next/
+.venv/
+venv/
+__pycache__/
+*.tsbuildinfo
+graphify-out/
+
+# Large or non-code assets
+reference/tilwa/docs/evidence/
+reference/tilwa/docs/exports/
+reference/tilwa/design/
+reference/tilwa/public/
+reference/tilwa/pilot/
+**/*.png
+**/*.jpg
+**/*.webp
+**/*.woff
+**/*.pdf
+package-lock.json
+pnpm-lock.yaml
+
+# Duplicate untracked scratch copy of the demo
+Notch Demo/

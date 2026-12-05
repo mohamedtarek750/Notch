@@ -1,0 +1,145 @@
+import { isLiveMode } from "./api-mode";
+import { redirectExpiredSession } from "./session-redirect";
+import type { BankDashboard, BankItem, BankOptions, BankRun, BankSection, DraftMix, SavedExamStyle } from "./api-types";
+import type { Roadmap } from "./api-types";
+import type { ExplanationShownRequest, ExplanationShownResult, LearningReadiness, LearningStructure, NextActivity, PrerequisiteWarningRequest, PrerequisiteWarningResult, AdvisorStudentView, ExamPlan, Readiness, SurveyAnswers, GraphProposal, Dashboard, ConceptDetailData, Announcement, BankDraft, BankReview, BuildAction, BuildCreate, BuildHistory, ConfidenceOverview, ConfidenceState, EdgeReview, GraphRelease, Job, TutorAnswer, TutorRequest, AttemptRequest, AttemptResult, Caseload, Course, CourseSettings, Faculty, HintRequest, HintResult, Item, LectureMaterial, Material, Me, Page, PageReview, Path, PracticeRequest, StudyMap } from "./api-types";
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details?: Record<string, unknown>;
+
+  constructor(status: number, code: string, message: string, details?: Record<string, unknown>) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+type ClientOptions = { fetch?: typeof fetch; readCookie?: () => string };
+export function createApiClient(options: ClientOptions = {}) {
+  const send = options.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
+  const cookie = options.readCookie ?? (() => typeof document === "undefined" ? "" : document.cookie);
+  const csrfToken = () => {
+    const value = cookie().split(";").map(c => c.trim()).find(c => c.startsWith("csrftoken="))?.slice("csrftoken=".length);
+    if (!value) return "";
+    try { return decodeURIComponent(value); } catch { return ""; }
+  };
+
+  async function request<T>(path: string, method = "GET", body?: unknown, extraHeaders?: Record<string, string>): Promise<T> {
+    return (await exchange<T>(path, method, body, extraHeaders)).data;
+  }
+
+  async function exchange<T>(path: string, method = "GET", body?: unknown, extraHeaders?: Record<string, string>): Promise<{ status: number; data: T }> {
+    if (!isLiveMode()) throw new Error("API requests are disabled in demo mode.");
+    const headers = new Headers({ Accept: "application/json" });
+    if (method !== "GET") {
+      if (!csrfToken()) await request<void>("/auth/csrf");
+      const token = csrfToken();
+      if (!token) throw new ApiError(403, "csrf", "CSRF cookie is unavailable. Check the same-site API connection and retry.");
+      headers.set("X-CSRFToken", token);
+    }
+    for (const [name, value] of Object.entries(extraHeaders ?? {})) headers.set(name, value);
+    if (body !== undefined) headers.set("Content-Type", "application/json");
+    // Never cache account/learning responses or automatically retry writes.
+    const response = await send(`/api/v1${path}`, { method, headers, credentials: "same-origin", cache: "no-store", ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    if (response.status === 204) return { status: 204, data: undefined as T };
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      redirectExpiredSession(response.status, path);
+      const error = payload?.error;
+      throw new ApiError(response.status, typeof error?.code === "string" ? error.code : "request_failed", typeof error?.message === "string" ? error.message : `Request failed (${response.status}).`, error?.details);
+    }
+    return { status: response.status, data: payload as T };
+  }
+  const idempotencyKey = () => ({ "Idempotency-Key": globalThis.crypto.randomUUID() });
+
+  const coursePath = (id: string) => `/courses/${encodeURIComponent(id)}`;
+  const withCursor = (path: string, cursor?: string) => cursor ? `${path}?${new URLSearchParams({ cursor })}` : path;
+  return {
+    login: (email: string, password: string) => request<Me>("/auth/login", "POST", { email, password }),
+    logout: () => request<void>("/auth/logout", "POST"),
+    me: () => request<Me>("/me"),
+    roadmap: () => request<Roadmap>("/me/roadmap"),
+    savePreferences: (preferences: NonNullable<Me["preferences"]>) =>
+      request<NonNullable<Me["preferences"]>>("/me/preferences", "PUT", preferences),
+    courses: (cursor?: string) => request<Page<Course>>(withCursor("/courses", cursor)),
+    faculties: () => request<Faculty[]>("/catalog/faculties"),
+    studyMap: (majorId: string) => request<StudyMap>(`/catalog/majors/${encodeURIComponent(majorId)}/study-map`),
+    enroll: (courseId: string) => request<Me>(`${coursePath(courseId)}/enroll`, "POST"),
+    next: (courseId: string, input: PracticeRequest = {}) => request<Item>(`${coursePath(courseId)}/practice/next`, "POST", { objective_id: input.objective_id, kind: input.kind }),
+    attempt: (courseId: string, input: AttemptRequest) => request<AttemptResult>(`${coursePath(courseId)}/attempts`, "POST", {
+      delivery_id: input.delivery_id, client_sequence: input.client_sequence,
+      selected_option_id: input.selected_option_id, unknown: input.unknown, context: input.context,
+    }),
+    announcements: (courseId: string, cursor?: string) => request<Page<Announcement>>(withCursor(`${coursePath(courseId)}/announcements`, cursor)),
+    path: (courseId: string) => request<Path>(`${coursePath(courseId)}/path`),
+    settings: (courseId: string) => request<CourseSettings>(`${coursePath(courseId)}/settings`),
+    saveSettings: (courseId: string, input: CourseSettings) => request<CourseSettings>(`${coursePath(courseId)}/settings`, "PUT", { tutor_strictness: input.tutor_strictness }),
+    materials: (courseId: string, cursor?: string) => request<Page<Material>>(withCursor(`${coursePath(courseId)}/materials`, cursor)),
+    lectureMaterial: (courseId: string, materialId: string) => request<LectureMaterial>(`${coursePath(courseId)}/materials/${encodeURIComponent(materialId)}`),
+    reviewPage: (courseId: string, materialId: string, pageId: string, input: PageReview) => request<void>(`${coursePath(courseId)}/materials/${encodeURIComponent(materialId)}/pages/${encodeURIComponent(pageId)}/review`, "POST", { status: input.status, ...(input.note ? { note: input.note } : {}) }),
+    /** 200 carries the answer; 202 carries a job to poll with job(). The question is never stored by the client. */
+    tutor: async (courseId: string, input: TutorRequest): Promise<{ answer: TutorAnswer } | { job: Job }> => {
+      const { status, data } = await exchange<TutorAnswer | Job>(`${coursePath(courseId)}/tutor`, "POST", { question: input.question, ...(input.locale ? { locale: input.locale } : {}), ...(input.style ? { style: input.style } : {}), ...(input.purpose ? { purpose: input.purpose } : {}), ...(input.objective_id ? { objective_id: input.objective_id } : {}) }, idempotencyKey());
+      return status === 202 ? { job: data as Job } : { answer: data as TutorAnswer };
+    },
+    job: (jobId: string) => request<Job>(`/jobs/${encodeURIComponent(jobId)}`),
+    bank: (courseId: string) => request<BankDashboard>(`${coursePath(courseId)}/question-bank`),
+    bankItems: (courseId: string, cursor?: string) => request<Page<BankItem>>(withCursor(`${coursePath(courseId)}/question-bank/items`, cursor)),
+    saveExamStyle: (courseId: string, input: SavedExamStyle) => request<SavedExamStyle>(`${coursePath(courseId)}/question-bank/exam-style`, "PUT", input),
+    bankDrafts: (courseId: string, options: { status?: "draft" | "approved" | "rejected"; cursor?: string } = {}) => {
+      const query = new URLSearchParams({ ...(options.status ? { status: options.status } : {}), ...(options.cursor ? { cursor: options.cursor } : {}) }).toString();
+      return request<Page<BankDraft>>(`${coursePath(courseId)}/question-bank/drafts${query ? `?${query}` : ""}`);
+    },
+    bankOptions: (courseId: string) => request<BankOptions>(`${coursePath(courseId)}/question-bank/options`),
+    bankRun: (courseId: string) => request<BankRun | null>(`${coursePath(courseId)}/question-bank/run`),
+    startBankRun: (courseId: string, input: DraftMix & { id: string; bank: BankSection; objective_ids: string[]; confirmed_calls: number }) =>
+      request<BankRun>(`${coursePath(courseId)}/question-bank/run`, "POST", input),
+    actOnBankRun: (courseId: string, input: { id: string; request_id: string; action: "retry" | "resume"; confirmed_calls: number }) =>
+      request<BankRun>(`${coursePath(courseId)}/question-bank/run`, "PATCH", input),
+    reviewBankDrafts: (courseId: string, input: BankReview) => request<void>(`${coursePath(courseId)}/question-bank/review`, "POST", { ids: input.ids, decision: input.decision }),
+    publishMaterial: (materialId: string) => request<Material>(`/materials/${encodeURIComponent(materialId)}/publish`, "POST"),
+    graph: (courseId: string) => request<GraphRelease>(`${coursePath(courseId)}/graph`),
+    builds: (courseId: string) => request<BuildHistory>(`${coursePath(courseId)}/knowledge/builds`),
+    confidence: (courseId: string) => request<ConfidenceOverview>(`${coursePath(courseId)}/knowledge/confidence`),
+    saveConfidenceThreshold: (courseId: string, threshold: number) =>
+      request<Pick<ConfidenceOverview, "threshold" | "publish_error">>(`${coursePath(courseId)}/knowledge/confidence`, "PATCH", { threshold }),
+    decideConfidence: (courseId: string, proposalId: string, conceptId: string, decision: "approve" | "reject", justification?: string) =>
+      request<ConfidenceState>(`${coursePath(courseId)}/knowledge/confidence/${encodeURIComponent(proposalId)}`, "POST",
+        { concept_id: conceptId, decision, ...(justification ? { justification } : {}) }),
+    createBuild: (courseId: string, input: BuildCreate) => request<Job>(`${coursePath(courseId)}/knowledge/builds`, "POST", input, idempotencyKey()),
+    buildAction: (courseId: string, jobId: string, input: BuildAction) => request<Job>(`${coursePath(courseId)}/knowledge/builds/${encodeURIComponent(jobId)}`, "POST", { action: input.action }),
+    proposal: (courseId: string) => request<GraphProposal>(`${coursePath(courseId)}/knowledge/proposal`),
+    reviewEdges: (courseId: string, input: EdgeReview) => request<void>(`${coursePath(courseId)}/knowledge/edges/review`, "POST", input),
+    publishGraph: (courseId: string) => request<GraphRelease>(`${coursePath(courseId)}/knowledge/publish`, "POST"),
+    examPlan: (courseId: string) => request<ExamPlan>(`${coursePath(courseId)}/exam-plan`),
+    saveExamPlan: (courseId: string, input: ExamPlan) => request<ExamPlan>(`${coursePath(courseId)}/exam-plan`, "PUT", input),
+    readiness: (courseId: string) => request<Readiness>(`${coursePath(courseId)}/readiness`),
+    startMock: (courseId: string, examId: string) => request<Item[]>(`${coursePath(courseId)}/mock-exams/${encodeURIComponent(examId)}/start`, "POST"),
+    finishMock: (courseId: string, examId: string) => request<Readiness>(`${coursePath(courseId)}/mock-exams/${encodeURIComponent(examId)}/finish`, "POST", {}),
+    startPosttest: (courseId: string) => request<Item[]>(`${coursePath(courseId)}/posttest/start`, "POST"),
+    finishPosttest: (courseId: string) => request<Readiness>(`${coursePath(courseId)}/posttest/finish`, "POST"),
+    survey: (courseId: string, answers: SurveyAnswers) => request<void>(`${coursePath(courseId)}/survey`, "POST", { answers }),
+    dashboard: (courseId: string) => request<Dashboard>(`${coursePath(courseId)}/dashboard`),
+    conceptDetail: (courseId: string, objectiveId: string) => request<ConceptDetailData>(`${coursePath(courseId)}/concepts/${encodeURIComponent(objectiveId)}`),
+    advisorStudent: (studentId: string) => request<AdvisorStudentView>(`/advisor/students/${encodeURIComponent(studentId)}`),
+    caseload: (cursor?: string) => request<Caseload>(withCursor("/advisor/caseload", cursor)),
+    /** T-12 learning page reads; the backend decides bands, warnings and the next activity. */
+    structure: (courseId: string) => request<LearningStructure>(`${coursePath(courseId)}/learning/structure`),
+    learningReadiness: (courseId: string, objectiveId: string) => request<LearningReadiness>(`${coursePath(courseId)}/learning/readiness?${new URLSearchParams({ objective_id: objectiveId })}`),
+    nextActivity: (courseId: string, objectiveId?: string) => request<NextActivity>(`${coursePath(courseId)}/learning/next${objectiveId ? `?${new URLSearchParams({ objective_id: objectiveId })}` : ""}`),
+    prerequisiteWarning: (courseId: string, input: PrerequisiteWarningRequest) => request<PrerequisiteWarningResult>(`${coursePath(courseId)}/learning/prerequisite-warnings`, "POST", {
+      target_objective_id: input.target_objective_id, prerequisite_objective_id: input.prerequisite_objective_id, decision: input.decision, client_sequence: input.client_sequence,
+    }),
+    explanationShown: (courseId: string, input: ExplanationShownRequest) => request<ExplanationShownResult>(`${coursePath(courseId)}/learning/explanations`, "POST", {
+      job_id: input.job_id, objective_id: input.objective_id, style: input.style, regenerated: input.regenerated ?? false, client_sequence: input.client_sequence,
+    }),
+    hint: (courseId: string, input: HintRequest) => request<HintResult>(`${coursePath(courseId)}/hints`, "POST", { delivery_id: input.delivery_id, client_sequence: input.client_sequence }),
+  };
+}
+
+export const api = createApiClient();
+export type ApiClient = ReturnType<typeof createApiClient>;

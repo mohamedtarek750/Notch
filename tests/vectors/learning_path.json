@@ -1,0 +1,627 @@
+[
+  {
+    "input": {
+      "concepts": [],
+      "edges": [],
+      "objective_of": {},
+      "states": {},
+      "elsewhere": {},
+      "asked": {}
+    },
+    "expected": {
+      "nodes": [],
+      "next": null
+    }
+  },
+  {
+    "input": {
+      "concepts": [
+        "a",
+        "b",
+        "c"
+      ],
+      "edges": [
+        [
+          "a",
+          "b"
+        ],
+        [
+          "b",
+          "c"
+        ]
+      ],
+      "objective_of": {
+        "a": "c:a",
+        "b": "c:b",
+        "c": "c:c"
+      },
+      "states": {},
+      "elsewhere": {},
+      "asked": {}
+    },
+    "expected": {
+      "nodes": [
+        {
+          "concept_id": "a",
+          "objective_id": "c:a",
+          "status": "unassessed",
+          "blocked_by": [],
+          "mastery": null,
+          "unlocks": [
+            "b"
+          ],
+          "covered": [],
+          "known_from": null,
+          "asked_tutor": null
+        },
+        {
+          "concept_id": "b",
+          "objective_id": "c:b",
+          "status": "unassessed",
+          "blocked_by": [
+            {
+              "concept_id": "a",
+              "status": "unassessed"
+            }
+          ],
+          "mastery": null,
+          "unlocks": [
+            "c"
+          ],
+          "covered": [],
+          "known_from": null,
+          "asked_tutor": null
+        },
+        {
+          "concept_id": "c",
+          "objective_id": "c:c",
+          "status": "unassessed",
+          "blocked_by": [
+            {
+              "concept_id": "b",
+              "status": "unassessed"
+            }
+          ],
+          "mastery": null,
+          "unlocks": [],
+          "covered": [],
+          "known_from": null,
+          "asked_tutor": null
+        }
+      ],
+      "next": {
+        "concept_id": "a",
+        "objective_id": "c:a",
+        "status": "unassessed",
+        "blocked_by": [],
+        "mastery": null,
+        "unlocks": [
+          "b"
+        ],
+        "covered": [],
+        "known_from": null,
+        "asked_tutor": null
+      }
+    }
+  },
+  {
+    "input": {
+      "concepts": [
+        "a",
+        "b",
+        "c"
+      ],
+      "edges": [
+        [
+          "a",
+          "b"
+        ],
+        [
+          "b",
+          "c"
+        ]
+      ],
+      "objective_of": {
+        "a": "c:a",
+        "b": "c:b",
+        "c": "c:c"
+      },
+      "states": {
+        "c:c": {
+          "status": "secure",
+          "probability": 0.93
+        }
+      },
+      "elsewhere": {},
+      "asked": {}
+    },
+    "expected": {
+      "nodes": [
+        {
+          "concept_id": "a",
+          "objective_id": "c:a",
+          "status": "inferred",
+          "blocked_by": [],
+          "mastery": null,
+          "unlocks": [
+            "b"
+          ],
+          "covered": [],
+          "known_from": null,
+          "asked_tutor": null
+        },
+        {
+          "concept_id": "b",
+          "objective_id": "c:b",
+          "status": "inferred",
+          "blocked_by": [],
+          "mastery": null,
+          "unlocks": [
+            "c"
+          ],
+          "covered": [],
+          "known_from": null,
+          "asked_tutor": null
+        },
+        {
+          "concept_id": "c",
+          "objective_id": "c:c",
+          "status": "secure",
+          "blocked_by": [],
+          "mastery": 0.93,
+          "unlocks": [],
+          "covered": [],
+          "known_from": null,
+          "asked_tutor": null
+        }
+      ],
+      "next": {
+        "concept_id": "a",
+        "objective_id": "c:a",
+        "status": "inferred",
+        "blocked_by": [],
+        "mastery": null,
+        "unlocks": [
+          "b"
+        ],
+        "covered": [],
+        "known_from": null,
+        "asked_tutor": null
+      }
+    }
+  },
+  {
+    "input": {
+      "concepts": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ],
+      "edges": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "b",
+          "c"
+        ],
+        [
+          "c",
+          "d"
+        ]
+      ],
+      "objective_of": {
+        "a": "c:a",
+        "b": "c:b",
+        "c": "c:c",
+        "d": "c:d"
+      },
+      "states": {
+        "c:a": {
+          "status": "developing",
+          "probability": 0.45
+        },
+        "c:d": {
+          "status": "secure",
+          "probability": 0.9
+        }
+      },
+      "elsewhere": {
+        "b": {
+          "status": "developing",
+          "course_id": "other"
+        }
+      },
+      "asked": {
+        "c": 3,
+        "a": 2
+      }
+    },
+    "expected": {
+      "nodes": [
+        {
+          "concept_id": "a",
+          "objective_id": "c:a",
+          "status": "developing",
+          "blocked_by": [],
+          "mastery": 0.45,
+          "unlocks": [
+            "c"
+          ],
+          "covered": [],
+          "known_from": null,
+          "asked_tutor": null
+        },
+        {
+          "concept_id": "b",
+          "objective_id": "c:b",
+          "status": "developing",
+          "blocked_by": [],
+          "mastery": null,
+          "unlocks": [
+            "c"
+          ],
+          "covered": [],
+          "known_from": "other",
+          "asked_tutor": null
+        },
+        {
+          "concept_id": "c",
+          "objective_id": "c:c",
+          "status": "unassessed",
+          "blocked_by": [
+            {
+              "concept_id": "a",
+              "status": "developing"
+            },
+            {
+              "concept_id": "b",
+              "status": "developing"
+            }
+          ],
+          "mastery": null,
+          "unlocks": [
+            "d"
+          ],
+          "covered": [],
+          "known_from": null,
+          "asked_tutor": 3
+        },
+        {
+          "concept_id": "d",
+          "objective_id": "c:d",
+          "status": "secure",
+          "blocked_by": [
+            {
+              "concept_id": "c",
+              "status": "unassessed"
+            }
+          ],
+          "mastery": 0.9,
+          "unlocks": [],
+          "covered": [],
+          "known_from": null,
+          "asked_tutor": null
+        }
+      ],
+      "next": {
+        "concept_id": "a",
+        "objective_id": "c:a",
+        "status": "developing",
+        "blocked_by": [],
+        "mastery": 0.45,
+        "unlocks": [
+          "c"
+        ],
+        "covered": [],
+        "known_from": null,
+        "asked_tutor": null
+      }
+    }
+  },
+  {
+    "input": {
+      "concepts": [
+        "p",
+        "a"
+      ],
+      "edges": [
+        [
+          "p",
+          "a"
+        ]
+      ],
+      "objective_of": {
+        "a": "c:a"
+      },
+      "states": {
+        "c:a": {
+          "status": "developing",
+          "probability": 0.3
+        }
+      },
+      "elsewhere": {
+        "a": {
+          "status": "secure",
+          "course_id": "x"
+        }
+      },
+      "asked": {}
+    },
+    "expected": {
+      "nodes": [
+        {
+          "concept_id": "p",
+          "objective_id": null,
+          "status": "unassessable",
+          "blocked_by": [],
+          "mastery": null,
+          "unlocks": [
+            "a"
+          ],
+          "covered": [],
+          "known_from": null,
+          "asked_tutor": null
+        },
+        {
+          "concept_id": "a",
+          "objective_id": "c:a",
+          "status": "developing",
+          "blocked_by": [],
+          "mastery": 0.3,
+          "unlocks": [],
+          "covered": [],
+          "known_from": null,
+          "asked_tutor": null
+        }
+      ],
+      "next": {
+        "concept_id": "a",
+        "objective_id": "c:a",
+        "status": "developing",
+        "blocked_by": [],
+        "mastery": 0.3,
+        "unlocks": [],
+        "covered": [],
+        "known_from": null,
+        "asked_tutor": null
+      }
+    }
+  },
+  {
+    "input": {
+      "concepts": [
+        "r",
+        "x",
+        "y",
+        "z"
+      ],
+      "edges": [
+        [
+          "r",
+          "x"
+        ],
+        [
+          "r",
+          "y"
+        ],
+        [
+          "x",
+          "z"
+        ],
+        [
+          "y",
+          "z"
+        ]
+      ],
+      "objective_of": {
+        "r": "c:r",
+        "x": "c:x",
+        "y": "c:y",
+        "z": "c:z"
+      },
+      "states": {
+        "c:r": {
+          "status": "secure",
+          "probability": 0.95
+        }
+      },
+      "elsewhere": {},
+      "asked": {
+        "y": 4,
+        "x": 1
+      }
+    },
+    "expected": {
+      "nodes": [
+        {
+          "concept_id": "r",
+          "objective_id": "c:r",
+          "status": "secure",
+          "blocked_by": [],
+          "mastery": 0.95,
+          "unlocks": [
+            "x",
+            "y"
+          ],
+          "covered": [],
+          "known_from": null,
+          "asked_tutor": null
+        },
+        {
+          "concept_id": "x",
+          "objective_id": "c:x",
+          "status": "unassessed",
+          "blocked_by": [],
+          "mastery": null,
+          "unlocks": [
+            "z"
+          ],
+          "covered": [
+            "r"
+          ],
+          "known_from": null,
+          "asked_tutor": null
+        },
+        {
+          "concept_id": "y",
+          "objective_id": "c:y",
+          "status": "unassessed",
+          "blocked_by": [],
+          "mastery": null,
+          "unlocks": [
+            "z"
+          ],
+          "covered": [
+            "r"
+          ],
+          "known_from": null,
+          "asked_tutor": 4
+        },
+        {
+          "concept_id": "z",
+          "objective_id": "c:z",
+          "status": "unassessed",
+          "blocked_by": [
+            {
+              "concept_id": "x",
+              "status": "unassessed"
+            },
+            {
+              "concept_id": "y",
+              "status": "unassessed"
+            }
+          ],
+          "mastery": null,
+          "unlocks": [],
+          "covered": [],
+          "known_from": null,
+          "asked_tutor": null
+        }
+      ],
+      "next": {
+        "concept_id": "y",
+        "objective_id": "c:y",
+        "status": "unassessed",
+        "blocked_by": [],
+        "mastery": null,
+        "unlocks": [
+          "z"
+        ],
+        "covered": [
+          "r"
+        ],
+        "known_from": null,
+        "asked_tutor": 4
+      }
+    }
+  },
+  {
+    "input": {
+      "concepts": [
+        "a",
+        "b"
+      ],
+      "edges": [
+        [
+          "a",
+          "b"
+        ]
+      ],
+      "objective_of": {
+        "a": "c:a",
+        "b": "c:b"
+      },
+      "states": {
+        "c:a": {
+          "status": "secure",
+          "probability": 0.9
+        },
+        "c:b": {
+          "status": "secure",
+          "probability": 0.9
+        }
+      },
+      "elsewhere": {},
+      "asked": {}
+    },
+    "expected": {
+      "nodes": [
+        {
+          "concept_id": "a",
+          "objective_id": "c:a",
+          "status": "secure",
+          "blocked_by": [],
+          "mastery": 0.9,
+          "unlocks": [
+            "b"
+          ],
+          "covered": [],
+          "known_from": null,
+          "asked_tutor": null
+        },
+        {
+          "concept_id": "b",
+          "objective_id": "c:b",
+          "status": "secure",
+          "blocked_by": [],
+          "mastery": 0.9,
+          "unlocks": [],
+          "covered": [
+            "a"
+          ],
+          "known_from": null,
+          "asked_tutor": null
+        }
+      ],
+      "next": null
+    }
+  },
+  {
+    "input": {
+      "concepts": [
+        "a"
+      ],
+      "edges": [
+        [
+          "ghost",
+          "a"
+        ]
+      ],
+      "objective_of": {
+        "a": "c:a"
+      },
+      "states": {},
+      "elsewhere": {},
+      "asked": {}
+    },
+    "expected": {
+      "nodes": [
+        {
+          "concept_id": "a",
+          "objective_id": "c:a",
+          "status": "unassessed",
+          "blocked_by": [],
+          "mastery": null,
+          "unlocks": [],
+          "covered": [],
+          "known_from": null,
+          "asked_tutor": null
+        }
+      ],
+      "next": {
+        "concept_id": "a",
+        "objective_id": "c:a",
+        "status": "unassessed",
+        "blocked_by": [],
+        "mastery": null,
+        "unlocks": [],
+        "covered": [],
+        "known_from": null,
+        "asked_tutor": null
+      }
+    }
+  }
+]

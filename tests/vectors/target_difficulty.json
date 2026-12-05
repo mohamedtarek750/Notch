@@ -1,0 +1,54 @@
+[
+  {
+    "input": null,
+    "expected": "easy"
+  },
+  {
+    "input": {
+      "status": null,
+      "independent_families": null,
+      "correct_families": null
+    },
+    "expected": "easy"
+  },
+  {
+    "input": {
+      "status": null,
+      "independent_families": 0,
+      "correct_families": null
+    },
+    "expected": "easy"
+  },
+  {
+    "input": {
+      "status": "secure",
+      "independent_families": 3,
+      "correct_families": 3
+    },
+    "expected": "hard"
+  },
+  {
+    "input": {
+      "status": "developing",
+      "independent_families": 2,
+      "correct_families": 1
+    },
+    "expected": "medium"
+  },
+  {
+    "input": {
+      "status": "developing",
+      "independent_families": 2,
+      "correct_families": 0
+    },
+    "expected": "easy"
+  },
+  {
+    "input": {
+      "status": "developing",
+      "independent_families": 1,
+      "correct_families": null
+    },
+    "expected": "easy"
+  }
+]

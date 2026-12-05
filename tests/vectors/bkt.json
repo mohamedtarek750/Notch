@@ -1,0 +1,128 @@
+[
+  {
+    "input": {
+      "prior": 0.2,
+      "correct": true
+    },
+    "expected": 0.5999999999999999
+  },
+  {
+    "input": {
+      "prior": 0.2,
+      "correct": false
+    },
+    "expected": 0.17575757575757575
+  },
+  {
+    "input": {
+      "prior": 0.001,
+      "correct": true
+    },
+    "expected": 0.1538116591928251
+  },
+  {
+    "input": {
+      "prior": 0.001,
+      "correct": false
+    },
+    "expected": 0.1501063430501689
+  },
+  {
+    "input": {
+      "prior": 0.5,
+      "correct": true
+    },
+    "expected": 0.8454545454545455
+  },
+  {
+    "input": {
+      "prior": 0.5,
+      "correct": false
+    },
+    "expected": 0.24444444444444446
+  },
+  {
+    "input": {
+      "prior": 0.9,
+      "correct": true
+    },
+    "expected": 0.9795180722891567
+  },
+  {
+    "input": {
+      "prior": 0.9,
+      "correct": false
+    },
+    "expected": 0.6000000000000001
+  },
+  {
+    "input": {
+      "prior": 0.999,
+      "correct": true
+    },
+    "expected": 0.9998109640831758
+  },
+  {
+    "input": {
+      "prior": 0.999,
+      "correct": false
+    },
+    "expected": 0.9932472691161867
+  },
+  {
+    "input": {
+      "prior": 0,
+      "correct": true
+    },
+    "expected": 0.1538116591928251
+  },
+  {
+    "input": {
+      "prior": 0,
+      "correct": false
+    },
+    "expected": 0.1501063430501689
+  },
+  {
+    "input": {
+      "prior": 1,
+      "correct": true
+    },
+    "expected": 0.9998109640831758
+  },
+  {
+    "input": {
+      "prior": 1,
+      "correct": false
+    },
+    "expected": 0.9932472691161867
+  },
+  {
+    "input": {
+      "prior": -3,
+      "correct": true
+    },
+    "expected": 0.1538116591928251
+  },
+  {
+    "input": {
+      "prior": -3,
+      "correct": false
+    },
+    "expected": 0.1501063430501689
+  },
+  {
+    "input": {
+      "prior": 7,
+      "correct": true
+    },
+    "expected": 0.9998109640831758
+  },
+  {
+    "input": {
+      "prior": 7,
+      "correct": false
+    },
+    "expected": 0.9932472691161867
+  }
+]

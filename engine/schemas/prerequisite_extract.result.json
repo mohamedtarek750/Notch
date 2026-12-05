@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "notch:engine/prerequisite_extract/result",
+  "title": "prerequisite_extract result (docs/backend/engine-payloads.md)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "proposal_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "extracted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dropped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          }
+        }
+      },
+      "required": [
+        "extracted",
+        "dropped"
+      ]
+    },
+    "tokens": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "proposal_id",
+    "quality",
+    "tokens"
+  ]
+}

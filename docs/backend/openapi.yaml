@@ -1,0 +1,1068 @@
+openapi: 3.1.0
+info:
+  title: Notch API
+  version: 0.2.0
+  description: |
+    Django REST API under /api/v1. Conventions (errors, pagination, idempotency, ids) are in conventions.md and apply to every operation.
+    Auth: session cookie + CSRF (D4). Bilingual text is {ar, en} (D11). No answer text or elapsed time is ever accepted (D9).
+    Scope for v1 follows decisions.md D13-D18; features marked "deferred" there are intentionally absent.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+tags:
+  - { name: auth }
+  - { name: catalog }
+  - { name: learning }
+  - { name: instructor }
+  - { name: knowledge }
+  - { name: advisor }
+  - { name: jobs }
+components:
+  securitySchemes:
+    sessionCookie: { type: apiKey, in: cookie, name: sessionid }
+  parameters:
+    CourseId: { name: courseId, in: path, required: true, schema: { type: string, maxLength: 160 } }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+    Cursor: { name: cursor, in: query, schema: { type: string } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, schema: { type: string, minLength: 8, maxLength: 100 } }
+  responses:
+    ValidationError: { description: validation_error or forbidden_field, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Unauthenticated: { description: unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NotFound: { description: not_found (also when the caller has no access), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    ConsentRequired: { description: consent_required, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Conflict: { description: conflict / sequence_conflict / not_published, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    JobAccepted:
+      description: Job accepted; poll GET /jobs/{id}
+      content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } }
+  schemas:
+    ConceptConfidence:
+      type: object
+      required: [id, proposal_id, status, confidence, scoring_error]
+      properties:
+        id: { type: string }
+        proposal_id: { type: string }
+        status: { enum: [scoring, needs_approval, awaiting_publication, published, rejected] }
+        confidence: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+        scoring_error: { type: [string, 'null'] }
+        applied_threshold: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+        attempt_number: { type: integer, minimum: 0 }
+        override_available: { type: boolean }
+        history:
+          type: array
+          items: { type: object, properties: { kind: { type: string }, occurred_at: { type: string, format: date-time } } }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object, additionalProperties: true }
+    Bilingual:
+      type: object
+      required: [ar, en]
+      additionalProperties: false
+      properties: { ar: { type: string, minLength: 1, maxLength: 1500 }, en: { type: string, minLength: 1, maxLength: 1500 } }
+    Page:
+      type: object
+      required: [items, next_cursor]
+      properties: { items: { type: array, items: {} }, next_cursor: { type: [string, 'null'] } }
+    Band: { enum: [needs_support, developing, proficient, mastered] }
+    Role: { enum: [student, instructor, advisor] }
+    Locale: { enum: [ar, en, mixed] }
+    Difficulty: { enum: [easy, medium, hard] }
+    ItemKind: { enum: [choice, transfer, critique], description: 'open items are deferred (D18)' }
+
+    Me:
+      type: object
+      required: [id, role, name, courses]
+      properties:
+        id: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        name: { $ref: '#/components/schemas/Bilingual' }
+        courses:
+          type: array
+          items:
+            type: object
+            required: [course_id, access_role, consent]
+            properties:
+              course_id: { type: string }
+              access_role: { $ref: '#/components/schemas/Role' }
+              can_review: { type: boolean }
+              can_publish: { type: boolean }
+              consent: { enum: [none, active, withdrawn] }
+        preferences: { $ref: '#/components/schemas/Preferences' }
+    Preferences:
+      type: object
+      additionalProperties: false
+      properties:
+        lesson_language: { $ref: '#/components/schemas/Locale' }
+        presentation: { enum: [short, detailed, steps, example] }
+        ui_language: { enum: [ar, en] }
+    ConsentRequest:
+      type: object
+      required: [course_id, action, form_version]
+      additionalProperties: false
+      properties:
+        course_id: { type: string }
+        action: { enum: [accept, withdraw] }
+        form_version: { type: string, description: 'must equal the server CONSENT_VERSION (currently 2026-11)' }
+
+    Faculty: { type: object, properties: { id: { type: string }, name: { $ref: '#/components/schemas/Bilingual' }, majors: { type: array, items: { $ref: '#/components/schemas/Major' } } } }
+    Major: { type: object, properties: { id: { type: string }, faculty_id: { type: string }, name: { $ref: '#/components/schemas/Bilingual' } } }
+    Course:
+      type: object
+      properties:
+        id: { type: string }
+        code: { type: string }
+        title: { $ref: '#/components/schemas/Bilingual' }
+        major_id: { type: [string, 'null'] }
+        prerequisites: { type: array, items: { type: string } }
+        open_enrollment: { type: boolean }
+        tutor_strictness: { enum: [hints-only, hints-then-answer, answer-allowed] }
+    StudyMapImport:
+      type: object
+      required: [terms]
+      additionalProperties: false
+      properties:
+        terms:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items:
+            type: object
+            required: [label, courses]
+            properties:
+              label: { type: string, maxLength: 60 }
+              courses:
+                type: array
+                minItems: 1
+                maxItems: 20
+                items:
+                  type: object
+                  required: [code, title, requires]
+                  properties:
+                    code: { type: string, minLength: 2, maxLength: 20 }
+                    title: { type: string, minLength: 2, maxLength: 120 }
+                    requires: { type: array, maxItems: 8, items: { type: string } }
+    StudyMap:
+      type: object
+      properties:
+        major: { $ref: '#/components/schemas/Major' }
+        terms: { type: array, items: { type: object, properties: { label: { type: string }, courses: { type: array, items: { $ref: '#/components/schemas/Course' } } } } }
+
+    Objective:
+      type: object
+      properties:
+        id: { type: string }
+        course_id: { type: string }
+        title: { $ref: '#/components/schemas/Bilingual' }
+        prerequisite_ids: { type: array, items: { type: string } }
+        measurable: { type: boolean, description: true once one approved item exists }
+    Item:
+      type: object
+      description: Student view. Never contains the key, feedback before answering, or unapproved items.
+      required: [delivery_id, objective_id, kind, prompt]
+      properties:
+        delivery_id: { type: string }
+        item_id: { type: string }
+        objective_id: { type: string }
+        kind: { $ref: '#/components/schemas/ItemKind' }
+        difficulty: { $ref: '#/components/schemas/Difficulty' }
+        prompt: { $ref: '#/components/schemas/Bilingual' }
+        options:
+          type: array
+          items: { type: object, required: [id, text], properties: { id: { type: string }, text: { $ref: '#/components/schemas/Bilingual' } } }
+        steps:
+          type: array
+          description: critique items only; the student picks the first wrong step id
+          items: { type: object, required: [id, text], properties: { id: { type: string }, text: { $ref: '#/components/schemas/Bilingual' } } }
+        reason: { enum: [continue, review_prerequisite, spaced_review, exam_focus, diagnostic], description: why this item was chosen }
+    PracticeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        objective_id: { type: string }
+        kind: { $ref: '#/components/schemas/ItemKind' }
+    AttemptRequest:
+      type: object
+      required: [delivery_id, client_sequence]
+      additionalProperties: false
+      description: No typed answer and no elapsed time are accepted (D9). Extra keys give 400 forbidden_field.
+      properties:
+        delivery_id: { type: string }
+        client_sequence: { type: integer, minimum: 0 }
+        selected_option_id: { type: string, pattern: '^[a-z][a-z0-9_]{0,15}$' }
+        unknown: { type: boolean }
+        context: { enum: [practice, diagnostic, mock, review, lecture_check, posttest], default: practice }
+    AttemptResult:
+      type: object
+      required: [event_id, is_correct, duplicate]
+      properties:
+        event_id: { type: string, format: uuid }
+        is_correct: { type: boolean }
+        duplicate: { type: boolean }
+        feedback: { $ref: '#/components/schemas/Bilingual' }
+        correct_option_id: { type: string }
+        mastery: { type: number, minimum: 0, maximum: 1 }
+        band: { $ref: '#/components/schemas/Band' }
+        recommendation: { $ref: '#/components/schemas/Recommendation' }
+    HintRequest:
+      type: object
+      required: [delivery_id, client_sequence]
+      additionalProperties: false
+      properties: { delivery_id: { type: string }, client_sequence: { type: integer, minimum: 0 } }
+    HintResult:
+      type: object
+      properties: { event_id: { type: string, format: uuid }, hint: { $ref: '#/components/schemas/Bilingual' }, hint_level: { type: integer }, duplicate: { type: boolean } }
+    Recommendation:
+      type: object
+      properties:
+        next_objective_id: { type: string }
+        reason_code: { enum: [continue, review_prerequisite, spaced_review, exam_focus] }
+        path: { type: array, items: { type: string } }
+    DiagnosticRequest:
+      type: object
+      additionalProperties: false
+      properties: { limit: { type: integer, minimum: 1, maximum: 12 } }
+    DiagnoseRequest:
+      type: object
+      required: [objective_id]
+      additionalProperties: false
+      properties:
+        objective_id: { type: string }
+        after_prerequisite: { enum: [passed, failed] }
+        previous_episode_id: { type: string }
+        format_tried: { type: boolean }
+    DiagnoseResult:
+      type: object
+      properties:
+        episode_id: { type: string }
+        options: { type: array, items: { enum: [check-prerequisite, stay, format, worked-example, break, ask-instructor, fresh-question] } }
+        suggested_prerequisite_id: { type: string }
+    DiagnosisOutcomeRequest:
+      type: object
+      required: [choice, client_sequence]
+      additionalProperties: false
+      properties:
+        choice: { enum: [check-prerequisite, stay, format, worked-example, break, ask-instructor, fresh-question] }
+        format: { type: string, maxLength: 40 }
+        helped: { type: boolean }
+        client_sequence: { type: integer, minimum: 0 }
+    ReviewDue:
+      type: object
+      properties: { items: { type: array, items: { type: object, properties: { item_id: { type: string }, objective_id: { type: string }, due_at: { type: string, format: date-time } } } } }
+    ReviewRateRequest:
+      type: object
+      required: [item_id, rating, client_sequence]
+      additionalProperties: false
+      properties:
+        item_id: { type: string }
+        rating: { enum: [easy, medium, hard] }
+        selected_option_id: { type: string, pattern: '^[a-z][a-z0-9_]{0,15}$' }
+        client_sequence: { type: integer, minimum: 0 }
+    ExamPlan:
+      type: object
+      required: [name, date, concepts]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        date: { type: string, format: date }
+        concepts:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: object, required: [concept_id, weight], properties: { concept_id: { type: string }, weight: { type: integer, minimum: 1, maximum: 5 } } }
+    Readiness:
+      type: object
+      properties:
+        exam_id: { type: string }
+        readiness: { type: number, minimum: 0, maximum: 1 }
+        by_objective: { type: array, items: { type: object, properties: { objective_id: { type: string }, mastery: { type: number }, band: { $ref: '#/components/schemas/Band' }, weight: { type: integer } } } }
+        days_left: { type: integer }
+    MockFinishRequest:
+      type: object
+      additionalProperties: false
+      properties: { delivery_ids: { type: array, minItems: 1, maxItems: 20, description: 'optional; the server knows the open run; if sent must be a subset of it', items: { type: string } } }
+    Path:
+      type: object
+      properties:
+        diagnostic_done: { type: boolean }
+        next: { $ref: '#/components/schemas/Recommendation' }
+        objectives: { type: array, items: { type: object, properties: { objective: { $ref: '#/components/schemas/Objective' }, mastery: { type: number }, band: { $ref: '#/components/schemas/Band' }, unlocked: { type: boolean } } } }
+    CourseSettings:
+      type: object
+      required: [tutor_strictness]
+      additionalProperties: false
+      properties: { tutor_strictness: { enum: [hints-only, hints-then-answer, answer-allowed] } }
+    TutorRequest:
+      type: object
+      required: [question]
+      additionalProperties: false
+      properties:
+        purpose: { enum: [document, official], default: document, description: 'Official teaching requires a released objective. Document assistance cannot record official explanations.' }
+        question: { type: string, minLength: 1, maxLength: 2000 }
+        locale: { $ref: '#/components/schemas/Locale' }
+        style: { enum: [default, analogy, step_by_step, worked_example, real_world, summary], default: default, description: 'explanation presentation only; never changes mastery (D43)' }
+        objective_id: { type: string, description: 'concept the student is currently studying (c:<concept_id>), used as retrieval context' }
+    TutorAnswer:
+      type: object
+      properties:
+        answer: { type: object, properties: { text: { type: string }, locale: { enum: [ar, en] } } }
+        citations: { type: array, items: { type: string } }
+        refused: { type: [object, 'null'], properties: { reason: { enum: [out_of_scope, injection, exam_protected, no_evidence] } } }
+
+    Survey:
+      type: object
+      required: [answers]
+      additionalProperties: false
+      description: Likert answers only; there is no free-text comment in v1.
+      properties:
+        answers:
+          type: object
+          required: [usefulness, trust, language, ease, hints, map, pace, recommend]
+          additionalProperties: false
+          properties:
+            usefulness: { type: integer, minimum: 1, maximum: 5 }
+            trust: { type: integer, minimum: 1, maximum: 5 }
+            language: { type: integer, minimum: 1, maximum: 5 }
+            ease: { type: integer, minimum: 1, maximum: 5 }
+            hints: { type: integer, minimum: 1, maximum: 5 }
+            map: { type: integer, minimum: 1, maximum: 5 }
+            pace: { type: integer, minimum: 1, maximum: 5 }
+            recommend: { type: integer, minimum: 1, maximum: 5 }
+    PosttestOpen: { type: object, required: [open], additionalProperties: false, properties: { open: { type: boolean } } }
+    MyData:
+      type: object
+      properties:
+        account: { type: object, properties: { university_email: { type: string }, display_name: { $ref: '#/components/schemas/Bilingual' } } }
+        consents: { type: array, items: { type: object, properties: { course_id: { type: string }, status: { type: string }, form_version: { type: string }, consented_at: { type: string, format: date-time }, withdrawn_at: { type: [string, 'null'], format: date-time } } } }
+        event_counts: { type: object, additionalProperties: { type: integer } }
+        mastery: { type: array, items: { type: object, properties: { course_id: { type: string }, objective_id: { type: string }, mastery: { type: number }, computed_at: { type: string, format: date-time } } } }
+
+    EvidenceBand:
+      enum: [not_assessed, insufficient_evidence, developing, mastered]
+      description: "D43 evidence band: 0 independent attempts = not_assessed; 1-2 = insufficient_evidence; 3 or more and secure = mastered; otherwise developing"
+    ConceptState:
+      type: object
+      properties: { concept_id: { type: string }, objective_id: { type: string }, label: { $ref: '#/components/schemas/Bilingual' }, p_mastery: { type: number }, n_evidence: { type: integer }, evidence_band: { $ref: '#/components/schemas/EvidenceBand' } }
+    LearningNode:
+      allOf:
+        - { $ref: '#/components/schemas/ConceptState' }
+        - { type: object, properties: { state: { enum: [completed, locked, available], description: locked is informative only and never blocks }, scope: { enum: [course, foundation, null] }, prerequisite_ids: { type: array, items: { type: string } }, sub_concepts: { type: array, description: "Sub-concepts at every depth (part_of DAG), each once per top-level concept, in graph order. A shared sub-concept appears under every top-level concept it descends from as the same concept: same id, objective, evidence and state", items: { $ref: '#/components/schemas/SubConceptNode' } }, sub_concept_coverage: { type: object, description: "Derived progress: mastered sub-concepts (evidence_band mastered), each counted once, of all sub-concepts. Not verified mastery of the parent, which comes only from the parent's own direct evidence", properties: { mastered: { type: integer }, total: { type: integer } } } } }
+    SubConceptNode:
+      allOf:
+        - { $ref: '#/components/schemas/ConceptState' }
+        - { type: object, properties: { state: { enum: [completed, locked, available] }, parent_id: { type: string, description: "direct parent on the shortest path from this top-level concept (the parent-specific context of this occurrence)" }, depth: { type: integer, minimum: 1 }, parent_ids: { type: array, items: { type: string }, description: "all direct parents in the course graph" }, shared: { type: boolean, description: "true when the concept has more than one direct parent" } } }
+    LearningStructure:
+      type: object
+      properties: { release_id: { type: string }, recent_practice_objective_id: { type: [string, 'null'], description: "The learner’s most recent submitted practice objective still assigned to a lecture in this release." }, lectures: { type: array, items: { type: object, properties: { key: { type: string }, title: { type: string }, session_type: { enum: [lecture, tutorial, lab], description: "from the material metadata; lecture when absent" }, concepts: { type: array, items: { $ref: '#/components/schemas/LearningNode' } } } } }, unassigned: { type: array, items: { $ref: '#/components/schemas/LearningNode' } } }
+    PrerequisiteReadiness:
+      type: object
+      properties:
+        target: { $ref: '#/components/schemas/ConceptState' }
+        prerequisites: { type: array, items: { allOf: [{ $ref: '#/components/schemas/ConceptState' }, { type: object, properties: { depth: { enum: [1, 2] }, via: { type: [string, 'null'] }, warning_level: { enum: [significant, minor, low_confidence, null] } } }] } }
+        warning_level: { enum: [significant, minor, low_confidence, null] }
+        recommended_action: { enum: [proceed, learn_with_support, collect_evidence, diagnostic_first, remediate] }
+        remediation_target: { oneOf: [{ $ref: '#/components/schemas/ConceptState' }, { type: 'null' }] }
+        reason_code: { type: string }
+        reason: { type: string }
+        can_proceed: { const: true }
+    NextActivity:
+      type: object
+      properties: { objective_id: { type: string }, concept_id: { type: string }, label: { $ref: '#/components/schemas/Bilingual' }, activity: { enum: [practice, prerequisite_check, remediation, explanation] }, reason_code: { type: string }, reason: { type: string }, needs_prerequisite_check: { type: boolean }, remediation_required: { type: boolean }, can_proceed: { const: true }, original_target: { $ref: '#/components/schemas/ConceptState' }, reactive: { type: boolean } }
+    Dashboard:
+      type: object
+      properties:
+        scope_misses: { type: object, description: "tutor questions it could not answer from approved evidence (D44: no_evidence and out_of_scope counted), numbers only", properties: { total: { type: integer }, last_7_days: { type: integer }, by_reason: { type: object, properties: { no_evidence: { type: integer }, out_of_scope: { type: integer } } } } }
+        course_id: { type: string }
+        students: { type: integer }
+        objectives: { type: array, items: { type: object, properties: { objective_id: { type: string }, title: { $ref: '#/components/schemas/Bilingual' }, mean_mastery: { type: number }, bands: { type: object, additionalProperties: { type: integer } } } } }
+        at_risk: { type: array, items: { type: object, properties: { student_id: { type: string }, name: { $ref: '#/components/schemas/Bilingual' }, reason_code: { type: string } } } }
+    ConceptDetail:
+      type: object
+      properties:
+        objective: { $ref: '#/components/schemas/Objective' }
+        bands: { type: object, additionalProperties: { type: integer } }
+        common_wrong_options: { type: array, items: { type: object, properties: { item_id: { type: string }, option_id: { type: string }, count: { type: integer } } } }
+    Intervention:
+      type: object
+      required: [objective_id, title, body]
+      additionalProperties: false
+      properties: { objective_id: { type: string }, title: { $ref: '#/components/schemas/Bilingual' }, body: { $ref: '#/components/schemas/Bilingual' } }
+    Override:
+      type: object
+      required: [student_id, objective_id, status, reason]
+      additionalProperties: false
+      properties:
+        student_id: { type: string }
+        objective_id: { type: string }
+        status: { enum: [developing, secure, unassessed] }
+        reason: { type: string, minLength: 8, maxLength: 2000, description: 'instructor-authored; never learner text' }
+    Announcement:
+      type: object
+      required: [title, body]
+      additionalProperties: false
+      properties: { title: { $ref: '#/components/schemas/Bilingual' }, body: { $ref: '#/components/schemas/Bilingual' } }
+
+    Material:
+      type: object
+      properties:
+        id: { type: string, description: 'upload_id while processing or failed; material_version_id once ready' }
+        upload_id: { type: [string, 'null'], description: 'id of the upload that created this material; null for legacy materials that were not uploaded through this API' }
+        file_name: { type: [string, 'null'], description: 'original name of the submitted file when known' }
+        duplicate_of: { type: string, description: 'material version already stored when the import recognizes a duplicate' }
+        source_key: { type: string }
+        title: { type: string }
+        role: { enum: [instructor, umbrella] }
+        session_type: { enum: [lecture, tutorial, lab, null], description: 'Lecture files only, stored in material metadata; material imported without one is a lecture; null for umbrella materials. Not the display label, which stays the title' }
+        status: { type: string, description: 'processing | failed | ready (ready uses the reference status values)' }
+        error_code: { type: [string, 'null'], description: 'set when status=failed (unsupported_type, parse_failed, too_many_pages)' }
+        page_count: { type: integer }
+        current_version: { type: boolean }
+        lecture_number: { type: [integer, 'null'], minimum: 1, maximum: 200, description: 'D46: instructor-set lecture position within the course; null for umbrella materials and for lectures not yet numbered. Unique per course among lectures' }
+        pages: { type: array, items: { type: object, properties: { id: { type: string }, page: { type: integer }, status: { enum: [pending, approved, quarantined, rejected] } } } }
+        source: { type: object, description: 'D45: whether the original file can be opened for review (instructors with can_review only)', properties: { available: { type: boolean }, content_type: { type: [string, 'null'], description: 'application/pdf when available' }, reason: { enum: [null, not_stored, removed, not_pdf], description: 'set when available is false: not_stored = legacy material without an upload; removed = the file was deleted before this feature; not_pdf = the upload is not a PDF' } } }
+    MaterialUpload:
+      type: object
+      required: [file, kind, title, rights_confirmed]
+      properties:
+        file: { type: string, format: binary }
+        kind: { enum: [lecture, umbrella] }
+        title: { type: string, maxLength: 200 }
+        revision_of: { type: string }
+        source_key: { type: string }
+        rights_confirmed: { type: boolean }
+        rights_reference: { type: string }
+        locale: { enum: [en, ar], default: en, description: 'language hint for parsing and OCR; defaults to en' }
+        session_type: { enum: [lecture, tutorial, lab], description: 'lecture files only (400 for umbrella). Omitted: a revision keeps the type of the lecture it replaces, a new file is a lecture' }
+    PageReview:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties: { status: { enum: [approved, quarantined, rejected] }, note: { type: string, maxLength: 1000 } }
+    BuildCreate:
+      type: object
+      additionalProperties: false
+      description: |
+        Exactly one of document_ids or recheck_lecture_id. The ENGINE computes request_key, validates documents and expands lecture rechecks (decision D24); Django only enqueues a build_request job.
+      properties:
+        locale: { enum: [en, ar], default: en }
+        document_ids: { type: array, minItems: 1, maxItems: 300, items: { type: string, maxLength: 200 } }
+        recheck_lecture_id: { type: string, minLength: 1, maxLength: 200 }
+      oneOf:
+        - { required: [document_ids] }
+        - { required: [recheck_lecture_id] }
+    BuildAction:
+      type: object
+      required: [action]
+      additionalProperties: false
+      description: cancel is written by Django (status only). retry enqueues a build_request job. hide and restore are deferred (D24).
+      properties:
+        action: { enum: [cancel, retry] }
+    EdgeReview:
+      type: object
+      description: 'accept is the COMPLETE set of edges to keep: edges of the proposal that are not listed become dropped. One edge per ordered (from, to) pair; type, when given, retypes it. Submitting again replaces the previous review until the graph is published.'
+      required: [proposal_id, accept]
+      additionalProperties: false
+      properties:
+        proposal_id: { type: string }
+        accept: { type: array, maxItems: 400, items: { type: object, required: [from, to], properties: { from: { type: string }, to: { type: string }, type: { enum: [prerequisite, related, optional_bridge, is_a, part_of, used_in, solves] } } } }
+        resolutions: { type: object, additionalProperties: { type: string } }
+        reject_concepts: { type: array, maxItems: 200, items: { type: string } }
+    GraphRelease:
+      type: object
+      properties:
+        release_id: { type: string }
+        published_at: { type: string, format: date-time }
+        concepts: { type: array, items: { type: object, properties: { id: { type: string }, label: { $ref: '#/components/schemas/Bilingual' }, evidence_ids: { type: array, items: { type: string } } } } }
+        edges: { type: array, items: { type: object, properties: { from: { type: string }, to: { type: string }, type: { type: string }, evidence_ids: { type: array, items: { type: string } }, origin: { type: string } } } }
+    BankSettings:
+      type: object
+      required: [kinds, difficulty, per_concept]
+      additionalProperties: false
+      properties:
+        kinds: { type: object, required: [choice, critique, open, transfer], properties: { choice: { type: integer, minimum: 0, maximum: 10 }, critique: { type: integer, minimum: 0, maximum: 10 }, open: { type: integer, const: 0, description: 'deferred, must be 0 (D18)' }, transfer: { type: integer, minimum: 0, maximum: 10 } } }
+        difficulty: { type: object, required: [easy, medium, hard], properties: { easy: { type: integer, minimum: 0, maximum: 10 }, medium: { type: integer, minimum: 0, maximum: 10 }, hard: { type: integer, minimum: 0, maximum: 10 } } }
+        per_concept: { type: integer, minimum: 1, maximum: 5 }
+        style_notes: { type: string, maxLength: 2000 }
+        exemplars: { type: array, maxItems: 5, items: { type: string, minLength: 10, maxLength: 1500 } }
+    BankDraftRequest:
+      type: object
+      additionalProperties: false
+      properties: { skip: { type: array, maxItems: 600, items: { type: string } }, objective_ids: { type: array, minItems: 1, maxItems: 3, items: { type: string } } }
+    BankReview:
+      type: object
+      additionalProperties: false
+      required: [ids, decision]
+      properties: { ids: { type: array, minItems: 1, maxItems: 600, items: { type: string } }, decision: { enum: [approve, reject] } }
+    BankCoverage:
+      type: object
+      properties: { objectives_total: { type: integer }, objectives_measurable: { type: integer }, drafts_pending: { type: integer }, items_approved: { type: integer } }
+
+    Caseload:
+      type: object
+      properties:
+        students: { type: array, items: { type: object, properties: { student_id: { type: string }, name: { $ref: '#/components/schemas/Bilingual' }, risk: { enum: [none, watch, at_risk] }, reason_code: { enum: [stuck, repeated_diagnosis, inactive, not_started, null], description: primary reason }, reasons: { type: array, items: { $ref: '#/components/schemas/RiskReason' } }, last_active: { type: [string, 'null'], format: date-time } } } }
+        next_cursor: { type: [string, 'null'] }
+    RiskReason:
+      type: object
+      required: [kind]
+      properties: { kind: { enum: [stuck, repeated_diagnosis, inactive, not_started] }, value: { type: integer, description: 'stuck: number of objectives; inactive: days' }, objective_id: { type: [string, 'null'] }, label: { oneOf: [{ $ref: '#/components/schemas/Bilingual' }, { type: 'null' }] } }
+    AdvisorStudentView:
+      type: object
+      required: [student_id, name, risk, reasons, courses, notes]
+      properties:
+        student_id: { type: string }
+        name: { $ref: '#/components/schemas/Bilingual' }
+        risk: { enum: [none, watch, at_risk] }
+        reasons: { type: array, items: { $ref: '#/components/schemas/RiskReason' } }
+        last_active: { type: [string, 'null'], format: date-time }
+        courses: { type: array, items: { type: object, properties: { course_id: { type: string }, readiness: { type: number }, objectives: { type: array, items: { type: object, properties: { objective_id: { type: string }, label: { $ref: '#/components/schemas/Bilingual' }, p_mastery: { type: number }, status: { type: string } } } } } } }
+        notes: { type: array, description: this advisor's own notes about the student, newest first, items: { type: object, properties: { note_id: { type: string }, course_id: { type: string }, body: { type: string }, created_at: { type: string, format: date-time } } } }
+    AdvisorNote:
+      type: object
+      required: [course_id, body]
+      additionalProperties: false
+      properties: { course_id: { type: string }, body: { type: string, minLength: 1, maxLength: 4000 } }
+    Job:
+      type: object
+      required: [id, kind, status]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        status: { enum: [queued, processing, completed, failed, cancelled] }
+        result: { type: [object, 'null'] }
+        error_code: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        completed_at: { type: [string, 'null'], format: date-time }
+
+paths:
+  /health:
+    get: { tags: [auth], security: [], summary: Liveness, responses: { '200': { description: ok } } }
+  /auth/csrf:
+    get: { tags: [auth], security: [], summary: Set csrftoken cookie, responses: { '204': { description: ok } } }
+  /auth/login:
+    post:
+      tags: [auth]
+      security: []
+      summary: Log in with university email and password
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, password], additionalProperties: false, properties: { email: { type: string, format: email }, password: { type: string } } } } } }
+      responses:
+        '200': { description: logged in, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { description: invalid_credentials, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: rate_limited }
+  /auth/logout:
+    post: { tags: [auth], summary: End session, responses: { '204': { description: ok } } }
+  /me:
+    get:
+      tags: [auth]
+      summary: Current user, per-course roles and consent state
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }, '401': { $ref: '#/components/responses/Unauthenticated' } }
+  /me/preferences:
+    put:
+      tags: [auth]
+      summary: Save lesson language, presentation style, UI language
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Preferences' } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Preferences' } } } }, '400': { $ref: '#/components/responses/ValidationError' } }
+  /me/data:
+    get: { tags: [auth], summary: Everything stored about me (no answer text exists to show), responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/MyData' } } } } } }
+    delete:
+      tags: [auth]
+      summary: Student-initiated erase of my learning data (calls nb_erase_learner; audited)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [confirm], additionalProperties: false, properties: { confirm: { const: true } } } } } }
+      responses: { '204': { description: erased }, '400': { $ref: '#/components/responses/ValidationError' }, '503': { description: service_unavailable (erase hook not registered yet; D26), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } } }
+  /consent:
+    post:
+      tags: [auth]
+      summary: Accept or withdraw consent for a course (student). Withdrawal applies WITHDRAWAL_POLICY (D14)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ConsentRequest' } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }, '400': { $ref: '#/components/responses/ValidationError' }, '404': { $ref: '#/components/responses/NotFound' } }
+
+  /catalog/faculties:
+    get: { tags: [catalog], summary: Faculties with majors, responses: { '200': { description: ok, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Faculty' } } } } } } }
+    post:
+      tags: [catalog]
+      summary: Create faculty (instructor with can_publish on any course)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], additionalProperties: false, properties: { name: { $ref: '#/components/schemas/Bilingual' } } } } } }
+      responses: { '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/Faculty' } } } }, '400': { $ref: '#/components/responses/ValidationError' } }
+  /catalog/majors:
+    post:
+      tags: [catalog]
+      summary: Create major under a faculty
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [faculty_id, name], additionalProperties: false, properties: { faculty_id: { type: string }, name: { $ref: '#/components/schemas/Bilingual' } } } } } }
+      responses: { '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/Major' } } } }, '404': { $ref: '#/components/responses/NotFound' } }
+  /catalog/majors/{majorId}/study-map:
+    parameters: [{ name: majorId, in: path, required: true, schema: { type: string } }]
+    get: { tags: [catalog], summary: Terms and courses with prerequisites, responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/StudyMap' } } } }, '404': { $ref: '#/components/responses/NotFound' } } }
+    put:
+      tags: [catalog]
+      summary: Import a study map (replaces terms; creates missing courses)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StudyMapImport' } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/StudyMap' } } } }, '400': { $ref: '#/components/responses/ValidationError' }, '409': { $ref: '#/components/responses/Conflict' } }
+  /catalog/courses:
+    post:
+      tags: [catalog]
+      summary: Create a course under a major
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [major_id, title], additionalProperties: false, properties: { major_id: { type: string }, code: { type: string, minLength: 2, maxLength: 20 }, title: { $ref: '#/components/schemas/Bilingual' } } } } } }
+      responses: { '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/Course' } } } }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' } }
+  /courses:
+    get:
+      tags: [catalog]
+      summary: Courses visible to me (enrolled/taught/assigned) plus open-enrollment courses
+      parameters: [{ $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/Cursor' }]
+      responses: { '200': { description: ok, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/Page' }, { properties: { items: { type: array, items: { $ref: '#/components/schemas/Course' } } } }] } } } } }
+  /courses/{courseId}/major:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    put:
+      tags: [catalog]
+      summary: Assign the course to a major
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [major_id], additionalProperties: false, properties: { major_id: { type: string } } } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Course' } } } }, '404': { $ref: '#/components/responses/NotFound' } }
+  /courses/{courseId}/prerequisites:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    put:
+      tags: [catalog]
+      summary: Set course prerequisites (max 8; cycles rejected with conflict)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [prerequisites], additionalProperties: false, properties: { prerequisites: { type: array, maxItems: 8, items: { type: string } } } } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Course' } } } }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' } }
+  /courses/{courseId}/enroll:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post: { tags: [catalog], summary: Enroll myself in an open-enrollment course (student), responses: { '200': { description: enrolled, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }, '404': { $ref: '#/components/responses/NotFound' } } }
+  /courses/{courseId}/settings:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get: { tags: [instructor], summary: Course settings, responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/CourseSettings' } } } } } }
+    put:
+      tags: [instructor]
+      summary: Set tutor strictness (instructor can_publish)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CourseSettings' } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/CourseSettings' } } } } }
+
+  /courses/{courseId}/graph:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get: { tags: [knowledge], summary: Latest published graph release, responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/GraphRelease' } } } }, '409': { $ref: '#/components/responses/Conflict' } } }
+  /courses/{courseId}/path:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get: { tags: [learning], summary: My learning path and diagnostic status, responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Path' } } } } } }
+  /courses/{courseId}/diagnostic:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [learning]
+      summary: Start or continue the placement diagnostic; returns the next items (answers go to /attempts with context=diagnostic)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/DiagnosticRequest' } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Item' } } } } }, '409': { $ref: '#/components/responses/ConsentRequired' } }
+  /courses/{courseId}/practice/next:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [learning]
+      summary: Select the next practice item (port of select-practice)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/PracticeRequest' } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/ConsentRequired' } }
+  /courses/{courseId}/attempts:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [learning]
+      summary: Submit an attempt; idempotent by client_sequence
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AttemptRequest' } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AttemptResult' } } } }, '400': { $ref: '#/components/responses/ValidationError' }, '409': { $ref: '#/components/responses/ConsentRequired' } }
+  /courses/{courseId}/hints:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [learning]
+      summary: Request a hint for a delivered item
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/HintRequest' } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/HintResult' } } } }, '409': { $ref: '#/components/responses/ConsentRequired' } }
+  /courses/{courseId}/diagnoses:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [learning]
+      summary: Start a struggle diagnosis episode for an objective (port of diagnose)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DiagnoseRequest' } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/DiagnoseResult' } } } } }
+  /courses/{courseId}/diagnoses/{episodeId}/outcome:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: episodeId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [learning]
+      summary: Record what the learner chose after a diagnosis
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DiagnosisOutcomeRequest' } } } }
+      responses: { '200': { description: ok }, '409': { $ref: '#/components/responses/ConsentRequired' } }
+  /courses/{courseId}/sessions/{sessionId}/complete:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: sessionId, in: path, required: true, schema: { type: string } }]
+    post: { tags: [learning], summary: Close a learning session, responses: { '200': { description: ok } } }
+  /courses/{courseId}/reviews/due:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get: { tags: [learning], summary: Spaced-review items due now, responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewDue' } } } } } }
+  /courses/{courseId}/reviews/{itemId}:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: itemId, in: path, required: true, schema: { type: string } }]
+    get: { tags: [learning], summary: Show a review item (port of review-show), responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Item' } } } }, '404': { $ref: '#/components/responses/NotFound' } } }
+  /courses/{courseId}/reviews/rate:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [learning]
+      summary: Rate a review item; schedules the next due date (port of nextReviewInterval)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewRateRequest' } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { type: object, properties: { next_due_at: { type: string, format: date-time }, duplicate: { type: boolean } } } } } }, '409': { $ref: '#/components/responses/ConsentRequired' } }
+  /courses/{courseId}/learning/structure:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get: { tags: [learning], summary: "Lectures, concepts and sub-concepts of the published graph with the learner evidence band and state (D43)", responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/LearningStructure' } } } }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' } } }
+  /courses/{courseId}/learning/readiness:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: objective_id, in: query, required: true, schema: { type: string } }]
+    get: { tags: [learning], summary: "Prerequisite readiness for one concept: direct and indirect prerequisites (depth 2), warning level, recommended action. Learning is never blocked (can_proceed is always true)", responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/PrerequisiteReadiness' } } } }, '400': { $ref: '#/components/responses/ValidationError' }, '404': { $ref: '#/components/responses/NotFound' } } }
+  /courses/{courseId}/learning/next:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: objective_id, in: query, required: false, schema: { type: string } }]
+    get: { tags: [learning], summary: "Next adaptive activity with its reason; writes nothing", responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/NextActivity' } } } }, '404': { $ref: '#/components/responses/NotFound' } } }
+  /courses/{courseId}/learning/prerequisite-warnings:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [learning]
+      summary: "Record a prerequisite_warning event (shown, diagnostic_started or overridden). The server recomputes level, p_mastery and n_evidence; consent required; idempotent by client_sequence"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [target_objective_id, prerequisite_objective_id, decision, client_sequence], additionalProperties: false, properties: { target_objective_id: { type: string }, prerequisite_objective_id: { type: string }, decision: { enum: [shown, diagnostic_started, overridden] }, client_sequence: { type: integer } } } } } }
+      responses: { '200': { description: duplicate }, '201': { description: recorded }, '400': { $ref: '#/components/responses/ValidationError' }, '409': { $ref: '#/components/responses/Conflict' } }
+  /courses/{courseId}/learning/explanations:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [learning]
+      summary: "Record an explanation_shown event for the caller's own completed, non-refused tutor job (style, locale; numbers and enums only)"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [job_id, objective_id, style, client_sequence], additionalProperties: false, properties: { job_id: { type: string, format: uuid }, objective_id: { type: string }, style: { enum: [default, analogy, step_by_step, worked_example, real_world, summary] }, regenerated: { type: boolean, default: false }, client_sequence: { type: integer } } } } } }
+      responses: { '200': { description: duplicate }, '201': { description: recorded }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' } }
+  /courses/{courseId}/exam-plan:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get: { tags: [learning], summary: My exam plan, responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ExamPlan' } } } }, '404': { $ref: '#/components/responses/NotFound' } } }
+    put:
+      tags: [learning]
+      summary: Save exam date and weighted concepts
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ExamPlan' } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ExamPlan' } } } }, '400': { $ref: '#/components/responses/ValidationError' } }
+  /courses/{courseId}/readiness:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get: { tags: [learning], summary: Exam readiness from mastery and weights, responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Readiness' } } } } } }
+  /courses/{courseId}/mock-exams/{examId}/start:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: examId, in: path, required: true, schema: { type: string } }]
+    post: { tags: [learning], summary: Start a mock exam; returns up to 20 items, responses: { '200': { description: ok, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Item' } } } } }, '409': { $ref: '#/components/responses/ConsentRequired' } } }
+  /courses/{courseId}/mock-exams/{examId}/finish:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: examId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [learning]
+      summary: Finish a mock exam. Scores only the deliveries of the caller's open run (exam_id); delivery_ids, if sent, must be a subset of that run else 400. Idempotent per run (second finish returns the stored result)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MockFinishRequest' } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Readiness' } } } } }
+  /courses/{courseId}/tutor:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [learning]
+      summary: Ask the tutor (stateless, D13). Enqueues engine job tutor_answer and always answers 202 with a job id; the client polls GET /jobs/{id} (the request transaction hides the new job from the engine until the response ends, so the endpoint cannot wait). Idempotency-Key must be a UUID
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TutorRequest' } } } }
+      responses:
+        '200': { description: answer, content: { application/json: { schema: { $ref: '#/components/schemas/TutorAnswer' } } } }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '423': { description: exam_protected, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: rate_limited or budget_exceeded }
+  /courses/{courseId}/posttest/open:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    put:
+      tags: [instructor]
+      summary: Open or close the post-test (instructor can_publish)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PosttestOpen' } } } }
+      responses: { '200': { description: ok } }
+  /courses/{courseId}/posttest/start:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post: { tags: [learning], summary: Start the post-test (items via the same delivery model; answers via /attempts context=posttest), responses: { '200': { description: ok, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Item' } } } } }, '409': { $ref: '#/components/responses/ConsentRequired' } } }
+  /courses/{courseId}/posttest/finish:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post: { tags: [learning], summary: Finish the post-test. No body. Scores only the deliveries of the caller's open post-test run (run_id); idempotent per run (second finish returns the stored result), responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Readiness' } } } } } }
+  /courses/{courseId}/survey:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [learning]
+      summary: Submit the end-of-course survey (Likert only)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Survey' } } } }
+      responses: { '201': { description: recorded }, '400': { $ref: '#/components/responses/ValidationError' } }
+  /courses/{courseId}/research-export:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get:
+      tags: [instructor]
+      summary: Pseudonymised JSONL export (staff only, requires approved protocol flag RESEARCH_EXPORT_ENABLED)
+      responses: { '200': { description: one JSON event per line, content: { application/x-ndjson: { schema: { type: string } } } }, '403': { description: not staff }, '409': { description: export disabled } }
+
+  /courses/{courseId}/dashboard:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get: { tags: [instructor], summary: Instructor dashboard, responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Dashboard' } } } } } }
+  /courses/{courseId}/concepts/{objectiveId}:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: objectiveId, in: path, required: true, schema: { type: string } }]
+    get: { tags: [instructor], summary: Concept detail, responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ConceptDetail' } } } }, '404': { $ref: '#/components/responses/NotFound' } } }
+  /courses/{courseId}/interventions:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [instructor]
+      summary: Post an intervention message for an objective
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Intervention' } } } }
+      responses: { '201': { description: created }, '400': { $ref: '#/components/responses/ValidationError' } }
+  /courses/{courseId}/overrides:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [instructor]
+      summary: Override a student's status on an objective (audited)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Override' } } } }
+      responses: { '201': { description: created, content: { application/json: { schema: { type: object, properties: { override_id: { type: string } } } } } }, '404': { $ref: '#/components/responses/NotFound' } }
+  /courses/{courseId}/overrides/{overrideId}:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: overrideId, in: path, required: true, schema: { type: string } }]
+    delete: { tags: [instructor], summary: Undo an override (audited), responses: { '204': { description: ok }, '404': { $ref: '#/components/responses/NotFound' } } }
+  /courses/{courseId}/announcements:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get: { tags: [instructor], summary: Announcements visible to the course, parameters: [{ $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/Cursor' }], responses: { '200': { description: ok } } }
+    post:
+      tags: [instructor]
+      summary: Post an announcement
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Announcement' } } } }
+      responses: { '201': { description: created } }
+
+  /courses/{courseId}/materials:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get: { tags: [knowledge], summary: Materials and page review status (instructor), parameters: [{ $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/Cursor' }], responses: { '200': { description: ok } } }
+    post:
+      tags: [knowledge]
+      summary: Upload a lecture or reference (instructor can_review)
+      requestBody: { required: true, content: { multipart/form-data: { schema: { $ref: '#/components/schemas/MaterialUpload' } } } }
+      responses: { '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/Material' } } } }, '413': { description: file_too_large }, '422': { description: rights_unconfirmed } }
+  /materials/{materialId}/publish:
+    parameters: [{ name: materialId, in: path, required: true, schema: { type: string } }]
+    post: { tags: [knowledge], summary: 'Publish a ready material so the tutor and students can use its approved evidence (can_publish on the material course). Requires an imported version with at least one approved page and the upload rights confirmation; sets status published and the sendToModel and displayExcerpt rights flags. Audited.', responses: { '200': { description: published, content: { application/json: { schema: { $ref: '#/components/schemas/Material' } } } }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' } } }
+  /courses/{courseId}/materials/{materialId}:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: materialId, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [knowledge]
+      summary: Read a lecture, its source availability, and concepts with citations on its exact version
+      responses:
+        '200':
+          description: Course lecture with source page numbers for each concept
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  material: { $ref: '#/components/schemas/Material' }
+                  extraction_complete: { type: boolean }
+                  concepts:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        label: { $ref: '#/components/schemas/Bilingual' }
+                        summary: { oneOf: [{ $ref: '#/components/schemas/Bilingual' }, { type: 'null' }] }
+                        pages: { type: array, items: { type: integer, minimum: 1 } }
+                        status: { enum: [scoring, needs_approval, awaiting_publication, published, rejected] }
+                        confidence: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+                        scoring_error: { type: [string, 'null'] }
+                        proposal_id: { type: string, description: 'The scored extraction revision, when available' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [knowledge]
+      summary: "Set or clear the lecture number of a lecture material (D46; can_review on the course, audited). Title and files are not editable: re-upload a revision. 409 lecture_number_taken when another lecture of the course has the number; 409 not_a_lecture for umbrella materials"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [lecture_number], additionalProperties: false, properties: { lecture_number: { type: [integer, 'null'], minimum: 1, maximum: 200 } } } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Material' } } } }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' } }
+  /courses/{courseId}/materials/{materialId}/source:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: materialId, in: path, required: true, schema: { type: string }, description: 'Material id (upload_id or material_version_id, as in Material.id)' }]
+    get:
+      tags: [knowledge]
+      summary: "Original uploaded PDF for in-app page review (D45). Gate can_review on the course; students and non-members get 404. Streams the stored file inline with Range support. 404 when the material is not in the course or Material.source.available is false"
+      responses: { '200': { description: 'the PDF', content: { application/pdf: { schema: { type: string, format: binary } } } }, '404': { $ref: '#/components/responses/NotFound' } }
+  /courses/{courseId}/materials/{materialId}/pages/{pageId}/review:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: materialId, in: path, required: true, schema: { type: string } }, { name: pageId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [knowledge]
+      summary: Approve, quarantine or reject an evidence page
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PageReview' } } } }
+      responses: { '200': { description: ok }, '404': { $ref: '#/components/responses/NotFound' } }
+  /courses/{courseId}/knowledge/builds:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get:
+      tags: [knowledge]
+      summary: Build history, document progress and the current instructor's latest build request
+      responses:
+        '200':
+          description: Latest builds and discoveries from completed documents
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request: { oneOf: [{ $ref: '#/components/schemas/Job' }, { type: 'null' }] }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        status: { enum: [queued, processing, completed, failed, cancelled] }
+                        locale: { enum: [en, ar] }
+                        created_at: { type: string, format: date-time }
+                        updated_at: { type: string, format: date-time }
+                        concepts_found: { type: [integer, 'null'], minimum: 0 }
+                        links_found: { type: [integer, 'null'], minimum: 0 }
+                        no_links_reason: { enum: [no_concepts, no_matching_reference, no_supported_links, partial_link_extraction, null] }
+                        documents:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              version_id: { type: string }
+                              source_key: { type: string }
+                              title: { type: string }
+                              role: { enum: [instructor, umbrella] }
+                              status: { enum: [queued, processing, completed, failed, cancelled] }
+                              completedSteps: { type: [integer, 'null'], minimum: 0 }
+                              proposal_id: { type: [string, 'null'] }
+                              error_code: { type: [string, 'null'] }
+    post:
+      tags: [knowledge]
+      summary: Request a knowledge build. Enqueues engine job build_request (the engine computes request_key, dedupes against in-flight builds and writes km_build_jobs); 202 with a job to poll (instructor can_review)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BuildCreate' } } } }
+      responses: { '202': { $ref: '#/components/responses/JobAccepted' }, '200': { description: existing in-flight job, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }, '409': { $ref: '#/components/responses/Conflict' } }
+  /courses/{courseId}/knowledge/builds/{jobId}:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: jobId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [knowledge]
+      summary: Cancel a build job (Django writes status only) or retry a failed one (enqueues build_request)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BuildAction' } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }, '404': { $ref: '#/components/responses/NotFound' } }
+  /courses/{courseId}/knowledge/proposal:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get:
+      tags: [knowledge]
+      summary: The latest knowledge proposal for review (instructor can_review). Concepts and proposed edges with their review status, so the screen can show what is being kept, dropped or retyped
+      responses: { '200': { description: ok, content: { application/json: { schema: { type: object, properties: { proposal_id: { type: [string, 'null'] }, build_job_id: { type: [string, 'null'] }, concepts: { type: array, items: { type: object, properties: { id: { type: string }, label: { $ref: '#/components/schemas/Bilingual' }, evidence_ids: { type: array, items: { type: string } } } } }, edges: { type: array, items: { type: object, properties: { id: { type: string }, from_concept: { type: string }, to_concept: { type: string }, kind: { type: string }, status: { enum: [proposed, kept, dropped] }, evidence_ids: { type: array, items: { type: string } } } } } } } } } }, '404': { $ref: '#/components/responses/NotFound' } }
+  /courses/{courseId}/knowledge/edges/review:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [knowledge]
+      summary: Keep, drop or retype proposed relationships (instructor can_review)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/EdgeReview' } } } }
+      responses: { '200': { description: ok }, '409': { $ref: '#/components/responses/Conflict' } }
+  /courses/{courseId}/knowledge/confidence:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get:
+      tags: [knowledge]
+      summary: Read the course threshold and the confidence and review status of scored and queued extraction revisions
+      responses:
+        '200':
+          description: Course confidence
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  threshold: { type: integer, minimum: 0, maximum: 100, default: 80 }
+                  concepts:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/ConceptConfidence'
+                        - type: object
+                          properties:
+                            label: { $ref: '#/components/schemas/Bilingual' }
+                  publish_error: { type: [string, 'null'] }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [knowledge]
+      summary: Save the course threshold and publish newly eligible concepts when it is lowered
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [threshold]
+              properties:
+                threshold: { type: integer, minimum: 0, maximum: 100 }
+      responses:
+        '200':
+          description: Saved threshold and any publication error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  threshold: { type: integer, minimum: 0, maximum: 100 }
+                  publish_error: { type: [string, 'null'] }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /courses/{courseId}/knowledge/confidence/{proposalId}:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }, { name: proposalId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [knowledge]
+      summary: Record a decision for an unpublished revision and queue eligible publication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [concept_id, decision]
+              properties:
+                concept_id: { type: string }
+                decision: { enum: [approve, reject] }
+                justification: { type: string, maxLength: 500, description: 'Required for a terminal scoring failure override.' }
+      responses:
+        '200':
+          description: Updated concept confidence and review status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConceptConfidence' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /courses/{courseId}/knowledge/publish:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post: { tags: [knowledge], summary: Publish the reviewed graph as a new release (can_publish; cycles rejected), responses: { '201': { description: release created, content: { application/json: { schema: { $ref: '#/components/schemas/GraphRelease' } } } }, '409': { $ref: '#/components/responses/Conflict' } } }
+  /courses/{courseId}/question-bank:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get: { tags: [knowledge], summary: Settings and coverage, responses: { '200': { description: ok, content: { application/json: { schema: { type: object, properties: { settings: { $ref: '#/components/schemas/BankSettings' }, coverage: { $ref: '#/components/schemas/BankCoverage' } } } } } } } }
+    put:
+      tags: [knowledge]
+      summary: Save bank settings (open weight must be 0)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BankSettings' } } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/BankSettings' } } } }, '400': { $ref: '#/components/responses/ValidationError' } }
+  /courses/{courseId}/question-bank/drafts:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    get:
+      tags: [knowledge]
+      summary: List drafted and reviewed items (instructor can_review). The key is included for reviewers and never appears on any student endpoint
+      parameters: [{ $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/Cursor' }, { name: status, in: query, schema: { enum: [draft, approved, rejected] } }]
+      responses: { '200': { description: ok, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { type: object, properties: { id: { type: string }, objective_id: { type: string }, kind: { enum: [choice, transfer, critique] }, difficulty: { $ref: '#/components/schemas/Difficulty' }, status: { enum: [draft, approved, rejected] }, stem: { $ref: '#/components/schemas/Bilingual' }, options: { type: array, items: { type: object } }, key: { type: string } } } }, next_cursor: { type: [string, 'null'] } } } } } }, '404': { $ref: '#/components/responses/NotFound' } }
+    post:
+      tags: [knowledge]
+      summary: Draft questions for the next uncovered objectives (one engine job per call)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/BankDraftRequest' } } } }
+      responses: { '202': { $ref: '#/components/responses/JobAccepted' }, '409': { $ref: '#/components/responses/Conflict' } }
+  /courses/{courseId}/question-bank/review:
+    parameters: [{ $ref: '#/components/parameters/CourseId' }]
+    post:
+      tags: [knowledge]
+      summary: Approve or reject drafted items in bulk (instructor can_review). Approve re-runs checkItem then sets approved=true; reject removes the draft; open-ended items are refused (D18)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BankReview' } } } }
+      responses: { '200': { description: ok }, '404': { $ref: '#/components/responses/NotFound' } }
+
+  /jobs/{jobId}:
+    parameters: [{ name: jobId, in: path, required: true, schema: { type: string } }]
+    get: { tags: [jobs], summary: Poll an engine or build job (only its requester or staff of that course), responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }, '404': { $ref: '#/components/responses/NotFound' } } }
+
+  /advisor/caseload:
+    get: { tags: [advisor], summary: Assigned students with risk flags, parameters: [{ $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/Cursor' }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Caseload' } } } } } }
+  /advisor/students/{studentId}:
+    parameters: [{ name: studentId, in: path, required: true, schema: { type: string } }]
+    get: { tags: [advisor], summary: Student view for an assigned student (404 if not assigned), responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdvisorStudentView' } } } }, '404': { $ref: '#/components/responses/NotFound' } } }
+  /advisor/students/{studentId}/notes:
+    parameters: [{ name: studentId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [advisor]
+      summary: Add an advisor note (assigned students only)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdvisorNote' } } } }
+      responses: { '201': { description: created }, '404': { $ref: '#/components/responses/NotFound' } }

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "notch:engine/question_draft/result",
+  "title": "question_draft result (docs/backend/engine-payloads.md)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "objective_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "kind": {
+            "enum": [
+              "choice",
+              "critique",
+              "transfer"
+            ]
+          },
+          "difficulty": {
+            "enum": [
+              "easy",
+              "medium",
+              "hard"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "objective_id",
+          "kind",
+          "difficulty"
+        ]
+      }
+    },
+    "dropped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "objective_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "reason": {
+            "enum": [
+              "plan_mismatch",
+              "invalid_citation",
+              "duplicate_option",
+              "invalid_key",
+              "missing_steps",
+              "missing_item",
+              "invalid_output",
+              "insufficient_evidence",
+              "provider_unavailable",
+              "guarded_key"
+            ]
+          }
+        },
+        "required": [
+          "objective_id",
+          "reason"
+        ]
+      }
+    },
+    "tokens": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "items",
+    "dropped",
+    "tokens"
+  ]
+}

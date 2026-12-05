@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Semester Preparation - 3 concepts</title>
+<style>
+:root{--bg:#0b0b12;--card:#12121a;--card2:#171722;--bd:#262633;--tx:#ececf3;--mu:#9090a2;--ac:#8b7cf6;--acb:rgba(139,124,246,.14);--ok:#3ecf8e;--okb:rgba(62,207,142,.13);--wa:#f5a623;--wab:rgba(245,166,35,.14);--no:#f06565;--nob:rgba(240,101,101,.14)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,Segoe UI,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 20px 60px}
+h1{font-size:20px;margin:0 0 4px;font-weight:600}.sub{color:var(--mu);margin:0 0 16px}
+.nav{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+.nb{text-align:left;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;color:var(--tx);cursor:pointer;font:inherit}
+.nb b{display:block;font-size:14px}.nb span{color:var(--mu);font-size:12px}.nb.on{border-color:var(--ac);background:var(--acb)}
+.frame{border:1px solid var(--bd);border-radius:14px;padding:18px;background:var(--bg)}
+.kick{font-size:11px;letter-spacing:.14em;color:var(--ac);font-weight:600}
+.ttl{font-size:26px;font-weight:600;margin:2px 0 4px}.mu{color:var(--mu)}.sm{font-size:12px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--bd);margin:14px 0 16px}
+.tab{background:none;border:0;border-bottom:2px solid transparent;color:var(--mu);padding:9px 14px;cursor:pointer;font:inherit;display:flex;gap:8px;align-items:center}
+.tab.on{color:var(--ac);border-bottom-color:var(--ac);font-weight:600}
+.pill{font-size:11px;padding:1px 8px;border-radius:99px;background:var(--card2);color:var(--mu)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.h{font-weight:600;margin:0}.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.drop{border:1.5px dashed var(--bd);border-radius:10px;padding:14px;text-align:center;color:var(--mu);font-size:12px;margin-top:8px}
+.btn{background:var(--card2);border:1px solid var(--bd);color:var(--tx);border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.btn:hover{border-color:var(--mu)}.btn.p{background:var(--ac);border-color:var(--ac);color:#fff}.btn.i{padding:4px 8px}
+.st{font-size:11px;padding:2px 9px;border-radius:99px;white-space:nowrap;display:inline-block}
+.q{background:var(--card2);color:var(--mu)}.r{background:var(--acb);color:var(--ac)}.d,.ok{background:var(--okb);color:var(--ok)}.wa{background:var(--wab);color:var(--wa)}.no{background:var(--nob);color:var(--no)}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)}.row:first-child{border-top:0}
+.bar{height:5px;border-radius:3px;background:var(--card2);overflow:hidden;flex:1;min-width:60px}.bar i{display:block;height:100%;background:var(--ac)}
+.stack{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--card2);margin:10px 0}
+input[type=range]{width:100%;accent-color:var(--ac)}
+input[type=text],select{background:var(--card2);border:1px solid var(--bd);color:var(--tx);border-radius:8px;padding:7px 10px;font:inherit;width:100%}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp{flex:1}
+ul.tree,ul.tree ul{list-style:none;margin:0;padding:0}ul.tree ul{margin:2px 0 4px 8px;padding-left:16px;border-left:1px solid var(--bd)}ul.tree li{padding:3px 0}
+.lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lane{background:var(--card2);border-radius:10px;padding:10px;min-height:200px}.lane h4{margin:0 0 8px;font-size:12px;color:var(--mu);font-weight:600;display:flex;justify-content:space-between}
+.lc{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:9px 10px;margin-bottom:8px;font-size:13px}
+.split{display:grid;grid-template-columns:260px 1fr;gap:12px}
+.split3{display:grid;grid-template-columns:240px 1fr;gap:12px}
+.item{padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;gap:8px;align-items:center;border:1px solid transparent}
+.item:hover{background:var(--card2)}.item.on{background:var(--acb);border-color:var(--ac)}
+.ring{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:10px;font-weight:600}
+.seg{display:inline-flex;background:var(--card2);border-radius:9px;padding:3px;margin-bottom:12px}
+.seg button{background:none;border:0;color:var(--mu);padding:6px 14px;border-radius:7px;cursor:pointer;font:inherit}.seg button.on{background:var(--card);color:var(--tx)}
+.empty{color:var(--mu);text-align:center;padding:26px 0}
+.hide{display:none}
+@media(max-width:820px){.nav,.g2,.split,.split3,.lanes{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Semester Preparation: Knowledge extraction and Knowledge management</h1>
+<p class="sub">Three layouts for the same two new tabs. All three share the same simulated data: press Start extraction in any concept and the others stay in sync.</p>
+<div class="nav">
+<button class="nb on" onclick="pick(0)"><b>A. Two tabs, same page</b><span>Closest to today. Upload, threshold, queue; then review list with a tree toggle.</span></button>
+<button class="nb" onclick="pick(1)"><b>B. Pipeline board and editor</b><span>Queue as lanes. Review as tree plus detail editor with Arabic and English names.</span></button>
+<button class="nb" onclick="pick(2)"><b>C. Lecture-first workspace</b><span>Lecture rail drives everything. Extraction and review live per lecture.</span></button>
+</div>
+
+<div class="frame" id="c0">
+<div class="kick">SEMESTER PREPARATION</div><div class="ttl">Prepare your semester.</div>
+<div class="mu sm">CET351 · Machine Learning · Fall 2026</div>
+<div class="tabs"><button class="tab on" onclick="tabA(1)" id="ta1">Knowledge extraction <span class="pill">8 lectures</span></button><button class="tab" onclick="tabA(2)" id="ta2">Knowledge management <span class="pill pend">0 to review</span></button></div>
+<div id="a1">
+ <div class="g2"><div class="card"><p class="h">Lecture materials</p><div class="mu sm">Each file becomes a lecture. Processed one by one.</div><div class="drop">Drop all lectures at once</div></div>
+ <div class="card"><p class="h">Reference materials</p><div class="mu sm">Context only. Indexed, not taught.</div><div class="drop">Drop textbooks and handbooks</div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="st ok">Deep Learning Book.pdf · indexed</span><span class="st r">Handbook.pdf · indexing</span></div></div></div>
+ <div class="card"><div class="tools"><p class="h">Confidence threshold</p><span class="sp"></span><b class="thv" style="font-size:20px">80%</b></div><input type="range" class="thr" min="50" max="100" step="5" value="80"><div class="mu sm thp"></div></div>
+ <div class="card"><div class="tools"><div><p class="h">Extraction queue</p><div class="mu sm qs"></div></div><span class="sp"></span><button class="btn p go">Start extraction</button><button class="btn rs">Reset</button></div><div class="stack stk"></div><div id="aq"></div><div class="mu sm" style="margin-top:8px">Finished lectures open in Knowledge management right away.</div></div>
+</div>
+<div id="a2" class="hide">
+ <div class="card"><div class="tools"><select id="afl" style="width:auto"></select><select id="afs" style="width:auto"><option value="all">All statuses</option><option value="wa">Pending</option><option value="ok">Approved</option><option value="no">Rejected</option></select><span class="sp"></span><button class="btn" onclick="apAll()">Approve all pending</button><button class="btn" id="avb" onclick="Atree=!Atree;R()">Show tree</button></div></div>
+ <div class="card" id="am"></div>
+</div>
+</div>
+
+<div class="frame hide" id="c1">
+<div class="kick">SEMESTER PREPARATION</div><div class="ttl">Prepare your semester.</div>
+<div class="mu sm">CET351 · Machine Learning · Fall 2026</div>
+<div class="tabs"><button class="tab on" onclick="tabB(1)" id="tb1">Knowledge extraction</button><button class="tab" onclick="tabB(2)" id="tb2">Knowledge management <span class="pill pend">0 to review</span></button></div>
+<div id="b1">
+ <div class="g2" style="margin-bottom:12px"><div class="drop" style="margin:0">Drop lectures (processed individually)</div><div class="drop" style="margin:0">Drop references (indexed as context)</div></div>
+ <div class="split" style="grid-template-columns:1fr 280px">
+  <div class="card"><div class="tools"><p class="h">Pipeline</p><span class="sp"></span><button class="btn p go">Start extraction</button><button class="btn rs">Reset</button></div><div class="stack stk"></div><div class="lanes" id="bl"></div></div>
+  <div><div class="card"><p class="h">Confidence threshold</p><b class="thv" style="font-size:24px">80%</b><input type="range" class="thr" min="50" max="100" step="5" value="80"><div class="mu sm thp"></div></div>
+  <div class="card"><p class="h">Reference files</p><div style="margin-top:8px"><div class="row"><span style="flex:1">Deep Learning Book.pdf</span><span class="st ok">Indexed</span></div><div class="row"><span style="flex:1">Handbook.pdf</span><span class="st r">Indexing</span></div></div></div></div>
+ </div>
+</div>
+<div id="b2" class="hide">
+ <div class="tools" style="margin-bottom:12px"><select id="bfs" style="width:auto"><option value="all">All statuses</option><option value="wa">Pending</option><option value="ok">Approved</option><option value="no">Rejected</option></select><span class="sp"></span><button class="btn" onclick="apAll()">Approve all pending</button><button class="btn" id="bvb" onclick="Btree=!Btree;R()">Hide tree</button></div>
+ <div class="split" id="bsp"><div class="card" id="bt" style="margin:0"></div><div class="g2" style="grid-template-columns:1fr 1fr;margin:0"><div class="card" id="bli" style="margin:0"></div><div class="card" id="bd" style="margin:0"></div></div></div>
+</div>
+</div>
+
+<div class="frame hide" id="c2">
+<div class="kick">SEMESTER PREPARATION</div><div class="ttl">Prepare your semester.</div>
+<div class="mu sm">CET351 · Machine Learning · Fall 2026</div>
+<div class="card" style="margin-top:14px"><div class="tools"><button class="btn">Upload lectures</button><button class="btn">Upload references</button><span class="sp"></span><span class="sm mu">Threshold</span><input type="range" class="thr" min="50" max="100" step="5" value="80" style="width:150px"><b class="thv">80%</b><button class="btn p go">Start extraction</button><button class="btn" id="cvb" onclick="Ctree=!Ctree;R()">Show tree</button></div><div class="stack stk"></div><div class="mu sm qs"></div></div>
+<div class="split3"><div class="card" id="cr" style="margin:0"></div><div id="cm"></div></div>
+</div>
+</div>
+
+<script>
+var L=[["Intro to machine learning",[["Supervised learning",94],["Training vs test data",88],["Overfitting",72],["Bias and variance",66],["Loss function",91]]],["Linear regression",[["Least squares",93],["Gradient descent",85],["Learning rate",78],["R-squared",61]]],["Logistic regression",[["Sigmoid function",92],["Decision boundary",74],["Cross-entropy",69]]],["Decision trees",[["Entropy",90],["Information gain",83],["Pruning",63],["Gini impurity",76]]],["Neural networks",[["Perceptron",95],["Backpropagation",81],["Activation functions",87],["Vanishing gradients",58],["Weight initialization",64]]],["Model evaluation",[["Confusion matrix",94],["Precision and recall",89],["Cross-validation",82],["ROC curve",70]]],["Clustering",[["K-means",93],["Silhouette score",65],["Hierarchical clustering",72]]],["Dimensionality reduction",[["PCA",91],["Eigenvectors",60],["t-SNE",55]]]];
+var S,C=[],th=80,run=0,tm,ed=null,Atree=0,Btree=1,Ctree=0,bsel=null,csel=-1,cseg=1;
+function $(i){return document.getElementById(i)}
+function dec(c){return c.o||(c.c>=th?"ok":"wa")}
+function cnt(){var a=0,p=0,r=0;C.forEach(function(c){var d=dec(c);d=="ok"?a++:d=="no"?r++:p++});return[a,p,r]}
+function lab(x){return x.s=="d"?'<span class="st d">Done</span>':x.s=="r"?'<span class="st r">Extracting</span>':'<span class="st q">Queued</span>'}
+function badge(c){var d=dec(c);return '<span class="st '+d+'">'+(d=="ok"?(c.m?"Approved":"Auto-approved"):d=="no"?"Rejected":"Pending")+'</span>'}
+function reset(){clearInterval(tm);run=0;S=L.map(function(){return{s:"q",p:0}});C=[];document.querySelectorAll(".go").forEach(function(b){b.textContent="Start extraction"});R()}
+function start(){if(run)return;run=1;document.querySelectorAll(".go").forEach(function(b){b.textContent="Running…"});var cur=-1;
+tm=setInterval(function(){if(cur<0||S[cur].s=="d"){cur=S.findIndex(function(x){return x.s=="q"});if(cur<0){clearInterval(tm);run=0;document.querySelectorAll(".go").forEach(function(b){b.textContent="Start extraction"});return}S[cur].s="r"}
+S[cur].p=Math.min(100,S[cur].p+25);if(S[cur].p>=100){S[cur].s="d";L[cur][1].forEach(function(c,j){C.push({l:cur,id:cur+"-"+j,en:c[0],ar:"",c:c[1]})})}R()},450)}
+function setTh(v,src){th=+v;document.querySelectorAll(".thr").forEach(function(s){if(s!==src)s.value=v});C.forEach(function(c){if(!c.m)c.o=0});R()}
+function dc(id,d){var c=fc(id);c.o=d;c.m=1;R()}
+function fc(id){return C.find(function(c){return c.id===id})}
+function apAll(){C.forEach(function(c){if(dec(c)=="wa"){c.o="ok";c.m=1}});R()}
+function sv(id){var e=$("ei"),v=e.value.trim();if(!v){e.style.borderColor="var(--no)";return}fc(id).en=v;ed=null;R()}
+function rows(list){if(!list.length)return '<div class="empty">No concepts yet. Start extraction and finished lectures appear here.</div>';
+return list.map(function(c){return '<div class="row">'+(ed===c.id?'<input type="text" id="ei" value="'+c.en+'" onkeydown="if(event.key==\'Enter\')sv(\''+c.id+'\')"><button class="btn" onclick="sv(\''+c.id+'\')">Save</button>':'<div style="flex:1;min-width:0"><div>'+c.en+'</div><div class="mu sm">Lecture '+(c.l+1)+' · '+c.c+'% confidence</div></div>'+badge(c)+'<button class="btn i" onclick="dc(\''+c.id+'\',\'ok\')">✓</button><button class="btn i" onclick="dc(\''+c.id+'\',\'no\')">✕</button><button class="btn i" onclick="ed=\''+c.id+'\';R()">Edit</button>')+'</div>'}).join('')}
+function tree(list,pick){var h='<ul class="tree">';L.forEach(function(l,i){var k=list.filter(function(c){return c.l==i});if(!k.length)return;h+='<li><b>Lecture '+(i+1)+' · '+l[0]+'</b><ul>'+k.map(function(c){var d=dec(c);return '<li'+(pick?' style="cursor:pointer" onclick="bsel=\''+c.id+'\';R()"':'')+'><span style="color:var(--'+d+')">●</span> '+c.en+' <span class="mu sm">'+c.c+'%</span></li>'}).join('')+'</ul></li>'});return h+'</ul>'+(C.length?'<div class="mu sm" style="margin-top:8px">Prerequisite links arrive in the later step.</div>':'<div class="empty">The tree fills in as lectures finish.</div>')}
+function flt(sel,lsel){var f=$(sel).value;return C.filter(function(c){return(f=="all"||dec(c)==f)&&(lsel===undefined||lsel<0||c.l==lsel)})}
+function R(){
+var n=cnt(),dn=S.filter(function(x){return x.s=="d"}).length,ru=S.filter(function(x){return x.s=="r"}).length;
+document.querySelectorAll(".thv").forEach(function(e){e.textContent=th+"%"});
+document.querySelectorAll(".thp").forEach(function(e){e.textContent="At or above "+th+"% is approved automatically; the rest waits for you."+(C.length?" Now: "+n[0]+" auto-approved, "+n[1]+" pending.":"")});
+document.querySelectorAll(".qs").forEach(function(e){e.textContent=dn+" of 8 done · "+ru+" extracting · "+(8-dn-ru)+" queued"});
+document.querySelectorAll(".stk").forEach(function(e){e.innerHTML='<i style="width:'+dn/8*100+'%;background:var(--ok)"></i><i style="width:'+ru/8*100+'%;background:var(--ac)"></i>'});
+document.querySelectorAll(".pend").forEach(function(e){e.textContent=n[1]+" to review"});
+$("aq").innerHTML=L.map(function(l,i){var x=S[i];return '<div class="row"><span class="mu" style="width:22px">'+(i+1)+'</span><span style="flex:1">'+l[0]+'</span>'+(x.s=="r"?'<div class="bar"><i style="width:'+x.p+'%"></i></div><span class="sm" style="width:34px">'+x.p+'%</span>':'<span class="mu sm">'+(x.s=="d"?l[1].length+" concepts":"Waiting")+'</span>')+lab(x)+'</div>'}).join('');
+if(ed===null||true){
+var a=$("afl");if(a.options.length==0){a.innerHTML='<option value="-1">All lectures</option>'+L.map(function(l,i){return '<option value="'+i+'">Lecture '+(i+1)+' · '+l[0]+'</option>'}).join('')}
+var la=+a.value;$("avb").textContent=Atree?"Show list":"Show tree";
+var al=flt("afs",la);$("am").innerHTML=Atree?tree(al):rows(al);
+}
+var lanes=[["q","Queued"],["r","Extracting"],["d","Done"]];
+$("bl").innerHTML=lanes.map(function(ln){var k=L.map(function(l,i){return i}).filter(function(i){return S[i].s==ln[0]});return '<div class="lane"><h4>'+ln[1]+'<span>'+k.length+'</span></h4>'+k.map(function(i){var x=S[i];return '<div class="lc"><b>'+(i+1)+'. '+L[i][0]+'</b>'+(ln[0]=="r"?'<div class="bar" style="margin-top:6px"><i style="width:'+x.p+'%"></i></div>':ln[0]=="d"?'<div class="mu sm">'+L[i][1].length+' concepts</div>':'')+'</div>'}).join('')+'</div>'}).join('');
+var bl=flt("bfs");$("bvb").textContent=Btree?"Hide tree":"Show tree";$("bsp").style.gridTemplateColumns=Btree?"260px 1fr":"1fr";$("bt").className=Btree?"card":"card hide";$("bt").innerHTML=tree(bl,1);
+$("bli").innerHTML='<p class="h" style="margin-bottom:6px">Concepts</p>'+(bl.length?bl.map(function(c){return '<div class="item'+(bsel===c.id?" on":"")+'" onclick="bsel=\''+c.id+'\';R()"><span style="flex:1">'+c.en+'</span>'+badge(c)+'</div>'}).join(''):'<div class="empty">Nothing yet.</div>');
+var s=bsel&&fc(bsel);$("bd").innerHTML=s?'<p class="h">Edit concept</p><div class="mu sm" style="margin:6px 0 4px">Name (English)</div><input type="text" id="ben" value="'+s.en+'"><div class="mu sm" style="margin:10px 0 4px">Name (Arabic)</div><input type="text" id="bar" dir="rtl" value="'+s.ar+'" placeholder="الاسم بالعربية"><div class="mu sm" style="margin:10px 0 4px">Extraction confidence: '+s.c+'% · Lecture '+(s.l+1)+'</div><div class="bar"><i style="width:'+s.c+'%"></i></div><div class="tools" style="margin-top:14px"><button class="btn p" onclick="var c=fc(bsel);c.en=$(\'ben\').value||c.en;c.ar=$(\'bar\').value;dc(bsel,\'ok\')">Save and approve</button><button class="btn" onclick="dc(bsel,\'no\')">Reject</button></div>':'<div class="empty">Select a concept to edit or approve it.</div>';
+$("cvb").textContent=Ctree?"Hide tree":"Show tree";
+$("cr").innerHTML='<div class="item'+(csel<0?" on":"")+'" onclick="csel=-1;R()"><b>All lectures</b></div>'+L.map(function(l,i){var x=S[i],pc=C.filter(function(c){return c.l==i&&dec(c)=="wa"}).length;return '<div class="item'+(csel==i?" on":"")+'" onclick="csel='+i+';R()"><span class="ring" style="background:'+(x.s=="d"?"var(--okb);color:var(--ok)":x.s=="r"?"var(--acb);color:var(--ac)":"var(--card2);color:var(--mu)")+'">'+(i+1)+'</span><span style="flex:1;font-size:13px">'+l[0]+'</span>'+(pc?'<span class="st wa">'+pc+'</span>':'')+'</div>'}).join('');
+var h='<div class="seg"><button class="'+(cseg==1?"on":"")+'" onclick="cseg=1;R()">Extraction</button><button class="'+(cseg==2?"on":"")+'" onclick="cseg=2;R()">Management</button></div>';
+if(Ctree)h+='<div class="card">'+tree(csel<0?C:C.filter(function(c){return c.l==csel}))+'</div>';
+else if(cseg==1){var ix=csel<0?L.map(function(l,i){return i}):[csel];h+='<div class="card">'+ix.map(function(i){var x=S[i];return '<div class="row"><span style="flex:1">'+(i+1)+'. '+L[i][0]+'</span>'+(x.s=="r"?'<div class="bar"><i style="width:'+x.p+'%"></i></div>':'<span class="mu sm">'+(x.s=="d"?L[i][1].length+" concepts":"Waiting")+'</span>')+lab(x)+'</div>'}).join('')+'</div>'}
+else h+='<div class="card">'+rows(csel<0?C:C.filter(function(c){return c.l==csel}))+'</div>';
+$("cm").innerHTML=h}
+function pick(i){for(var k=0;k<3;k++){$("c"+k).className="frame"+(k==i?"":" hide");document.querySelectorAll(".nb")[k].className="nb"+(k==i?" on":"")}}
+function tabA(n){$("a1").className=n==1?"":"hide";$("a2").className=n==2?"":"hide";$("ta1").className="tab"+(n==1?" on":"");$("ta2").className="tab"+(n==2?" on":"")}
+function tabB(n){$("b1").className=n==1?"":"hide";$("b2").className=n==2?"":"hide";$("tb1").className="tab"+(n==1?" on":"");$("tb2").className="tab"+(n==2?" on":"")}
+document.querySelectorAll(".go").forEach(function(b){b.onclick=start});
+document.querySelectorAll(".rs").forEach(function(b){b.onclick=reset});
+document.querySelectorAll(".thr").forEach(function(s){s.oninput=function(){setTh(s.value,s)}});
+$("afl").onchange=R;$("afs").onchange=R;$("bfs").onchange=R;
+reset();
+</script>
+</body>
+</html>

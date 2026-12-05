@@ -1,0 +1,24 @@
+{
+  "name": "notch-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Notch engine worker: runs the reference TypeScript (reference/tilwa/src/server) against nb_engine_job and km_build_jobs.",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "start": "node --import tsx --import ./src/hooks/register.mjs src/main.ts",
+    "once": "node --import tsx --import ./src/hooks/register.mjs src/main.ts --once",
+    "test": "node --import tsx --import ./src/hooks/register.mjs --test --test-concurrency=1 test/*.test.ts"
+  },
+  "dependencies": {
+    "@google/genai": "3.2.0",
+    "pdfjs-dist": "6.5.438",
+    "pg": "8.23.1",
+    "tsx": "4.23.15",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/pg": "8.23.1"
+  }
+}

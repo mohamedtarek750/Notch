@@ -1,0 +1,21 @@
+# Approved amendments and outstanding policies
+
+These are owner-approved product requirements awaiting implementation. The previously drafted next-increment prompt was never executed.
+
+## 1. Hybrid diagnosis and remediation
+Use released Knowledge Model prerequisite relationships, mastery estimates, evidence sufficiency, targeted approved diagnostic questions, misconceptions and prerequisite importance. Support proactive and reactive detection. Durable episodes may finish as `CONFIRMED`, `CLEARED`, or `INCONCLUSIVE`. Missing evidence never confirms a gap. Bind approved question revisions, canonical objectives and deliveries to the episode. Preserve assistance and first-independent-attempt-per-family rules, D43 thresholds, the two-level limit and advisory override. Support interruption, resume, targeted remediation, reassessment and return to the original objective. Maintain the operational baseline and model-independent tracing. BKT remains a comparator pending comparative evaluation.
+
+**Existing implementation.** Readiness, warnings, routing and shared practice infrastructure exist. The current check infers an answer from later activity and is not a durable diagnosis decision. **Pending academic policy.** Exact evidence requirements, stopping and tie-breaking. Person 1 proposes auditable configurable rules with deterministic examples covering insufficient evidence, assistance, repeated families, cycles and exhausted pools. No new cutoffs in production without approval.
+
+## 2. Interactive personalization
+Adaptivity selects the academic target and action. Personalization selects how to present it. Use developer-controlled reusable templates and typed, validated academic configuration. Bound any authorized AI-generated configuration to those schemas. Executable generated UI is prohibited. Validate independent academic approval, grounding, material rights and eligibility before deterministic configurable ranking. Ranking may consider preferences, knowledge, permitted history, session choice and outcome-derived effectiveness. Persist permanent settings only on explicit learner action. Avoid fixed learning-style labels. Preserve content versions, instances and resume. Distinguish exploration from evidence-bearing interactions. The first live simulation requires a real released objective and authorized academic material. Until supplied, use isolated test fixtures and document the live dependency.
+
+**Existing implementation.** Global presentation preferences, temporary style and stateless tutor explanations. **Proposed technical contract.** Versioned template registry and immutable approved content revisions with typed instance state. **Pending policy.** Approval evidence for the first lesson, generated-configuration approval criteria and a separate decision for scored activity evidence. Exploration can be implemented and tested independently.
+
+## 3. Permission-aware student source viewing
+Treat model processing and student display as independent permissions. Only show allowed metadata, title, excerpts, pages or documents. Provide a student-authorized capability, with a fresh check on citation open. Deny revoked, stale, unpublished, cross-course and cross-tenant sources as applicable. Preserve evidence history independently of document access. Reuse the existing academic authority and leave staff-only viewing routes restricted.
+
+**Existing implementation.** Official vs document tutor purposes, guarded dispatch and course consent, and staff review. The workspace renders existing citation references. **Pending policy.** Which rights authorize page and full-document viewing when current rights only authorize excerpt or model processing. Until explicitly mapped, use a controlled unavailable response.
+
+## Frozen constraints
+D4 session/CSRF, D5 tenancy, D9 minimal events, D12 shared database layers, D13 stateless tutor, D14 consent withdrawal, D16 protected exams, D18 approved item formats, D20 audited erasure, D21 retention, D22 evidence rules, D23 guarded records, D25 staff provisioning, D35/D36 independent material rights, D40 UUID idempotency and async jobs, and D43/D44 readiness/evidence and audit contracts remain in force. Preserve all five [P0 decisions](../backend/concept-approval-p0.md) including independent background publication and dispatch consent.

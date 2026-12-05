@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "notch/event-payload.schema.json",
+  "title": "nb_interaction_event.payload (schema_version 1.0)",
+  "description": "Whitelist. Any key not listed here is rejected with forbidden_field/validation_error. There is deliberately no field for answer text, free text, elapsed time, names or emails (decision D9).",
+  "oneOf": [
+    {
+      "title": "answer_submitted",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "context",
+        "answer_format"
+      ],
+      "properties": {
+        "context": {
+          "enum": [
+            "practice",
+            "diagnostic",
+            "mock",
+            "review",
+            "lecture_check",
+            "posttest"
+          ]
+        },
+        "answer_format": {
+          "enum": [
+            "choice",
+            "transfer",
+            "critique"
+          ]
+        },
+        "delivery_id": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "selected_option_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,15}$",
+          "description": "Option id or critique step id (s1, s2...), never typed text"
+        },
+        "unknown": {
+          "type": "boolean",
+          "description": "'I do not know'; is_correct is false"
+        },
+        "difficulty": {
+          "enum": [
+            "easy",
+            "medium",
+            "hard"
+          ]
+        },
+        "p_predicted": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Tracer probability of a correct answer computed before the answer; numeric only, kept to evaluate the tracer"
+        }
+      }
+    },
+    {
+      "title": "hint_requested",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "delivery_id"
+      ],
+      "properties": {
+        "delivery_id": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "hint_level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        }
+      }
+    },
+    {
+      "title": "resource_opened",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resource_kind",
+        "resource_id"
+      ],
+      "properties": {
+        "resource_kind": {
+          "enum": [
+            "lecture_page",
+            "concept_card",
+            "worked_example",
+            "prerequisite_link"
+          ]
+        },
+        "resource_id": {
+          "type": "string",
+          "maxLength": 160
+        }
+      }
+    },
+    {
+      "title": "review_rated",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rating"
+      ],
+      "properties": {
+        "rating": {
+          "enum": [
+            "easy",
+            "medium",
+            "hard"
+          ]
+        },
+        "selected_option_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,15}$"
+        }
+      }
+    },
+    {
+      "title": "diagnosis_outcome",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "episode_id",
+        "choice"
+      ],
+      "properties": {
+        "episode_id": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "choice": {
+          "enum": [
+            "check-prerequisite",
+            "stay",
+            "format",
+            "worked-example",
+            "break",
+            "ask-instructor",
+            "fresh-question"
+          ]
+        },
+        "format": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "helped": {
+          "type": "boolean"
+        }
+      }
+    },
+    {
+      "title": "prerequisite_warning",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_objective_id",
+        "prerequisite_objective_id",
+        "warning_level",
+        "decision"
+      ],
+      "properties": {
+        "target_objective_id": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "prerequisite_objective_id": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "warning_level": {
+          "enum": [
+            "significant",
+            "minor",
+            "low_confidence"
+          ]
+        },
+        "p_mastery": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "n_evidence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "decision": {
+          "enum": [
+            "shown",
+            "diagnostic_started",
+            "overridden"
+          ]
+        }
+      }
+    },
+    {
+      "title": "explanation_shown",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "objective_id",
+        "style",
+        "locale"
+      ],
+      "properties": {
+        "objective_id": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "style": {
+          "enum": [
+            "default",
+            "analogy",
+            "step_by_step",
+            "worked_example",
+            "real_world",
+            "summary"
+          ]
+        },
+        "locale": {
+          "enum": [
+            "ar",
+            "en",
+            "mixed"
+          ]
+        },
+        "regenerated": {
+          "type": "boolean"
+        }
+      }
+    }
+  ]
+}

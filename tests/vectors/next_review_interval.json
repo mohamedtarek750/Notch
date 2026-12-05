@@ -1,0 +1,578 @@
+[
+  {
+    "input": {
+      "previous": 0,
+      "rating": "easy",
+      "picked_correctly": true
+    },
+    "expected": 4
+  },
+  {
+    "input": {
+      "previous": 0,
+      "rating": "easy",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 0,
+      "rating": "easy",
+      "picked_correctly": null
+    },
+    "expected": 4
+  },
+  {
+    "input": {
+      "previous": 0,
+      "rating": "medium",
+      "picked_correctly": true
+    },
+    "expected": 2
+  },
+  {
+    "input": {
+      "previous": 0,
+      "rating": "medium",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 0,
+      "rating": "medium",
+      "picked_correctly": null
+    },
+    "expected": 2
+  },
+  {
+    "input": {
+      "previous": 0,
+      "rating": "hard",
+      "picked_correctly": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 0,
+      "rating": "hard",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 0,
+      "rating": "hard",
+      "picked_correctly": null
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 1,
+      "rating": "easy",
+      "picked_correctly": true
+    },
+    "expected": 4
+  },
+  {
+    "input": {
+      "previous": 1,
+      "rating": "easy",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 1,
+      "rating": "easy",
+      "picked_correctly": null
+    },
+    "expected": 4
+  },
+  {
+    "input": {
+      "previous": 1,
+      "rating": "medium",
+      "picked_correctly": true
+    },
+    "expected": 2
+  },
+  {
+    "input": {
+      "previous": 1,
+      "rating": "medium",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 1,
+      "rating": "medium",
+      "picked_correctly": null
+    },
+    "expected": 2
+  },
+  {
+    "input": {
+      "previous": 1,
+      "rating": "hard",
+      "picked_correctly": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 1,
+      "rating": "hard",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 1,
+      "rating": "hard",
+      "picked_correctly": null
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 2,
+      "rating": "easy",
+      "picked_correctly": true
+    },
+    "expected": 6
+  },
+  {
+    "input": {
+      "previous": 2,
+      "rating": "easy",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 2,
+      "rating": "easy",
+      "picked_correctly": null
+    },
+    "expected": 6
+  },
+  {
+    "input": {
+      "previous": 2,
+      "rating": "medium",
+      "picked_correctly": true
+    },
+    "expected": 4
+  },
+  {
+    "input": {
+      "previous": 2,
+      "rating": "medium",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 2,
+      "rating": "medium",
+      "picked_correctly": null
+    },
+    "expected": 4
+  },
+  {
+    "input": {
+      "previous": 2,
+      "rating": "hard",
+      "picked_correctly": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 2,
+      "rating": "hard",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 2,
+      "rating": "hard",
+      "picked_correctly": null
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 5,
+      "rating": "easy",
+      "picked_correctly": true
+    },
+    "expected": 15
+  },
+  {
+    "input": {
+      "previous": 5,
+      "rating": "easy",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 5,
+      "rating": "easy",
+      "picked_correctly": null
+    },
+    "expected": 15
+  },
+  {
+    "input": {
+      "previous": 5,
+      "rating": "medium",
+      "picked_correctly": true
+    },
+    "expected": 10
+  },
+  {
+    "input": {
+      "previous": 5,
+      "rating": "medium",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 5,
+      "rating": "medium",
+      "picked_correctly": null
+    },
+    "expected": 10
+  },
+  {
+    "input": {
+      "previous": 5,
+      "rating": "hard",
+      "picked_correctly": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 5,
+      "rating": "hard",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 5,
+      "rating": "hard",
+      "picked_correctly": null
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 10,
+      "rating": "easy",
+      "picked_correctly": true
+    },
+    "expected": 30
+  },
+  {
+    "input": {
+      "previous": 10,
+      "rating": "easy",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 10,
+      "rating": "easy",
+      "picked_correctly": null
+    },
+    "expected": 30
+  },
+  {
+    "input": {
+      "previous": 10,
+      "rating": "medium",
+      "picked_correctly": true
+    },
+    "expected": 20
+  },
+  {
+    "input": {
+      "previous": 10,
+      "rating": "medium",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 10,
+      "rating": "medium",
+      "picked_correctly": null
+    },
+    "expected": 20
+  },
+  {
+    "input": {
+      "previous": 10,
+      "rating": "hard",
+      "picked_correctly": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 10,
+      "rating": "hard",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 10,
+      "rating": "hard",
+      "picked_correctly": null
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 25,
+      "rating": "easy",
+      "picked_correctly": true
+    },
+    "expected": 60
+  },
+  {
+    "input": {
+      "previous": 25,
+      "rating": "easy",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 25,
+      "rating": "easy",
+      "picked_correctly": null
+    },
+    "expected": 60
+  },
+  {
+    "input": {
+      "previous": 25,
+      "rating": "medium",
+      "picked_correctly": true
+    },
+    "expected": 50
+  },
+  {
+    "input": {
+      "previous": 25,
+      "rating": "medium",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 25,
+      "rating": "medium",
+      "picked_correctly": null
+    },
+    "expected": 50
+  },
+  {
+    "input": {
+      "previous": 25,
+      "rating": "hard",
+      "picked_correctly": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 25,
+      "rating": "hard",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 25,
+      "rating": "hard",
+      "picked_correctly": null
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 30,
+      "rating": "easy",
+      "picked_correctly": true
+    },
+    "expected": 60
+  },
+  {
+    "input": {
+      "previous": 30,
+      "rating": "easy",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 30,
+      "rating": "easy",
+      "picked_correctly": null
+    },
+    "expected": 60
+  },
+  {
+    "input": {
+      "previous": 30,
+      "rating": "medium",
+      "picked_correctly": true
+    },
+    "expected": 60
+  },
+  {
+    "input": {
+      "previous": 30,
+      "rating": "medium",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 30,
+      "rating": "medium",
+      "picked_correctly": null
+    },
+    "expected": 60
+  },
+  {
+    "input": {
+      "previous": 30,
+      "rating": "hard",
+      "picked_correctly": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 30,
+      "rating": "hard",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 30,
+      "rating": "hard",
+      "picked_correctly": null
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 60,
+      "rating": "easy",
+      "picked_correctly": true
+    },
+    "expected": 60
+  },
+  {
+    "input": {
+      "previous": 60,
+      "rating": "easy",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 60,
+      "rating": "easy",
+      "picked_correctly": null
+    },
+    "expected": 60
+  },
+  {
+    "input": {
+      "previous": 60,
+      "rating": "medium",
+      "picked_correctly": true
+    },
+    "expected": 60
+  },
+  {
+    "input": {
+      "previous": 60,
+      "rating": "medium",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 60,
+      "rating": "medium",
+      "picked_correctly": null
+    },
+    "expected": 60
+  },
+  {
+    "input": {
+      "previous": 60,
+      "rating": "hard",
+      "picked_correctly": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 60,
+      "rating": "hard",
+      "picked_correctly": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "previous": 60,
+      "rating": "hard",
+      "picked_correctly": null
+    },
+    "expected": 1
+  }
+]

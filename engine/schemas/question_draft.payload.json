@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "notch:engine/question_draft/payload",
+  "title": "question_draft payload (docs/backend/engine-payloads.md)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "maxLength": 36 },
+        "position": { "type": "integer", "minimum": 0 },
+        "superseded": { "type": "boolean" },
+        "acknowledged": { "type": "string", "maxLength": 36 }
+      },
+      "required": ["id", "position"]
+    },
+    "bank": { "enum": ["practice", "exam"] },
+    "objective_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "minItems": 1,
+      "maxItems": 3
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kinds": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "choice": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "critique": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "open": {
+              "const": 0
+            },
+            "transfer": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            }
+          },
+          "required": [
+            "choice",
+            "critique",
+            "open",
+            "transfer"
+          ]
+        },
+        "difficulty": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "easy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "medium": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "hard": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            }
+          },
+          "required": [
+            "easy",
+            "medium",
+            "hard"
+          ]
+        },
+        "perConcept": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "styleNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "exemplars": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 1500
+          },
+          "maxItems": 5
+        }
+      },
+      "required": [
+        "kinds",
+        "difficulty",
+        "perConcept",
+        "styleNotes",
+        "exemplars"
+      ]
+    },
+    "plan": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "objective_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "kind": {
+            "enum": [
+              "choice",
+              "critique",
+              "transfer"
+            ]
+          },
+          "difficulty": {
+            "enum": [
+              "easy",
+              "medium",
+              "hard"
+            ]
+          }
+        },
+        "required": [
+          "objective_id",
+          "kind",
+          "difficulty"
+        ]
+      },
+      "minItems": 1
+    },
+    "evidence_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    }
+  },
+  "required": [
+    "objective_ids",
+    "settings",
+    "plan",
+    "evidence_ids"
+  ]
+}
