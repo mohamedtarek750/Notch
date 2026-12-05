@@ -19,10 +19,11 @@ test("days are counted in Cairo, not in the browser's or UTC's calendar", () => 
   assert.equal(addDays("2026-12-31", 1), "2027-01-01");
 });
 
-test("weeks run Monday to Sunday", () => {
-  assert.deepEqual(weekOf("2026-11-24"), { start: "2026-11-23", end: "2026-11-29" });
-  assert.deepEqual(weekOf("2026-11-29"), { start: "2026-11-23", end: "2026-11-29" });
-  assert.deepEqual(weekOf("2026-11-30"), { start: "2026-11-30", end: "2026-12-06" });
+test("weeks run Saturday to Friday", () => {
+  assert.deepEqual(weekOf("2026-11-24"), { start: "2026-11-21", end: "2026-11-27" });
+  assert.deepEqual(weekOf("2026-11-27"), { start: "2026-11-21", end: "2026-11-27" });
+  assert.deepEqual(weekOf("2026-11-28"), { start: "2026-11-28", end: "2026-12-04" });
+  assert.deepEqual(weekOf("2026-11-30"), { start: "2026-11-28", end: "2026-12-04" });
 });
 
 test("due labels use calendar days and overdue is derived, not stored", () => {
@@ -60,12 +61,13 @@ test("overdue work comes first, completed work last, and upcoming skips both", (
   assert.deepEqual(upcomingDeadlines(tasks, now, 3).map(t => t.id), ["soon", "later"]);
 });
 
-test("month grid starts on Monday and day lookup uses Cairo days", () => {
+test("month grid starts on Saturday and day lookup uses Cairo days", () => {
   const november = monthGrid(2026, 10);
-  assert.equal(november.blanks, 6);
+  assert.equal(november.blanks, 1); // 1 November 2026 is a Sunday
   assert.equal(november.days.length, 30);
   assert.equal(november.days[0], "2026-11-01");
-  assert.equal(monthGrid(2026, 11).blanks, 1);
+  assert.equal(monthGrid(2026, 11).blanks, 3); // 1 December 2026 is a Tuesday
+  assert.equal(monthGrid(2026, 7).blanks, 0); // 1 August 2026 is a Saturday
   const found = onDay("2026-11-25", [task("x", "2026-11-24T23:30:00+02:00"), task("y", "2026-11-24T22:30:00Z")], []);
   assert.deepEqual(found.tasks.map(t => t.id), ["y"]);
 });

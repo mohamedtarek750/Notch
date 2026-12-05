@@ -35,6 +35,8 @@ BANDS = ("mastered", "developing", "insufficient_evidence", "not_assessed")
 ACTIVITY_EVENTS = {"answer_submitted": "answers", "hint_requested": "hints", "explanation_shown": "explanations"}
 MAX_WEEKS = 26
 FOCUS_LIMIT = 3
+# The academic week starts on Saturday (date.weekday(): Monday 0 ... Saturday 5).
+WEEK_START = 5
 
 
 class DashboardQuery(ClosedRequest):
@@ -98,14 +100,14 @@ def cairo_day(moment):
 
 
 def week_starts(now, weeks):
-    """Mondays (Cairo) of the last `weeks` weeks, oldest first; the last is the current week."""
+    """Saturdays (Cairo) that start the last `weeks` weeks, oldest first; the last is the current week."""
     today = cairo_day(now)
-    current = today - timedelta(days=today.weekday())
+    current = today - timedelta(days=(today.weekday() - WEEK_START) % 7)
     return [current - timedelta(weeks=n) for n in range(weeks - 1, -1, -1)]
 
 
 def week_end(start, now):
-    """The instant a week ends: next Monday 00:00 Cairo, or now for the current week."""
+    """The instant a week ends: next Saturday 00:00 Cairo, or now for the current week."""
     end = datetime.combine(start + timedelta(days=7), time.min, tzinfo=CAIRO)
     return min(end, now)
 
