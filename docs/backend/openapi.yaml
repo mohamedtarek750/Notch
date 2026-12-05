@@ -36,6 +36,52 @@ components:
       description: Job accepted; poll GET /jobs/{id}
       content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } }
   schemas:
+    BandCounts:
+      description: Concepts per D43 evidence band (derive_objective + evidence_band; no other formula)
+      type: object
+      required: [mastered, developing, insufficient_evidence, not_assessed]
+      properties: { mastered: { type: integer }, developing: { type: integer }, insufficient_evidence: { type: integer }, not_assessed: { type: integer } }
+    DashboardCourse:
+      type: object
+      required: [course_id, title, published, release_id]
+      properties: { course_id: { type: string }, title: { $ref: '#/components/schemas/Bilingual' }, published: { type: boolean }, release_id: { type: [string, 'null'] } }
+    LearningHistory:
+      type: object
+      required: [timezone, scope, courses, weeks, insufficient_history]
+      properties:
+        timezone: { const: Africa/Cairo }
+        scope: { const: current_published_release, description: History is replayed over the concepts of each course's current published release }
+        courses: { type: array, items: { $ref: '#/components/schemas/DashboardCourse' } }
+        weeks:
+          type: array
+          description: Oldest first; bands as they stood at each week's end (Monday 00:00 Cairo, or now for the current week), from the answers recorded by then
+          items: { type: object, required: [week_start, bands, total], properties: { week_start: { type: string, format: date }, bands: { $ref: '#/components/schemas/BandCounts' }, total: { type: integer } } }
+        insufficient_history: { type: boolean, description: Fewer than two weeks with any assessed concept }
+    LearningActivity:
+      type: object
+      description: Interaction counts per Cairo day (received time). No durations (D9).
+      required: [timezone, days, weeks, active_days]
+      properties:
+        timezone: { const: Africa/Cairo }
+        days: { type: array, items: { type: object, required: [date, answers, hints, explanations, total], properties: { date: { type: string, format: date }, answers: { type: integer }, hints: { type: integer }, explanations: { type: integer }, total: { type: integer } } } }
+        weeks: { type: array, items: { type: object, required: [week_start, active_days, answers, hints, explanations], properties: { week_start: { type: string, format: date }, active_days: { type: integer }, answers: { type: integer }, hints: { type: integer }, explanations: { type: integer } } } }
+        active_days: { type: integer }
+    LearningOverview:
+      type: object
+      required: [courses]
+      properties:
+        courses:
+          type: array
+          items:
+            allOf:
+              - { $ref: '#/components/schemas/DashboardCourse' }
+              - type: object
+                required: [bands, total, lectures, focus]
+                properties:
+                  bands: { $ref: '#/components/schemas/BandCounts' }
+                  total: { type: integer }
+                  lectures: { type: array, description: Lecture groups as on the learning page; a last group with null key holds concepts in no lecture, items: { type: object, required: [key, title, session_type, bands, total], properties: { key: { type: [string, 'null'] }, title: { type: [string, 'null'] }, session_type: { type: [string, 'null'] }, bands: { $ref: '#/components/schemas/BandCounts' }, total: { type: integer } } } }
+                  focus: { type: array, maxItems: 3, description: Developing concepts, lowest p_mastery first, items: { type: object, required: [concept_id, objective_id, label, evidence_band, n_evidence], properties: { concept_id: { type: string }, objective_id: { type: string }, label: { $ref: '#/components/schemas/Bilingual' }, evidence_band: { type: string }, n_evidence: { type: integer } } } }
     ConceptConfidence:
       type: object
       required: [id, proposal_id, status, confidence, scoring_error]
@@ -578,6 +624,24 @@ paths:
       summary: Student-initiated erase of my learning data (calls nb_erase_learner; audited)
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [confirm], additionalProperties: false, properties: { confirm: { const: true } } } } } }
       responses: { '204': { description: erased }, '400': { $ref: '#/components/responses/ValidationError' }, '503': { description: service_unavailable (erase hook not registered yet; D26), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } } }
+  /me/learning/history:
+    get:
+      tags: [learning]
+      summary: Student dashboard - mastery band distribution per week over the student's active enrollments (or one course)
+      parameters: [{ name: course_id, in: query, schema: { type: string } }, { name: weeks, in: query, schema: { type: integer, minimum: 1, maximum: 26, default: 8 } }]
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/LearningHistory' } } } }, '400': { $ref: '#/components/responses/ValidationError' }, '404': { $ref: '#/components/responses/NotFound' } }
+  /me/learning/activity:
+    get:
+      tags: [learning]
+      summary: Student dashboard - interactions and active days per Cairo day
+      parameters: [{ name: course_id, in: query, schema: { type: string } }, { name: weeks, in: query, schema: { type: integer, minimum: 1, maximum: 26, default: 8 } }]
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/LearningActivity' } } } }, '400': { $ref: '#/components/responses/ValidationError' }, '404': { $ref: '#/components/responses/NotFound' } }
+  /me/learning/overview:
+    get:
+      tags: [learning]
+      summary: Student dashboard - current bands per course and lecture, and concepts to practise (weeks is accepted and ignored)
+      parameters: [{ name: course_id, in: query, schema: { type: string } }, { name: weeks, in: query, schema: { type: integer, minimum: 1, maximum: 26, default: 8 } }]
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/LearningOverview' } } } }, '400': { $ref: '#/components/responses/ValidationError' }, '404': { $ref: '#/components/responses/NotFound' } }
   /consent:
     post:
       tags: [auth]

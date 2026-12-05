@@ -18,6 +18,7 @@ from .api import (
     SurveyView,
     TutorView,
 )
+from .dashboard import LearningActivityView, LearningHistoryView, LearningOverviewView
 from .learning_page import (
     ExplanationView,
     NextView,
@@ -27,6 +28,9 @@ from .learning_page import (
 )
 
 urlpatterns = [
+    path("me/learning/history", LearningHistoryView.as_view(), name="me-learning-history"),
+    path("me/learning/activity", LearningActivityView.as_view(), name="me-learning-activity"),
+    path("me/learning/overview", LearningOverviewView.as_view(), name="me-learning-overview"),
     path("courses/<str:course_id>/tutor", TutorView.as_view()),
     path("jobs/<uuid:job_id>", JobPollView.as_view()),
     path("courses/<str:course_id>/posttest/start", ExamStartView.as_view()),

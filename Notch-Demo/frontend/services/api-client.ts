@@ -1,8 +1,17 @@
 import { isLiveMode } from "./api-mode";
 import { redirectExpiredSession } from "./session-redirect";
 import type { BankDashboard, BankItem, BankOptions, BankRun, BankSection, DraftMix, SavedExamStyle } from "./api-types";
-import type { Roadmap } from "./api-types";
+import type { LearningActivity, LearningHistory, LearningOverview, LearningQuery, Roadmap } from "./api-types";
 import type { ExplanationShownRequest, ExplanationShownResult, LearningReadiness, LearningStructure, NextActivity, PrerequisiteWarningRequest, PrerequisiteWarningResult, AdvisorStudentView, ExamPlan, Readiness, SurveyAnswers, GraphProposal, Dashboard, ConceptDetailData, Announcement, BankDraft, BankReview, BuildAction, BuildCreate, BuildHistory, ConfidenceOverview, ConfidenceState, EdgeReview, GraphRelease, Job, TutorAnswer, TutorRequest, AttemptRequest, AttemptResult, Caseload, Course, CourseSettings, Faculty, HintRequest, HintResult, Item, LectureMaterial, Material, Me, Page, PageReview, Path, PracticeRequest, StudyMap } from "./api-types";
+
+/** `?course_id=&weeks=` for the dashboard endpoints; omitted values use the server defaults. */
+export const learningQuery = (query: LearningQuery) => {
+  const params = new URLSearchParams();
+  if (query.course_id) params.set("course_id", query.course_id);
+  if (query.weeks) params.set("weeks", String(query.weeks));
+  const text = params.toString();
+  return text ? `?${text}` : "";
+};
 
 export class ApiError extends Error {
   readonly status: number;
@@ -63,6 +72,9 @@ export function createApiClient(options: ClientOptions = {}) {
     logout: () => request<void>("/auth/logout", "POST"),
     me: () => request<Me>("/me"),
     roadmap: () => request<Roadmap>("/me/roadmap"),
+    learningHistory: (query: LearningQuery = {}) => request<LearningHistory>(`/me/learning/history${learningQuery(query)}`),
+    learningActivity: (query: LearningQuery = {}) => request<LearningActivity>(`/me/learning/activity${learningQuery(query)}`),
+    learningOverview: (query: LearningQuery = {}) => request<LearningOverview>(`/me/learning/overview${learningQuery(query)}`),
     savePreferences: (preferences: NonNullable<Me["preferences"]>) =>
       request<NonNullable<Me["preferences"]>>("/me/preferences", "PUT", preferences),
     courses: (cursor?: string) => request<Page<Course>>(withCursor("/courses", cursor)),
