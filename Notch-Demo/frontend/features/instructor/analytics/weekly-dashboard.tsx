@@ -328,7 +328,7 @@ function LiveWeeklyDashboard() {
       <PageHeader
         eyebrow={<>IN8 · Weekly dashboard</>}
         title="This week in your course"
-        description="Weekly status, where students are stuck, who may benefit from support, and gaps in course content. Cards marked Real data come from the Notch backend; cards marked Simulated still use sample data."
+        description="Weekly status, where students are stuck, who may benefit from support, and gaps in course content."
       />
       {course ? <LiveWeeklyContent key={course.id} course={course} /> : <EmptyState title="No course assigned" />}
     </>
