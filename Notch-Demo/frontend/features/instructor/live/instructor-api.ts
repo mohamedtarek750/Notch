@@ -1,6 +1,6 @@
 import { ApiError } from "@/services/api-client";
 import { isLiveMode } from "@/services/api-mode";
-import type { Bilingual, Material, Page, SessionType } from "@/services/api-types";
+import type { Activity, ActivityInput, Bilingual, Material, Page, SessionType } from "@/services/api-types";
 
 /**
  * Instructor endpoints from docs/backend/openapi.yaml that the shared API client does not
@@ -90,6 +90,24 @@ export const instructorApi = {
     send<Material>(`${course(courseId)}/materials/${encodeURIComponent(materialId)}`, "PATCH", { lecture_number: lectureNumber }),
   announcements: (courseId: string, cursor?: string) => send<Page<Announcement>>(`${course(courseId)}/announcements${cursor ? `?${new URLSearchParams({ cursor })}` : ""}`),
   announce: (courseId: string, input: { title: Bilingual; body: Bilingual }) => send<void>(`${course(courseId)}/announcements`, "POST", input),
+  /** Every activity of the course, drafts included, following the cursor. */
+  activities: async (courseId: string) => {
+    const items: Activity[] = [];
+    let cursor: string | null = null;
+    do {
+      const query = new URLSearchParams({ limit: "200", ...(cursor ? { cursor } : {}) });
+      const page: Page<Activity> = await send<Page<Activity>>(`${course(courseId)}/activities?${query}`);
+      items.push(...page.items);
+      cursor = page.next_cursor ?? null;
+    } while (cursor);
+    return items;
+  },
+  createActivity: (courseId: string, input: ActivityInput) => send<Activity>(`${course(courseId)}/activities`, "POST", input),
+  updateActivity: (courseId: string, id: string, input: ActivityInput) => send<Activity>(`${course(courseId)}/activities/${encodeURIComponent(id)}`, "PATCH", input),
+  /** Publishing confirms the activity's policy explicitly (Strict spec §4). */
+  publishActivity: (courseId: string, id: string) => send<Activity>(`${course(courseId)}/activities/${encodeURIComponent(id)}/publish`, "POST", { policy_confirmed: true }),
+  unpublishActivity: (courseId: string, id: string) => send<Activity>(`${course(courseId)}/activities/${encodeURIComponent(id)}/unpublish`, "POST"),
+  archiveActivity: (courseId: string, id: string) => send<Activity>(`${course(courseId)}/activities/${encodeURIComponent(id)}/archive`, "POST"),
 };
 
 /** Plain-language message for an API failure (no raw payload). */

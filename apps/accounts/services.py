@@ -21,7 +21,7 @@ ROLES = {"student", "instructor", "advisor"}
 AUDIT_ENTITIES = {
     "account", "course", "faculty", "major", "material", "material_version", "evidence_chunk",
     "graph_release", "question", "item", "bank", "engine_job", "advisor_note", "intervention",
-    "override", "announcement", "course_setting", "consent",
+    "override", "announcement", "course_setting", "consent", "activity",
 }
 
 
