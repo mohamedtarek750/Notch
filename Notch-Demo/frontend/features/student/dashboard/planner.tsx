@@ -28,7 +28,8 @@ const FILTER_LABEL: Record<TaskFilter, readonly [string, string]> = {
   submitted: ["Submitted", "المسلَّمة"],
   week: ["Due this week", "تستحق هذا الأسبوع"],
 };
-const WEEKDAYS = [["Mon", "ن"], ["Tue", "ث"], ["Wed", "ر"], ["Thu", "خ"], ["Fri", "ج"], ["Sat", "س"], ["Sun", "ح"]] as const;
+// Columns follow WEEK_START (Saturday).
+const WEEKDAYS = [["Sat", "س"], ["Sun", "ح"], ["Mon", "ن"], ["Tue", "ث"], ["Wed", "ر"], ["Thu", "خ"], ["Fri", "ج"]] as const;
 
 /** `source` is "demo" for labelled sample records and "unavailable" while no academic activities source exists. */
 export function AcademicPlanner({ tasks, events, now, source }: {

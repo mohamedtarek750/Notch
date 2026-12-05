@@ -54,7 +54,7 @@ components:
         courses: { type: array, items: { $ref: '#/components/schemas/DashboardCourse' } }
         weeks:
           type: array
-          description: Oldest first; bands as they stood at each week's end (Monday 00:00 Cairo, or now for the current week), from the answers recorded by then
+          description: Oldest first; bands as they stood at each week's end (Saturday 00:00 Cairo; weeks start on Saturday, or now for the current week), from the answers recorded by then
           items: { type: object, required: [week_start, bands, total], properties: { week_start: { type: string, format: date }, bands: { $ref: '#/components/schemas/BandCounts' }, total: { type: integer } } }
         insufficient_history: { type: boolean, description: Fewer than two weeks with any assessed concept }
     LearningActivity:

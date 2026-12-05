@@ -1,6 +1,6 @@
 """Student Dashboard Learning Analytics: /me/learning/history, /activity and /overview."""
 
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 import pytest
 from django.conf import settings
@@ -35,8 +35,8 @@ def answer_at(learner, cid, outcome, when, sequence):
     )
 
 
-def wednesday_noon(monday):
-    return datetime.combine(monday + timedelta(days=2), time(12), tzinfo=CAIRO)
+def midweek_noon(start):
+    return datetime.combine(start + timedelta(days=3), time(12), tzinfo=CAIRO)
 
 
 def get(client, view, **params):
@@ -49,8 +49,8 @@ def test_history_replays_the_approved_bands_at_each_week_end(student):
     learner = learner_of(student)
     starts = week_starts(timezone.now(), 4)
     for n in range(3):
-        answer_at(learner, "A", "1", wednesday_noon(starts[1]), 100 + n)
-    answer_at(learner, "B", "0", wednesday_noon(starts[2]), 200)
+        answer_at(learner, "A", "1", midweek_noon(starts[1]), 100 + n)
+    answer_at(learner, "B", "0", midweek_noon(starts[2]), 200)
     data = get(student, "history", weeks=4)
     assert data["timezone"] == "Africa/Cairo" and data["scope"] == "current_published_release"
     assert [week["week_start"] for week in data["weeks"]] == [start.isoformat() for start in starts]
@@ -62,6 +62,15 @@ def test_history_replays_the_approved_bands_at_each_week_end(student):
     assert data["weeks"][3]["bands"] == data["weeks"][2]["bands"]
     assert data["insufficient_history"] is False
     assert data["courses"] == [{"course_id": COURSE, "title": {"ar": "Course", "en": "Course"}, "published": True, "release_id": "release:12"}]
+
+
+def test_weeks_start_on_saturday_in_cairo():
+    # Friday 23:30 Cairo is still the week that began the previous Saturday; Saturday 00:30 starts a new one.
+    friday = datetime(2026, 12, 4, 23, 30, tzinfo=CAIRO)
+    saturday = datetime(2026, 12, 5, 0, 30, tzinfo=CAIRO)
+    assert week_starts(friday, 2) == [date(2026, 11, 21), date(2026, 11, 28)]
+    assert week_starts(saturday, 1) == [date(2026, 12, 5)]
+    assert all(start.weekday() == 5 for start in week_starts(saturday, 4))
 
 
 def test_history_without_evidence_is_insufficient_not_zero(student):

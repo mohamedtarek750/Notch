@@ -24,6 +24,7 @@ export const BANDS: { band: EvidenceBand; label: readonly [string, string]; colo
   { band: "not_assessed", label: ["Not assessed yet", "لم يُقيَّم بعد"], color: "var(--muted)" },
 ];
 const PERIODS = [4, 8, 12] as const;
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const axis = { fontSize: 12, fill: "var(--muted-foreground)" };
 const tooltipStyle = { backgroundColor: "var(--popover)", color: "var(--popover-foreground)", borderColor: "var(--border)", borderRadius: 12, fontSize: 13 };
 
@@ -224,7 +225,7 @@ export function AnalyticsCards({ data, now, single }: { data: AnalyticsData; now
         <CardHeader icon={Activity} title={t("Learning activity", "نشاط التعلّم")} description={t("Answers, hints and explanations you used this week.", "الإجابات والتلميحات والشروح التي استخدمتها هذا الأسبوع.")} />
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
           <p><span className="text-3xl font-semibold tabular-nums">{thisWeekActive}</span> <span className="text-sm text-muted-foreground">{t("active days this week", "الأيام النشطة هذا الأسبوع")}</span></p>
-          <p className="text-sm text-muted-foreground">{t(`${data.activity.active_days} active days in the period`, `الأيام النشطة في الفترة: ${data.activity.active_days}`)}</p>
+          <p className="text-sm text-muted-foreground">{t(`${plural(data.activity.active_days, "active day")} in the period`, `الأيام النشطة في الفترة: ${data.activity.active_days}`)}</p>
         </div>
         <figure className="m-0 mt-3" dir="ltr">
           <div className="h-[160px] w-full" aria-hidden="true">
@@ -243,7 +244,7 @@ export function AnalyticsCards({ data, now, single }: { data: AnalyticsData; now
           </table></div>
         </figure>
         <p className="mt-3 text-xs text-muted-foreground">{t(
-          `In the period: ${period.answers} answers, ${period.hints} hints, ${period.explanations} explanations. Time spent is not measured.`,
+          `In the period: ${plural(period.answers, "answer")}, ${plural(period.hints, "hint")}, ${plural(period.explanations, "explanation")}. Time spent is not measured.`,
           `في الفترة: الإجابات ${period.answers}، والتلميحات ${period.hints}، والشروح ${period.explanations}. لا يُقاس الوقت المستغرق.`,
         )}</p>
       </Card>

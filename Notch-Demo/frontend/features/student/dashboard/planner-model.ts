@@ -3,6 +3,9 @@
 import type { Copy } from "@/features/student/portal/data";
 
 export const TIMEZONE = "Africa/Cairo";
+/** The academic week starts on Saturday (Date.getUTCDay(): Sunday 0 ... Saturday 6). */
+export const WEEK_START = 6;
+const weekIndex = (utcDay: number) => (utcDay - WEEK_START + 7) % 7;
 
 export type TaskKind = "assignment" | "quiz" | "exam";
 /** Status as the authoritative record states it. Overdue is derived from the deadline, never stored. */
@@ -56,9 +59,9 @@ export function addDays(day: string, count: number): string {
   return new Date((dayNumber(day) + count) * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** Monday to Sunday of the Cairo week that contains `day`. */
+/** Saturday to Friday of the Cairo week that contains `day`. */
 export function weekOf(day: string): { start: string; end: string } {
-  const weekday = (new Date(dayNumber(day) * 86_400_000).getUTCDay() + 6) % 7;
+  const weekday = weekIndex(new Date(dayNumber(day) * 86_400_000).getUTCDay());
   const start = addDays(day, -weekday);
   return { start, end: addDays(start, 6) };
 }
@@ -112,11 +115,11 @@ export function upcomingDeadlines(tasks: readonly PlannerTask[], now: Date, limi
   return sortTasks(tasks.filter(task => taskStatus(task, now) === "pending"), now).slice(0, limit);
 }
 
-/** A month laid out from Monday: blank cells first, then each Cairo day of the month. */
+/** A month laid out from Saturday: blank cells first, then each Cairo day of the month. */
 export function monthGrid(year: number, month: number): { blanks: number; days: string[] } {
   const first = `${year}-${String(month + 1).padStart(2, "0")}-01`;
   const length = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const blanks = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
+  const blanks = weekIndex(new Date(Date.UTC(year, month, 1)).getUTCDay());
   return { blanks, days: Array.from({ length }, (_, i) => addDays(first, i)) };
 }
 
