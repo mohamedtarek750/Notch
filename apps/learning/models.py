@@ -191,6 +191,36 @@ class DiagnosisEpisode(models.Model):
         ]
 
 
+LEARNING_STEPS = ("explanation", "understanding_check")
+
+
+class LearningPosition(models.Model):
+    """Phase 6: where a learner last was in one session of a course, so they can resume it.
+
+    Navigation only: no academic evidence lives here. Mastery, assessment attempts and intervention
+    state stay in their own records and are re-read (and re-validated against the published release)
+    whenever a resume destination is built.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    learner = models.ForeignKey("accounts.Learner", on_delete=models.PROTECT, related_name="learning_positions")
+    course_id = models.CharField(max_length=160)
+    release_id = models.CharField(max_length=160)
+    lecture_key = models.CharField(max_length=160)
+    concept_id = models.CharField(max_length=160)
+    via_concept_id = models.CharField(max_length=160, null=True, blank=True)
+    step = models.CharField(max_length=24, default="explanation", choices=[(v, v) for v in LEARNING_STEPS])
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "nb_learning_position"
+        indexes = [models.Index(fields=["learner", "updated_at"], name="nb_position_learner_recent")]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(step__in=LEARNING_STEPS), name="nb_position_step"),
+            models.UniqueConstraint(fields=["learner", "lecture_key"], name="nb_position_one_per_session"),
+        ]
+
+
 class RoutingDecision(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     learner = models.ForeignKey("accounts.Learner", on_delete=models.PROTECT)

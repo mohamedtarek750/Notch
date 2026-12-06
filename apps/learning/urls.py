@@ -18,6 +18,7 @@ from .api import (
     SurveyView,
     TutorView,
 )
+from .continuity import PositionView, SessionSummaryView
 from .dashboard import LearningActivityView, LearningHistoryView, LearningOverviewView
 from .diagnosis import DiagnosisActionView, DiagnosisView
 from .learning_page import (
@@ -55,6 +56,8 @@ urlpatterns = [
     path("courses/<str:course_id>/learning/next", NextView.as_view(), name="learning-next"),
     path("courses/<str:course_id>/learning/prerequisite-warnings", PrerequisiteWarningView.as_view(), name="learning-prerequisite-warnings"),
     path("courses/<str:course_id>/learning/explanations", ExplanationView.as_view(), name="learning-explanations"),
+    path("courses/<str:course_id>/learning/position", PositionView.as_view(), name="learning-position"),
+    path("courses/<str:course_id>/learning/sessions/<str:key>/summary", SessionSummaryView.as_view(), name="learning-session-summary"),
     path("courses/<str:course_id>/learning/diagnosis", DiagnosisView.as_view(), name="learning-diagnosis"),
     path("courses/<str:course_id>/learning/diagnosis/<uuid:episode_id>/<str:action>", DiagnosisActionView.as_view(), name="learning-diagnosis-action"),
 ]

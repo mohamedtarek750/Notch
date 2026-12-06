@@ -1,6 +1,7 @@
 """Student course cards over existing enrollment, term and learning authorities.
 
-No inferred semester, resume cursor, completion or academic grades. This endpoint
+No inferred semester, completion or academic grades. The resume field is a saved learning
+position (Phase 6), validated against the current published release; it is never inferred. This endpoint
 does not alter the catalog, which remains available for authorized Roadmap reads.
 """
 from django.utils import timezone
@@ -8,9 +9,10 @@ from rest_framework.response import Response
 
 from apps.accounts.api import AccountAPIView
 from apps.accounts.models import Account
-from apps.administration.terms import current_term, course_terms, term_payload
+from apps.administration.terms import course_terms, current_term, term_payload
 from apps.core.middleware import tenant_context
 from apps.courses.curriculum_views import IsActiveStudent
+from apps.learning.continuity import resume_for
 from apps.learning.dashboard import course_rows, enrolled_learners, overall_summary
 from apps.learning.lectures import lecture_concepts
 from apps.learning.models import InteractionEvent
@@ -62,6 +64,6 @@ class StudentCoursesView(AccountAPIView):
                 "instructors": [instructors[uid] for course_id, uid in teaching if course_id == cid and uid in instructors],
                 "published_sessions": len(sessions), "summary": overall_summary([row] if row else []),
                 "recent_session": {"key": recent["key"], "title": recent["title"], "at": latest.received_at.isoformat()} if recent else None,
-                "resume": None})
+                "resume": resume_for(row["learner"], cid, graph, row["pages"]) if row else None})
         items.sort(key=lambda item: (item["title"]["en"].casefold(), item["id"]))
         return Response({"term": term, "items": items})

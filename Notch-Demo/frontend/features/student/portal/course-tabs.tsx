@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/services/api-client";
-import type { BandCounts, Course, EvidenceBand, LearningHistory, LearningOverview, LearningStructure, NextActivity, Page } from "@/services/api-types";
+import type { BandCounts, Course, EvidenceBand, LearningHistory, LearningOverview, LearningPositions, LearningStructure, NextActivity, Page } from "@/services/api-types";
 import { Button } from "@/components/ui/button";
 import { LiveCourseAnnouncements } from "./course";
 import { useStudent } from "./context";
 import type { StudentAssessment } from "./course-data";
+import { ResumeAction } from "./resume-action";
 
 const labels: Record<EvidenceBand, [string, string]> = { mastered: ["Mastered", "متقن"], developing: ["Developing", "قيد التطور"], insufficient_evidence: ["Insufficient evidence", "أدلة غير كافية"], not_assessed: ["Not assessed", "لم يُقيّم"] };
 const colors: Record<EvidenceBand, string> = { mastered: "bg-success/15 text-success", developing: "bg-warning/15 text-warning", insufficient_evidence: "bg-secondary text-primary", not_assessed: "bg-muted text-muted-foreground" };
@@ -70,6 +71,7 @@ export function CourseTabs({ courseId, section, courseName }: { courseId: string
   const [recommendationResult, setRecommendationResult] = useState<{ key: string; value: RecommendationResult } | null>(null);
   const [failure, setFailure] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [positions, setPositions] = useState<{ courseId: string; value: LearningPositions } | null>(null);
   const [kind, setKind] = useState(section === "labs" ? "lab" : "lecture");
   const [filter, setFilter] = useState("all");
   const [detail, setDetail] = useState<StudentAssessment | null>(null);
@@ -95,6 +97,14 @@ export function CourseTabs({ courseId, section, courseName }: { courseId: string
     load().catch(() => { if (active) setFailure(true); }); return () => { active = false; };
   }, [courseId, tab, retry]);
   useEffect(() => {
+    // Phase 6: saved learning places, validated by the server. A course without published content has none.
+    if (tab !== "overview" && tab !== "materials") return;
+    let active = true;
+    api.learningPosition(courseId).then(value => { if (active) setPositions({ courseId, value }); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [courseId, tab, retry]);
+  const saved = positions?.courseId === courseId ? positions.value : null;
+  useEffect(() => {
     if (tab !== "overview") return;
     let active = true;
     api.nextActivity(courseId).then(value => {
@@ -113,6 +123,7 @@ export function CourseTabs({ courseId, section, courseName }: { courseId: string
     <nav aria-label={t("Course navigation", "التنقل في المقرر")} className="flex flex-wrap gap-2 border-b">{tabs.map(([key, label]) => <Link key={key} href={`${base}/${key}`} aria-current={tab === key ? "page" : undefined} className={`border-b-2 px-4 py-3 text-sm font-medium ${tab === key ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{label}</Link>)}</nav>
     {failure && <div role="alert" className="rounded-xl border p-4">{t("This information could not be loaded.", "تعذر تحميل المعلومات.")} <Button variant="outline" onClick={() => setRetry(n => n + 1)}>{t("Retry", "إعادة المحاولة")}</Button></div>}
     {tab === "overview" && (overview ? <>
+      {saved?.resume && <ResumeAction resume={saved.resume} t={t} text={value => value[language]} />}
       <div className="grid gap-5 md:grid-cols-3">{[[t("Course mastery estimate", "تقدير إتقان المقرر"), overview.summary.mastery.value === null ? "—" : `${Math.round(overview.summary.mastery.value * 100)}%`], [t("Assessment coverage", "تغطية التقييم"), `${overview.summary.coverage.assessed} / ${overview.summary.coverage.total}`], [t("Concepts mastered", "مفاهيم متقنة"), String(overview.summary.mastered_concepts)]].map(([label, value]) => <article key={label} className="rounded-2xl border bg-card p-6"><h2 className="text-sm text-muted-foreground">{label}</h2><p className="mt-3 text-3xl font-semibold">{value}</p></article>)}</div>
       {overview.summary.mastery.value === null && <p className="text-muted-foreground">{t("Complete qualifying practice to build an evidence-based estimate.", "أكمل تدريبًا مؤهلًا لبناء تقدير قائم على الأدلة.")}</p>}
       <div className="grid gap-5 lg:grid-cols-2"><article className="rounded-2xl border bg-card p-6"><h2 className="mb-4 text-lg font-semibold">{t("Mastery distribution", "توزيع الإتقان")}</h2>{row && <Distribution bands={row.bands} />}</article><article className="rounded-2xl border bg-card p-6">
@@ -135,7 +146,7 @@ export function CourseTabs({ courseId, section, courseName }: { courseId: string
     {tab === "materials" && <><div className="flex gap-2">{[["lecture", t("Lectures", "المحاضرات")], ["lab", t("Labs", "المعامل")], ["tutorial", t("Tutorials", "الجلسات التعليمية")]].map(([id, label]) => <Button key={id} variant={kind === id ? "default" : "outline"} onClick={() => setKind(id)}>{label}</Button>)}</div>
       {!structure && !failure && <p role="status">{t("Loading materials…", "جارٍ تحميل المواد…")}</p>}
       {structure && !structure.lectures.some(s => s.session_type === kind) && <p className="rounded-xl border border-dashed p-8 text-muted-foreground">{t("No published sessions of this type.", "لا توجد جلسات منشورة من هذا النوع.")}</p>}
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{structure?.lectures.filter(s => s.session_type === kind).map((s) => { const stats = row?.lectures.find(l => l.key === s.key); return <article key={s.key} className="rounded-2xl border bg-card"><header className="border-b p-5"><p className="mb-2 text-xs text-primary">{t(kind === "lab" ? "Lab" : kind === "tutorial" ? "Tutorial" : "Lecture", kind === "lab" ? "معمل" : "محاضرة")} {s.academic_order ?? "—"}</p><h2 className="text-lg font-semibold"><bdi>{s.title}</bdi></h2></header><div className="space-y-4 p-5">{stats && <><p className="text-sm text-muted-foreground">{stats.total} {t("eligible concepts", "مفاهيم مؤهلة")}</p><Distribution bands={stats.bands} /></>}<p className="text-xs text-muted-foreground">{t("Session completion is not yet recorded.", "إكمال الجلسة غير مسجل بعد.")}</p><Button asChild className="w-full"><Link href={`${base}/lectures/${encodeURIComponent(s.key)}`}>{t("Open session", "فتح الجلسة")}</Link></Button></div></article>; })}</div></>}
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{structure?.lectures.filter(s => s.session_type === kind).map((s) => { const stats = row?.lectures.find(l => l.key === s.key); return <article key={s.key} className="rounded-2xl border bg-card"><header className="border-b p-5"><p className="mb-2 text-xs text-primary">{t(kind === "lab" ? "Lab" : kind === "tutorial" ? "Tutorial" : "Lecture", kind === "lab" ? "معمل" : "محاضرة")} {s.academic_order ?? "—"}</p><h2 className="text-lg font-semibold"><bdi>{s.title}</bdi></h2></header><div className="space-y-4 p-5">{stats && <><p className="text-sm text-muted-foreground">{stats.total} {t("eligible concepts", "مفاهيم مؤهلة")}</p><Distribution bands={stats.bands} /></>}<p className="text-xs text-muted-foreground">{t("Session completion is not yet recorded.", "إكمال الجلسة غير مسجل بعد.")}</p>{saved?.sessions[s.key]?.status === "available" ? <Button asChild className="w-full"><Link href={(saved.sessions[s.key] as { href: string }).href}>{t("Resume session", "استئناف الجلسة")}</Link></Button> : null}<Button asChild variant={saved?.sessions[s.key]?.status === "available" ? "outline" : "default"} className="w-full"><Link href={`${base}/lectures/${encodeURIComponent(s.key)}`}>{t("Open session", "فتح الجلسة")}</Link></Button><Link className="block text-center text-sm font-medium text-primary hover:underline" href={`${base}/lectures/${encodeURIComponent(s.key)}?view=summary`}>{t("Session summary", "ملخص الجلسة")}</Link></div></article>; })}</div></>}
     {tab === "assessments" && <><label className="flex items-center gap-3">{t("Assessment type", "نوع التقييم")}<select className="rounded-lg border bg-card p-3" value={filter} onChange={e => setFilter(e.target.value)}>{[["all", "All", "الكل"], ["assignment", "Assignments", "واجبات"], ["quiz", "Quizzes", "اختبارات قصيرة"], ["exam", "Exams", "امتحانات"], ["practical", "Practicals", "تقييمات عملية"]].map(([v,en,ar]) => <option key={v} value={v}>{t(en,ar)}</option>)}</select></label>
       {!activities && !failure && <p role="status">{t("Loading assessments…", "جارٍ تحميل التقييمات…")}</p>}
       {activities?.filter(a => filter === "all" || a.kind === filter).map(a => <article key={a.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-5"><div><p className="text-xs text-primary">{a.kind} · {a.availability}</p><h2 className="mt-1 font-semibold">{a.title[language]}</h2><p className="mt-2 text-sm text-muted-foreground">{a.due_at ? `${t("Due", "الموعد النهائي")}: ${date(a.due_at)}` : t("No deadline published", "لم ينشر موعد نهائي")}</p></div><Button variant="outline" onClick={async () => { setDetailError(false); try { setDetail(await api.request<StudentAssessment>(`/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(a.id)}`)); } catch { setDetailError(true); } }}>{t("View instructions", "عرض التعليمات")}</Button></article>)}

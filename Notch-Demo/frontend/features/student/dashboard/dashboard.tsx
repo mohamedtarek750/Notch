@@ -12,7 +12,7 @@ import { isLiveMode } from "@/services/api-mode";
 import { useStudent } from "@/features/student/portal/context";
 import { AcademicPlanner } from "./planner";
 import { LearningAnalytics } from "./analytics";
-import { LearningGaps } from "./learning-gaps";
+import { LearningGaps, OfficialGrades } from "./learning-gaps";
 import { DEMO_NOW, demoPlanner } from "./demo-planner";
 import { livePlanner } from "./live-planner";
 import { addDays, cairoDay } from "./planner-model";
@@ -65,7 +65,8 @@ export function StudentDashboard() {
           ? live
             ? <LivePlanner />
             : <AcademicPlanner tasks={demo!.tasks} events={demo!.events} now={DEMO_NOW} source="demo" />
-          : live && params.get("focus") === "gaps" ? <LearningGaps /> : <LearningAnalytics />}
+          : live && params.get("focus") === "gaps" ? <LearningGaps />
+            : live ? <div className="space-y-6"><LearningAnalytics /><LearningGaps /><OfficialGrades /></div> : <LearningAnalytics />}
       </div>
     </div>
   );

@@ -24,8 +24,8 @@ from apps.courses.curriculum_views import IsActiveStudent
 from apps.learning.api import attempts_for, bilingual, latest_published_release, parse
 from apps.learning.domain.evidence import evidence_band
 from apps.learning.domain.mastery import derive_objective
-from apps.learning.lectures import lecture_concepts, lecture_pages
 from apps.learning.learning_page import ClosedRequest, CourseGraph
+from apps.learning.lectures import lecture_concepts, lecture_pages
 from apps.learning.models import InteractionEvent
 from apps.reference.models import RefCourseAccess
 from apps.reference.records import RecordRepository
@@ -263,7 +263,7 @@ class LearningOverviewView(AccountAPIView):
         graph = row["graph"]
         header = course_header(row)
         if graph is None:
-            return {**header, "bands": empty_bands(), "total": 0, "lectures": [], "focus": []}
+            return {**header, "bands": empty_bands(), "total": 0, "lectures": [], "focus": [], "gaps": []}
         states = {cid: graph.state(cid) for cid in graph.concepts}
         lectures = lecture_concepts(list(graph.concepts.values()), row["pages"])
         placed = {cid for lecture in lectures for cid in lecture["concept_ids"]}
@@ -284,4 +284,48 @@ class LearningOverviewView(AccountAPIView):
             **group(list(graph.concepts)),
             "lectures": groups,
             "focus": [{key: s[key] for key in ("concept_id", "objective_id", "label", "evidence_band", "n_evidence")} for s in developing[:FOCUS_LIMIT]],
+            "gaps": prerequisite_gaps(row),
         }
+
+
+def prerequisite_gaps(row):
+    """Phase 6: prerequisite gaps from diagnosis episodes on the current release, latest per target/prerequisite.
+
+    `suspected`: a check is still collecting evidence. `confirmed`: the check confirmed the gap and no
+    reassessment cleared it. `pending_reassessment`: confirmed and in remediation or reassessment.
+    Cleared and inconclusive checks are not gaps; unassessed concepts never appear here.
+    """
+    from apps.learning.continuity import course_href, course_lectures, lecture_href
+    from apps.learning.models import DiagnosisEpisode
+
+    graph = row["graph"]
+    latest = {}
+    for episode in DiagnosisEpisode.objects.filter(
+        learner=row["learner"], course_id=row["course_id"], release_id=graph.release_id,
+    ).order_by("created_at", "id"):
+        latest[(episode.target_objective_id, episode.prerequisite_objective_id)] = episode
+    lectures = None
+    gaps = []
+    for episode in latest.values():
+        if episode.stage == "diagnosing":
+            status = "suspected"
+        elif episode.outcome == "confirmed" and episode.reassessment != "cleared":
+            status = "pending_reassessment" if episode.stage in ("remediating", "reassessing") else "confirmed"
+        else:
+            continue
+        target = graph.concept_of.get(episode.target_objective_id)
+        prerequisite = graph.concept_of.get(episode.prerequisite_objective_id)
+        if target is None or prerequisite is None:
+            continue
+        if lectures is None:
+            lectures = course_lectures(row["course_id"], graph, row["pages"])
+        lecture = next((item for item in lectures if target in item["all_concepts"]), None)
+        keys = ("concept_id", "objective_id", "label", "evidence_band")
+        gaps.append({
+            "episode_id": str(episode.pk), "status": status, "stage": episode.stage, "open": episode.stage != "closed",
+            "target": {key: graph.state(target)[key] for key in keys},
+            "prerequisite": {key: graph.state(prerequisite)[key] for key in keys},
+            "updated_at": episode.updated_at,
+            "href": lecture_href(row["course_id"], lecture["key"], target) if lecture else course_href(row["course_id"]),
+        })
+    return sorted(gaps, key=lambda gap: (gap["status"] != "pending_reassessment", gap["status"] != "confirmed", gap["episode_id"]))

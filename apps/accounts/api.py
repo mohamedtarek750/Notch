@@ -187,8 +187,17 @@ class OnboardingView(AccountAPIView):
         patch = validate_draft(data["draft"])
         with transaction.atomic():
             row, _ = Preference.objects.select_for_update().get_or_create(account=request.user)
-            row.onboarding_draft = {**row.onboarding_draft, **patch}
-            row.save(update_fields=["onboarding_draft"])
+            merged = {**row.onboarding_draft, **patch}
+            fields = ["onboarding_draft"]
+            if row.onboarding_completed_at is not None:
+                # Phase 6 settings: a completed questionnaire stays complete, and an answer the student
+                # changes here replaces the directly compatible legacy value (history is untouched).
+                merged = validate_draft(merged, complete=True)
+                for key, value in legacy_preference_projection(patch).items():
+                    setattr(row, key, value)
+                    fields.append(key)
+            row.onboarding_draft = merged
+            row.save(update_fields=fields)
         return Response(onboarding_for(request.user))
 
 

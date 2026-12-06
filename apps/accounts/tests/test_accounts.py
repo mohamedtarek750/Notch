@@ -267,6 +267,28 @@ def test_onboarding_drafts_completion_and_export_are_scoped(identities):
     assert other.get("/api/v1/me/onboarding").json() == {"draft": {}, "completed": False}
 
 
+def test_settings_edit_a_completed_questionnaire_without_reopening_onboarding(identities):
+    account = identities["student"]
+    client = client_for(account)
+    answers = {
+        "learning_language": "english", "practice_language": "english", "presentations": ["visual_explanations"],
+        "explanation_detail": "balanced", "learning_goals": ["foundations"], "session_duration": "15_30",
+        "study_organization": "regularly",
+    }
+    client.put("/api/v1/me/onboarding", {"draft": answers}, format="json")
+    assert client.post("/api/v1/me/onboarding/complete", {}, format="json").status_code == 200
+    completed_at = Preference.objects.get(account=account).onboarding_completed_at
+    change = {"learning_language": "arabic_technical", "presentations": ["worked_examples"], "explanation_detail": "detailed"}
+    response = client.put("/api/v1/me/onboarding", {"draft": change}, format="json")
+    assert response.status_code == 200 and response.json() == {"draft": {**answers, **change}, "completed": True}
+    preference = Preference.objects.get(account=account)
+    assert (preference.lesson_language, preference.presentation) == ("ar", "example")
+    assert preference.onboarding_completed_at == completed_at
+    # A completed questionnaire cannot be emptied from settings.
+    assert client.put("/api/v1/me/onboarding", {"draft": {"learning_goals": []}}, format="json").status_code == 400
+    assert Preference.objects.get(account=account).onboarding_draft["learning_goals"] == ["foundations"]
+
+
 def test_legacy_preferences_prefill_only_unambiguous_questionnaire_answers(identities):
     account = identities["student"]
     Preference.objects.create(account=account, lesson_language="ar", presentation="steps")

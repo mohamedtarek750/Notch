@@ -17,6 +17,8 @@ import styles from "./learning-page.module.css";
 import { LessonChat } from "./lesson-chat";
 import { OfflineNotice, PanelStatus } from "./panel-status";
 import { PracticeCard } from "./practice-card";
+import { explanationDefaults } from "./preference-defaults";
+import { SessionSummaryPanel } from "./session-summary";
 import { UI, reasonText } from "./strings";
 import { StylePicker } from "./tutor-shared";
 import { ApiFeedback, useLearningSession as useLiveSession } from "./session";
@@ -63,6 +65,7 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
   const [selectedVia, setSelectedVia] = useState<string | null>(viaId ?? null);
   const [activePhase, setActivePhase] = useState<LearningStepPhase>(() => search.get("learning_step") === "check" ? "understanding-check" : "explanation");
   const [activeCheck, setCheck] = useState<Check | null>(null);
+  const [showSummary, setShowSummary] = useState(() => search.get("view") === "summary");
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
   const [panel, setPanel] = useState<"roadmap" | "learning" | "support">("learning");
@@ -70,8 +73,13 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
   const [settings, setSettings] = useState(false);
   const presentation = me.preferences?.presentation;
   const [style, setStyle] = useState<TutorStyle>(presentation ? preferredStyle[presentation] : "default");
-  const [detail, setDetail] = useState<TutorDetail>("standard");
-  const [explanationLanguage, setExplanationLanguage] = useState<"ar" | "en" | "">("");
+  // Saved preferences give the defaults; a Personalize choice overrides them for this lesson only (null = default).
+  const saved = useRemote("onboarding-preferences", 0, () => api.onboarding());
+  const defaults = explanationDefaults(saved.data?.draft);
+  const [detailOverride, setDetail] = useState<TutorDetail | null>(null);
+  const [languageOverride, setExplanationLanguage] = useState<"ar" | "en" | "" | null>(null);
+  const detail = detailOverride ?? defaults.detail;
+  const explanationLanguage = languageOverride ?? defaults.language;
   const [course, setCourse] = useState<{ code: string; title: string }>({ code: courseId, title: courseId });
   const shown = useRef(new Set<string>());
 
@@ -134,7 +142,7 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
 
   /** `via`: the top-level concept a shared sub-concept is opened under, so its parent-specific context is kept. */
   function select(id: string, via?: string, phase: LearningStepPhase = "explanation") {
-    setSelectedId(id); setSelectedVia(via ?? null); setActivePhase(phase); setCheck(null); setActionError(null); setSettings(false); setPanel("learning");
+    setSelectedId(id); setSelectedVia(via ?? null); setActivePhase(phase); setCheck(null); setActionError(null); setSettings(false); setPanel("learning"); setShowSummary(false);
     const params = new URLSearchParams(via ? { concept: id, via } : { concept: id });
     if (phase === "understanding-check") params.set("learning_step", "check");
     router.replace(`${pathname}?${params}`, { scroll: false });
@@ -173,6 +181,26 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
     && (step.via ?? undefined) === (atVia ?? undefined) && step.phase === activePhase);
   const currentStep = steps[at] ?? null;
   const go = (offset: number) => { const step = steps[at + offset]; if (step) select(step.concept.concept_id, step.via, step.phase); };
+
+  // Phase 6: save where the learner is in this session (navigation only, never evidence), so Home,
+  // My Courses and the course page can offer Resume. A failed save never blocks learning.
+  const placeKey = lecture && currentStep && online ? JSON.stringify([lecture.key, currentStep.concept.concept_id, currentStep.via ?? null, currentStep.phase]) : null;
+  useEffect(() => {
+    if (!placeKey || !lecture || !currentStep) return;
+    api.saveLearningPosition(courseId, { lecture_key: lecture.key, concept_id: currentStep.concept.concept_id, via_concept_id: currentStep.via ?? null, step: currentStep.phase === "understanding-check" ? "understanding_check" : "explanation" }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- placeKey identifies the place
+  }, [placeKey, courseId]);
+  const summary = useRemote(showSummary && lecture ? `summary:${lecture.key}` : null, refresh, () => api.sessionSummary(courseId, lecture!.key));
+  function openSummary() {
+    setShowSummary(true); setPanel("learning"); setSettings(false);
+    const params = new URLSearchParams(search.toString()); params.set("view", "summary");
+    router.replace(`${pathname}?${params}`, { scroll: false });
+  }
+  function closeSummary() {
+    setShowSummary(false);
+    const params = new URLSearchParams(search.toString()); params.delete("view");
+    router.replace(params.size ? `${pathname}?${params}` : pathname, { scroll: false });
+  }
 
   const practiceConcept = check?.prerequisite ?? concept;
   // A foundation concept opened directly is a prerequisite taught elsewhere: point there instead of explaining it.
@@ -237,6 +265,7 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
             </button>
           </li>)}</ol>
         </details>}
+        {lecture && <div className={styles.actions}><button type="button" className={styles.summaryLink} aria-pressed={showSummary} onClick={openSummary} data-testid="open-session-summary">{t("Session summary", "ملخص الجلسة")}</button></div>}
                 {advice && gapTarget && <p className={styles.warning}>{t("Review the prerequisite", "راجع المتطلب السابق")}: <bdi dir="ltr">{gapTarget.label.en}</bdi></p>}
       </nav>
 
@@ -263,11 +292,12 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
               <option value="ar">العربية</option>
             </select>
           </label>
-          <button type="button" disabled={style === "default" && detail === "standard" && !explanationLanguage} onClick={() => { setStyle("default"); setDetail("standard"); setExplanationLanguage(""); }}>{t("Return to default", "العودة إلى الافتراضي")}</button>
+          <button type="button" disabled={style === "default" && detailOverride === null && languageOverride === null} onClick={() => { setStyle("default"); setDetail(null); setExplanationLanguage(null); }}>{t("Return to default", "العودة إلى الافتراضي")}</button>
           <button type="button" onClick={() => setSettings(false)}>{t("Close", "إغلاق")}</button>
         </div>}
         <div className={styles.lesson}>
-          {!concept ? <>
+          {showSummary && lecture ? <SessionSummaryPanel summary={summary} t={t} text={text} onClose={closeSummary}
+            onOpen={(id, phase) => select(id, undefined, phase)} /> : !concept ? <>
             <h1>{lectureTitle}</h1>
             <PanelStatus loading={structure.loading || courseNext.loading} error={structure.error ?? courseNext.error} onRetry={structure.error ? structure.retry : courseNext.retry} empty={!!structure.data}
               emptyText={index.size ? tp(UI.chooseConcept) : t("No learning concepts are available here yet.", "لا توجد مفاهيم تعلم متاحة هنا بعد.")} />
@@ -311,7 +341,9 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
             <div className={styles.bottomNav}>
               <button type="button" disabled={at <= 0} onClick={() => go(-1)}>{t("← Previous", "→ السابق")}</button>
               <span>{activePhase === "explanation" ? t("Explanation", "الشرح") : t("Understanding check", "اختبار الفهم")}</span>
-              <button type="button" disabled={at < 0 || at >= steps.length - 1} onClick={() => go(1)}>{t("Continue →", "متابعة ←")}</button>
+              {lecture && at >= 0 && at === steps.length - 1
+                ? <button type="button" onClick={openSummary}>{t("Session summary →", "ملخص الجلسة ←")}</button>
+                : <button type="button" disabled={at < 0 || at >= steps.length - 1} onClick={() => go(1)}>{t("Continue →", "متابعة ←")}</button>}
             </div>
           </>}
         </div>
