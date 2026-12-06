@@ -93,12 +93,8 @@ def test_activity_counts_interactions_per_cairo_day_without_durations(student):
     answer_at(learner, "C", "1", timezone.now() - timedelta(days=30), 92)
     other = Learner.objects.create(account=None, course_id=COURSE)
     answer_at(other, "A", "1", timezone.now(), 93)
-    InteractionEvent.objects.filter(
-        learner=learner, event_type__in=("answer_submitted", "hint_requested", "explanation_shown"),
-    ).exclude(client_sequence=92).update(received_at=activity_now)
-    InteractionEvent.objects.filter(learner=learner, client_sequence=92).update(
-        received_at=activity_now - timedelta(days=30),
-    )
+    # Learning events are append-only, so each one is created with its receipt time:
+    # the seeded history at creation time (today), sequence 92 thirty days ago.
     data = get(student, "activity", weeks=1)
     today = activity_now.astimezone(CAIRO).date().isoformat()
     assert data["days"][-1] == {"date": today, "answers": 5, "hints": 1, "explanations": 1, "total": 7}
