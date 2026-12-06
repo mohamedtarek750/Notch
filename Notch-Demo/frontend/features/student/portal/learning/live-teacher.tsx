@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "@/services/api-client";
-import type { ConceptState, TeachingCanvas, TeachingNextAction, TeachingSession, TeachingStrategy, TutorDetail, TutorStyle } from "@/services/api-types";
+import type { ComposableTeachingCanvas, ConceptState, TeachingCanvas, TeachingNextAction, TeachingSession, TeachingStrategy, TutorDetail, TutorStyle } from "@/services/api-types";
+import { updateTeachingCanvas } from "@/services/teaching-canvas";
 import { SECTION_TITLES } from "./explanation-sections";
 import { TeachingPrimitives } from "./teaching-primitives";
 import { useLearningSession } from "./session";
@@ -53,6 +54,8 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
   const [error, setError] = useState("");
   const [draft, setDraft] = useState("");
   const [inputMode, setInputMode] = useState<"ask" | "respond">("respond");
+  const [interactiveCanvas, setInteractiveCanvas] = useState<{ source: string; canvas: ComposableTeachingCanvas } | null>(null);
+  const committedValues = useRef(new Map<string, number>());
   const objectiveId = concept.objective_id;
 
   useEffect(() => {
@@ -100,15 +103,30 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
 
   async function interact(componentId: string, value: number) {
     if (!session || busy || disabled) return;
+    const key = `${session.id}:${componentId}`;
+    if (committedValues.current.get(key) === value) return;
+    committedValues.current.set(key, value);
     setBusy(true); setError("");
     try {
       const result = await api.teachingAction(courseId, session.id, { action: "interact", component_id: componentId, value });
       setSession(result.session);
-    } catch { setError(t("The canvas change could not be saved.", "تعذر حفظ تغيير مساحة التعلم.")); }
+      committedValues.current.set(key, value);
+    } catch {
+      committedValues.current.delete(key);
+      setError(t("The canvas change could not be saved.", "تعذر حفظ تغيير مساحة التعلم."));
+    }
     finally { setBusy(false); }
   }
 
+  function previewInteraction(componentId: string, value: number) {
+    if (!displayedComposableCanvas || !session) return;
+    const updated = updateTeachingCanvas(displayedComposableCanvas, componentId, value);
+    if (updated) setInteractiveCanvas({ source: session.updated_at, canvas: updated });
+  }
+
   const canvas = session?.canvas?.kind === "cited_step_flow" && session.canvas.version === 1 ? session.canvas as TeachingCanvas : null;
+  const displayedComposableCanvas = (interactiveCanvas?.source === session?.updated_at ? interactiveCanvas?.canvas : null) ??
+    (session?.canvas?.kind === "composable" && session.canvas.version === 2 ? session.canvas : null);
   const teacherTurns = session?.turns.filter(turn => turn.role === "teacher") ?? [];
   const lastTurn = teacherTurns.at(-1);
   const interrupted = session?.turns.at(-1)?.kind === "ask";
@@ -128,7 +146,9 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
         <p className="text-sm text-muted-foreground">{t("Current objective", "الهدف الحالي")}: <strong className="text-foreground">{text(concept.label)}</strong></p>
         {session.waiting && <p role="status" className="rounded-xl border border-violet-500/30 bg-violet-500/10 p-3 text-sm">{t("The teacher is preparing a grounded segment…", "المدرّس يحضّر جزءاً يستند إلى المقرر…")}</p>}
         {canvas && stepFlow(canvas, session.focus_index, index => { void act("focus", undefined, index); }, busy || !!disabled, t)}
-        {session.canvas.kind === "composable" && session.canvas.version === 2 && <TeachingPrimitives canvas={session.canvas} disabled={busy || !!disabled} onSlider={(id, value) => void interact(id, value)} />}
+        {session.pending_question && <p className="rounded-lg border border-violet-500/30 bg-violet-500/10 p-3 text-sm">{t("Open teaching question", "سؤال التدريس المفتوح")}: {session.pending_question}</p>}
+        {displayedComposableCanvas && <TeachingPrimitives canvas={displayedComposableCanvas} disabled={busy || !!disabled}
+          onSlider={previewInteraction} onCommit={(id, value) => void interact(id, value)} />}
         {lastTurn && <div className="space-y-2 rounded-xl border bg-card p-4"><h3 className="font-semibold">{t("Teacher", "المدرّس")}</h3>
           {lastTurn.strategy && <p className="text-xs text-muted-foreground">
             {t("Approach", "الأسلوب")}: {t(...STRATEGY_LABELS[lastTurn.strategy])}

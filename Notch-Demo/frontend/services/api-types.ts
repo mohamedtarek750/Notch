@@ -1,4 +1,9 @@
 /** Student API shapes from docs/backend/openapi.yaml. */
+import type {
+  ComposableTeachingCanvas as ConnectedTeachingCanvas,
+  TeachingPrimitive as ConnectedTeachingPrimitive,
+} from "../../../engine/src/teaching-canvas";
+
 export type Bilingual = { ar: string; en: string };
 export type Role = "student" | "instructor" | "advisor";
 export type Me = {
@@ -145,24 +150,19 @@ export type TutorAnswer = {
 export type TeachingCanvas = { kind: "cited_step_flow"; version: 1; nodes: {
   id: string; kind: ExplanationSectionKind; text: string; evidence_ids: string[];
 }[]; edges: [number, number][] };
-export type TeachingPrimitive = { id: string; title: string; evidence_ids: string[] } & (
-  | { kind: "expression"; expression: string }
-  | { kind: "plot"; points: [number, number][] }
-  | { kind: "graph"; nodes: string[]; edges: [number, number][] }
-  | { kind: "array"; values: (string | number)[] }
-  | { kind: "table" | "matrix"; rows: (string | number)[][] }
-  | { kind: "slider"; min: number; max: number; step: number; value: number }
-);
-export type ComposableTeachingCanvas = { kind: "composable"; version: 2; primitives: TeachingPrimitive[]; active: number };
+export type TeachingPrimitive = ConnectedTeachingPrimitive;
+export type ComposableTeachingCanvas = ConnectedTeachingCanvas;
 export type TeachingStrategy = "direct" | "step_by_step" | "worked_example" | "inquiry" | "predict_explain" | "experiment" | "socratic";
 export type TeachingNextAction = "explain" | "ask" | "investigate" | "reflect";
+export type TeachingResponseInterpretation = "not_assessed" | "understood" | "partially_understood" | "possible_misconception" | "unclear";
 export type TeachingSession = {
   id: string; course_id: string; release_id: string; concept_id: string; objective_id: string;
   plan: { kind: ExplanationSectionKind | TeachingPrimitive["kind"]; id: string }[];
   turns: { role: "teacher" | "student" | "system"; kind: string; text: string; citations?: string[]; sections?: ExplanationSection[];
-    strategy?: TeachingStrategy; next_action?: TeachingNextAction }[];
+    strategy?: TeachingStrategy; next_action?: TeachingNextAction; response_interpretation?: TeachingResponseInterpretation }[];
   canvas: TeachingCanvas | ComposableTeachingCanvas | Record<string, never>; focus_index: number;
   strategy: "default" | TeachingStrategy;
+  presentation_locale?: "ar" | "en"; presentation_detail?: TutorDetail; pending_question?: string;
   next_action?: TeachingNextAction | null;
   waiting: boolean; updated_at: string; check_recommended: boolean;
 };

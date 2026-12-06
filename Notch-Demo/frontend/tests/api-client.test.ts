@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ApiError, createApiClient } from "@/services/api-client";
 import { isLiveMode } from "@/services/api-mode";
 import { studentHomePreviewResponse } from "@/services/student-home-preview";
+import { updateTeachingCanvas } from "@/services/teaching-canvas";
 
 const originalMode = process.env.NEXT_PUBLIC_API_MODE;
 beforeEach(() => { process.env.NEXT_PUBLIC_API_MODE = "live"; });
@@ -110,8 +111,26 @@ test("teaching session uses the real course route and the separate preview flag"
     const started = await client.startTeaching("preview-functions", { objective_id: "functions" });
     assert.equal(started.session.canvas.kind, "composable");
     assert.match(started.session.turns[0].text, /not live AI/);
+    if (started.session.canvas.kind === "composable") {
+      const updated = updateTeachingCanvas(started.session.canvas, "input", 5);
+      assert.ok(updated);
+      const plot = updated.primitives.find(part => part.kind === "plot");
+      const table = updated.primitives.find(part => part.kind === "table");
+      assert.deepEqual(plot?.kind === "plot" ? plot.points.at(-1) : null, [5, 10]);
+      assert.deepEqual(table?.kind === "table" ? table.rows.at(-1) : null, [5, 10]);
+      assert.equal(started.session.canvas.primitives.find(part => part.kind === "slider")?.value, 3);
+    }
     const resumed = await client.teachingSession("preview-functions", "functions");
     assert.equal(resumed.session?.id, started.session.id);
+    const interacted = await client.teachingAction("preview-functions", started.session.id,
+      { action: "interact", component_id: "input", value: 5 });
+    assert.equal(interacted.session.waiting, false);
+    if (interacted.session.canvas.kind === "composable") {
+      const plot = interacted.session.canvas.primitives.find(part => part.kind === "plot");
+      assert.deepEqual(plot?.kind === "plot" ? plot.points.at(-1) : null, [5, 10]);
+      const table = interacted.session.canvas.primitives.find(part => part.kind === "table");
+      assert.deepEqual(table?.kind === "table" ? table.rows.at(-1) : null, [5, 10]);
+    }
     const focused = await client.teachingAction("preview-functions", started.session.id, { action: "focus", index: 1 });
     assert.equal(focused.session.focus_index, 1);
     const responded = await client.teachingAction("preview-functions", started.session.id, { action: "respond", text: "An incorrect preview answer" });

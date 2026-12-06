@@ -97,7 +97,7 @@ def test_tutor_teaching_payload_and_versioned_canvas_contract():
             "text": "A cited explanation", "locale": "en",
             "teaching": {
                 "strategy": "experiment", "next_action": "investigate",
-                "informal_question": "What changes?", "canvas": canvas,
+                "informal_question": "What changes?", "response_interpretation": "not_assessed", "canvas": canvas,
             },
         },
         "citations": ["ev-1"], "refused": None, "tokens": 2,

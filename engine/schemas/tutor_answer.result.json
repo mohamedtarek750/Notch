@@ -62,103 +62,2491 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "strategy": { "enum": ["direct", "step_by_step", "worked_example", "inquiry", "predict_explain", "experiment", "socratic"] },
-                "next_action": { "enum": ["explain", "ask", "investigate", "reflect"] },
-                "informal_question": { "type": "string", "maxLength": 500 },
+                "strategy": {
+                  "enum": [
+                    "direct",
+                    "step_by_step",
+                    "worked_example",
+                    "inquiry",
+                    "predict_explain",
+                    "experiment",
+                    "socratic"
+                  ]
+                },
+                "next_action": {
+                  "enum": [
+                    "explain",
+                    "ask",
+                    "investigate",
+                    "reflect"
+                  ]
+                },
+                "informal_question": {
+                  "type": "string",
+                  "maxLength": 500
+                },
                 "canvas": {
                   "anyOf": [
-                    { "type": "null" },
+                    {
+                      "type": "null"
+                    },
                     {
                       "type": "object",
                       "additionalProperties": false,
                       "properties": {
-                        "kind": { "const": "composable" },
-                        "version": { "const": 2 },
-                        "active": { "type": "integer", "minimum": 0, "maximum": 5 },
+                        "kind": {
+                          "const": "composable"
+                        },
+                        "version": {
+                          "const": 2
+                        },
+                        "active": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 5
+                        },
                         "primitives": {
-                          "type": "array", "minItems": 1, "maxItems": 6,
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 6,
                           "items": {
                             "anyOf": [
                               {
-                                "type": "object", "additionalProperties": false,
+                                "type": "object",
+                                "additionalProperties": false,
                                 "properties": {
-                                  "id": { "type": "string", "minLength": 1, "maxLength": 160 },
-                                  "title": { "type": "string", "minLength": 1, "maxLength": 160 },
-                                  "kind": { "const": "expression" },
-                                  "evidence_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 200 } },
-                                  "expression": { "type": "string", "minLength": 1, "maxLength": 160 }
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48,
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160
+                                  },
+                                  "kind": {
+                                    "const": "expression"
+                                  },
+                                  "evidence_ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "highlighted": {
+                                    "type": "boolean"
+                                  },
+                                  "expression": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160
+                                  }
                                 },
-                                "required": ["id", "title", "kind", "evidence_ids", "expression"]
+                                "required": [
+                                  "id",
+                                  "title",
+                                  "kind",
+                                  "evidence_ids",
+                                  "expression"
+                                ]
                               },
                               {
-                                "type": "object", "additionalProperties": false,
+                                "type": "object",
+                                "additionalProperties": false,
                                 "properties": {
-                                  "id": { "type": "string", "minLength": 1, "maxLength": 160 },
-                                  "title": { "type": "string", "minLength": 1, "maxLength": 160 },
-                                  "kind": { "const": "plot" },
-                                  "evidence_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 200 } },
-                                  "points": { "type": "array", "minItems": 2, "maxItems": 12, "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": -10000, "maximum": 10000 } } }
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48,
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160
+                                  },
+                                  "kind": {
+                                    "const": "plot"
+                                  },
+                                  "evidence_ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "highlighted": {
+                                    "type": "boolean"
+                                  },
+                                  "points": {
+                                    "type": "array",
+                                    "minItems": 2,
+                                    "maxItems": 12,
+                                    "items": {
+                                      "type": "array",
+                                      "minItems": 2,
+                                      "maxItems": 2,
+                                      "items": {
+                                        "type": "number",
+                                        "minimum": -10000,
+                                        "maximum": 10000
+                                      }
+                                    }
+                                  }
                                 },
-                                "required": ["id", "title", "kind", "evidence_ids", "points"]
+                                "required": [
+                                  "id",
+                                  "title",
+                                  "kind",
+                                  "evidence_ids",
+                                  "points"
+                                ]
                               },
                               {
-                                "type": "object", "additionalProperties": false,
+                                "type": "object",
+                                "additionalProperties": false,
                                 "properties": {
-                                  "id": { "type": "string", "minLength": 1, "maxLength": 160 },
-                                  "title": { "type": "string", "minLength": 1, "maxLength": 160 },
-                                  "kind": { "const": "graph" },
-                                  "evidence_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 200 } },
-                                  "nodes": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "string", "minLength": 1, "maxLength": 160 } },
-                                  "edges": { "type": "array", "maxItems": 24, "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 0, "maximum": 11 } } }
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48,
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160
+                                  },
+                                  "kind": {
+                                    "const": "graph"
+                                  },
+                                  "evidence_ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "highlighted": {
+                                    "type": "boolean"
+                                  },
+                                  "nodes": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 12,
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 160
+                                    }
+                                  },
+                                  "edges": {
+                                    "type": "array",
+                                    "maxItems": 24,
+                                    "items": {
+                                      "type": "array",
+                                      "minItems": 2,
+                                      "maxItems": 2,
+                                      "items": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 11
+                                      }
+                                    }
+                                  }
                                 },
-                                "required": ["id", "title", "kind", "evidence_ids", "nodes", "edges"]
+                                "required": [
+                                  "id",
+                                  "title",
+                                  "kind",
+                                  "evidence_ids",
+                                  "nodes",
+                                  "edges"
+                                ]
                               },
                               {
-                                "type": "object", "additionalProperties": false,
+                                "type": "object",
+                                "additionalProperties": false,
                                 "properties": {
-                                  "id": { "type": "string", "minLength": 1, "maxLength": 160 },
-                                  "title": { "type": "string", "minLength": 1, "maxLength": 160 },
-                                  "kind": { "const": "array" },
-                                  "evidence_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 200 } },
-                                  "values": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": ["string", "number"], "maxLength": 160, "minimum": -10000, "maximum": 10000 } }
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48,
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160
+                                  },
+                                  "kind": {
+                                    "const": "array"
+                                  },
+                                  "evidence_ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "highlighted": {
+                                    "type": "boolean"
+                                  },
+                                  "values": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 12,
+                                    "items": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 160
+                                        },
+                                        {
+                                          "type": "number",
+                                          "minimum": -10000,
+                                          "maximum": 10000
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "expression": {
+                                              "type": "array",
+                                              "minItems": 1,
+                                              "maxItems": 32,
+                                              "items": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "constant"
+                                                      },
+                                                      "value": {
+                                                        "type": "number",
+                                                        "minimum": -10000,
+                                                        "maximum": 10000
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op",
+                                                      "value"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "variable"
+                                                      },
+                                                      "id": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "maxLength": 48
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op",
+                                                      "id"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "enum": [
+                                                          "add",
+                                                          "subtract",
+                                                          "multiply",
+                                                          "divide",
+                                                          "min",
+                                                          "max",
+                                                          "less_than",
+                                                          "less_than_or_equal",
+                                                          "greater_than",
+                                                          "greater_than_or_equal",
+                                                          "equal"
+                                                        ]
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "enum": [
+                                                          "absolute",
+                                                          "negate"
+                                                        ]
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "expression"
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
                                 },
-                                "required": ["id", "title", "kind", "evidence_ids", "values"]
+                                "required": [
+                                  "id",
+                                  "title",
+                                  "kind",
+                                  "evidence_ids",
+                                  "values"
+                                ]
                               },
                               {
-                                "type": "object", "additionalProperties": false,
+                                "type": "object",
+                                "additionalProperties": false,
                                 "properties": {
-                                  "id": { "type": "string", "minLength": 1, "maxLength": 160 },
-                                  "title": { "type": "string", "minLength": 1, "maxLength": 160 },
-                                  "kind": { "enum": ["table", "matrix"] },
-                                  "evidence_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 200 } },
-                                  "rows": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": ["string", "number"], "maxLength": 160, "minimum": -10000, "maximum": 10000 } } }
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48,
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160
+                                  },
+                                  "kind": {
+                                    "const": "table"
+                                  },
+                                  "evidence_ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "highlighted": {
+                                    "type": "boolean"
+                                  },
+                                  "rows": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 8,
+                                    "items": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 8,
+                                      "items": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 160
+                                          },
+                                          {
+                                            "type": "number",
+                                            "minimum": -10000,
+                                            "maximum": 10000
+                                          },
+                                          {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "expression": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "maxItems": 32,
+                                                "items": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "constant"
+                                                        },
+                                                        "value": {
+                                                          "type": "number",
+                                                          "minimum": -10000,
+                                                          "maximum": 10000
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op",
+                                                        "value"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "variable"
+                                                        },
+                                                        "id": {
+                                                          "type": "string",
+                                                          "minLength": 1,
+                                                          "maxLength": 48
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op",
+                                                        "id"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "enum": [
+                                                            "add",
+                                                            "subtract",
+                                                            "multiply",
+                                                            "divide",
+                                                            "min",
+                                                            "max",
+                                                            "less_than",
+                                                            "less_than_or_equal",
+                                                            "greater_than",
+                                                            "greater_than_or_equal",
+                                                            "equal"
+                                                          ]
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "enum": [
+                                                            "absolute",
+                                                            "negate"
+                                                          ]
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "expression"
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
                                 },
-                                "required": ["id", "title", "kind", "evidence_ids", "rows"]
+                                "required": [
+                                  "id",
+                                  "title",
+                                  "kind",
+                                  "evidence_ids",
+                                  "rows"
+                                ]
                               },
                               {
-                                "type": "object", "additionalProperties": false,
+                                "type": "object",
+                                "additionalProperties": false,
                                 "properties": {
-                                  "id": { "type": "string", "minLength": 1, "maxLength": 160 },
-                                  "title": { "type": "string", "minLength": 1, "maxLength": 160 },
-                                  "kind": { "const": "slider" },
-                                  "evidence_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 200 } },
-                                  "min": { "type": "number", "minimum": -10000, "maximum": 10000 },
-                                  "max": { "type": "number", "minimum": -10000, "maximum": 10000 },
-                                  "step": { "type": "number", "minimum": 0, "maximum": 10000 },
-                                  "value": { "type": "number", "minimum": -10000, "maximum": 10000 }
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48,
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160
+                                  },
+                                  "kind": {
+                                    "const": "matrix"
+                                  },
+                                  "evidence_ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "highlighted": {
+                                    "type": "boolean"
+                                  },
+                                  "rows": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 8,
+                                    "items": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 8,
+                                      "items": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 160
+                                          },
+                                          {
+                                            "type": "number",
+                                            "minimum": -10000,
+                                            "maximum": 10000
+                                          },
+                                          {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "expression": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "maxItems": 32,
+                                                "items": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "constant"
+                                                        },
+                                                        "value": {
+                                                          "type": "number",
+                                                          "minimum": -10000,
+                                                          "maximum": 10000
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op",
+                                                        "value"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "variable"
+                                                        },
+                                                        "id": {
+                                                          "type": "string",
+                                                          "minLength": 1,
+                                                          "maxLength": 48
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op",
+                                                        "id"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "enum": [
+                                                            "add",
+                                                            "subtract",
+                                                            "multiply",
+                                                            "divide",
+                                                            "min",
+                                                            "max",
+                                                            "less_than",
+                                                            "less_than_or_equal",
+                                                            "greater_than",
+                                                            "greater_than_or_equal",
+                                                            "equal"
+                                                          ]
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "enum": [
+                                                            "absolute",
+                                                            "negate"
+                                                          ]
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "expression"
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
                                 },
-                                "required": ["id", "title", "kind", "evidence_ids", "min", "max", "step", "value"]
+                                "required": [
+                                  "id",
+                                  "title",
+                                  "kind",
+                                  "evidence_ids",
+                                  "rows"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48,
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160
+                                  },
+                                  "kind": {
+                                    "const": "slider"
+                                  },
+                                  "evidence_ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "highlighted": {
+                                    "type": "boolean"
+                                  },
+                                  "min": {
+                                    "type": "number",
+                                    "minimum": -10000,
+                                    "maximum": 10000
+                                  },
+                                  "max": {
+                                    "type": "number",
+                                    "minimum": -10000,
+                                    "maximum": 10000
+                                  },
+                                  "step": {
+                                    "type": "number",
+                                    "minimum": -10000,
+                                    "maximum": 10000
+                                  },
+                                  "value": {
+                                    "type": "number",
+                                    "minimum": -10000,
+                                    "maximum": 10000
+                                  },
+                                  "variable_id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "title",
+                                  "kind",
+                                  "evidence_ids",
+                                  "min",
+                                  "max",
+                                  "step",
+                                  "value"
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        "variables": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48
+                                  },
+                                  "kind": {
+                                    "const": "input"
+                                  },
+                                  "value": {
+                                    "type": "number",
+                                    "minimum": -10000,
+                                    "maximum": 10000
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "kind",
+                                  "value"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48
+                                  },
+                                  "kind": {
+                                    "const": "constant"
+                                  },
+                                  "value": {
+                                    "type": "number",
+                                    "minimum": -10000,
+                                    "maximum": 10000
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "kind",
+                                  "value"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48
+                                  },
+                                  "kind": {
+                                    "const": "derived"
+                                  },
+                                  "expression": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 32,
+                                    "items": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "constant"
+                                            },
+                                            "value": {
+                                              "type": "number",
+                                              "minimum": -10000,
+                                              "maximum": 10000
+                                            }
+                                          },
+                                          "required": [
+                                            "op",
+                                            "value"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "variable"
+                                            },
+                                            "id": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 48
+                                            }
+                                          },
+                                          "required": [
+                                            "op",
+                                            "id"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "add"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "subtract"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "multiply"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "divide"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "min"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "max"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "less_than"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "less_than_or_equal"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "greater_than"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "greater_than_or_equal"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "equal"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "absolute"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "negate"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "kind",
+                                  "expression"
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        "bindings": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "component_id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48,
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                  },
+                                  "target": {
+                                    "const": "expression"
+                                  },
+                                  "segments": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 16,
+                                    "items": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "text": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 80
+                                            }
+                                          },
+                                          "required": [
+                                            "text"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "variable": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 48
+                                            }
+                                          },
+                                          "required": [
+                                            "variable"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "expression": {
+                                              "type": "array",
+                                              "minItems": 1,
+                                              "maxItems": 32,
+                                              "items": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "constant"
+                                                      },
+                                                      "value": {
+                                                        "type": "number",
+                                                        "minimum": -10000,
+                                                        "maximum": 10000
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op",
+                                                      "value"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "variable"
+                                                      },
+                                                      "id": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "maxLength": 48
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op",
+                                                      "id"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "add"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "subtract"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "multiply"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "divide"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "min"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "max"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "less_than"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "less_than_or_equal"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "greater_than"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "greater_than_or_equal"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "equal"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "absolute"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "negate"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "expression"
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "component_id",
+                                  "target",
+                                  "segments"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "component_id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48,
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                  },
+                                  "target": {
+                                    "const": "points"
+                                  },
+                                  "points": {
+                                    "type": "array",
+                                    "minItems": 2,
+                                    "maxItems": 12,
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "x": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "maxItems": 32,
+                                          "items": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "constant"
+                                                  },
+                                                  "value": {
+                                                    "type": "number",
+                                                    "minimum": -10000,
+                                                    "maximum": 10000
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op",
+                                                  "value"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "variable"
+                                                  },
+                                                  "id": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 48
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op",
+                                                  "id"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "add"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "subtract"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "multiply"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "divide"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "min"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "max"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "less_than"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "less_than_or_equal"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "greater_than"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "greater_than_or_equal"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "equal"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "absolute"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "negate"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "y": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "maxItems": 32,
+                                          "items": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "constant"
+                                                  },
+                                                  "value": {
+                                                    "type": "number",
+                                                    "minimum": -10000,
+                                                    "maximum": 10000
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op",
+                                                  "value"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "variable"
+                                                  },
+                                                  "id": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 48
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op",
+                                                  "id"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "add"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "subtract"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "multiply"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "divide"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "min"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "max"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "less_than"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "less_than_or_equal"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "greater_than"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "greater_than_or_equal"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "equal"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "absolute"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "op": {
+                                                    "const": "negate"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "op"
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "x",
+                                        "y"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "component_id",
+                                  "target",
+                                  "points"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "component_id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48,
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                  },
+                                  "target": {
+                                    "const": "rows"
+                                  },
+                                  "rows": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 8,
+                                    "items": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 8,
+                                      "items": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 160
+                                          },
+                                          {
+                                            "type": "number",
+                                            "minimum": -10000,
+                                            "maximum": 10000
+                                          },
+                                          {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "expression": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "maxItems": 32,
+                                                "items": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "constant"
+                                                        },
+                                                        "value": {
+                                                          "type": "number",
+                                                          "minimum": -10000,
+                                                          "maximum": 10000
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op",
+                                                        "value"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "variable"
+                                                        },
+                                                        "id": {
+                                                          "type": "string",
+                                                          "minLength": 1,
+                                                          "maxLength": 48
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op",
+                                                        "id"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "add"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "subtract"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "multiply"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "divide"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "min"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "max"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "less_than"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "less_than_or_equal"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "greater_than"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "greater_than_or_equal"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "equal"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "absolute"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "object",
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "op": {
+                                                          "const": "negate"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "op"
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "expression"
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "component_id",
+                                  "target",
+                                  "rows"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "component_id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48,
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                  },
+                                  "target": {
+                                    "const": "values"
+                                  },
+                                  "values": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 12,
+                                    "items": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 160
+                                        },
+                                        {
+                                          "type": "number",
+                                          "minimum": -10000,
+                                          "maximum": 10000
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "expression": {
+                                              "type": "array",
+                                              "minItems": 1,
+                                              "maxItems": 32,
+                                              "items": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "constant"
+                                                      },
+                                                      "value": {
+                                                        "type": "number",
+                                                        "minimum": -10000,
+                                                        "maximum": 10000
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op",
+                                                      "value"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "variable"
+                                                      },
+                                                      "id": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "maxLength": 48
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op",
+                                                      "id"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "add"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "subtract"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "multiply"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "divide"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "min"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "max"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "less_than"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "less_than_or_equal"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "greater_than"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "greater_than_or_equal"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "equal"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "absolute"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "op": {
+                                                        "const": "negate"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "op"
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "expression"
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "component_id",
+                                  "target",
+                                  "values"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "component_id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48,
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                                  },
+                                  "target": {
+                                    "const": "highlighted"
+                                  },
+                                  "expression": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 32,
+                                    "items": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "constant"
+                                            },
+                                            "value": {
+                                              "type": "number",
+                                              "minimum": -10000,
+                                              "maximum": 10000
+                                            }
+                                          },
+                                          "required": [
+                                            "op",
+                                            "value"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "variable"
+                                            },
+                                            "id": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 48
+                                            }
+                                          },
+                                          "required": [
+                                            "op",
+                                            "id"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "add"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "subtract"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "multiply"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "divide"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "min"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "max"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "less_than"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "less_than_or_equal"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "greater_than"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "greater_than_or_equal"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "equal"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "absolute"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "op": {
+                                              "const": "negate"
+                                            }
+                                          },
+                                          "required": [
+                                            "op"
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "component_id",
+                                  "target",
+                                  "expression"
+                                ]
                               }
                             ]
                           }
                         }
                       },
-                      "required": ["kind", "version", "active", "primitives"]
+                      "required": [
+                        "kind",
+                        "version",
+                        "active",
+                        "primitives"
+                      ]
                     }
+                  ]
+                },
+                "response_interpretation": {
+                  "enum": [
+                    "not_assessed",
+                    "understood",
+                    "partially_understood",
+                    "possible_misconception",
+                    "unclear"
                   ]
                 }
               },
-              "required": ["strategy", "next_action", "informal_question", "canvas"]
+              "required": [
+                "strategy",
+                "next_action",
+                "informal_question",
+                "canvas",
+                "response_interpretation"
+              ]
             }
           },
           "required": [

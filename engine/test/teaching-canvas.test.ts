@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { errors, load } from "../src/schemas";
 import { structuredSchema } from "../src/tutor-sections";
 import {
-  ACTIONS, CANVAS_SCHEMA, STRATEGIES, attachTeaching, teachingSchema, validateTeaching,
+  ACTIONS, CANVAS_SCHEMA, STRATEGIES, applyCanvasInteraction, attachTeaching, teachingSchema, validateTeaching,
 } from "../src/teaching-canvas";
 
 const AUTHORIZED = new Set(["e1"]);
@@ -16,6 +16,7 @@ const canvas = {
 };
 const teaching = (over: Record<string, unknown> = {}) => ({
   strategy: "experiment", nextAction: "investigate", informalQuestion: "What changes as x increases?",
+  responseInterpretation: "not_assessed",
   canvas, ...over,
 });
 const baseSchema = {
@@ -39,13 +40,14 @@ test("teaching generation schema is versioned, bounded, and adds required output
 test("teaching output validates the strategy and only cited, bounded data primitives", () => {
   assert.deepEqual(validateTeaching(teaching(), AUTHORIZED), {
     strategy: "experiment", next_action: "investigate", informal_question: "What changes as x increases?", canvas,
+    response_interpretation: "not_assessed",
   });
   assert.deepEqual(attachTeaching({ text: "A cited explanation" }, teaching(), AUTHORIZED), {
     answer: {
       text: "A cited explanation",
       teaching: {
         strategy: "experiment", next_action: "investigate",
-        informal_question: "What changes as x increases?", canvas,
+        informal_question: "What changes as x increases?", response_interpretation: "not_assessed", canvas,
       },
     },
     citations: ["e1"],
@@ -82,7 +84,7 @@ test("malformed teaching falls back to cited explanation and result contract rej
       text: "Grounded explanation", locale: "en",
       teaching: {
         strategy: "experiment", next_action: "investigate",
-        informal_question: "What changes?", canvas,
+        informal_question: "What changes?", response_interpretation: "not_assessed", canvas,
       },
     },
     citations: ["e1"], refused: null, tokens: 1,
@@ -97,4 +99,73 @@ test("malformed teaching falls back to cited explanation and result contract rej
   assert.deepEqual(errors({
     answer: fallback.answer, citations: ["e1"], refused: null, tokens: 1,
   }, result), []);
+});
+
+test("connected canvas recomputes expressions, plots, tables and highlights from shared variables", () => {
+  const connected = {
+    kind: "composable", version: 2, active: 0,
+    primitives: [
+      { id: "formula", title: "Rule", kind: "expression", expression: "f(x) = 2x", evidence_ids: ["e1"] },
+      { id: "plot", title: "Graph", kind: "plot", points: [[0, 0], [3, 6]], evidence_ids: ["e1"] },
+      { id: "table", title: "Values", kind: "table", rows: [["x", "f(x)"], [3, 6]], evidence_ids: ["e1"] },
+      { id: "input", title: "Input", kind: "slider", min: 0, max: 10, step: 1, value: 3, variable_id: "x", evidence_ids: ["e1"] },
+    ],
+    variables: [
+      { id: "x", kind: "input", value: 3 },
+      { id: "y", kind: "derived", expression: [{ op: "variable", id: "x" }, { op: "constant", value: 2 }, { op: "multiply" }] },
+    ],
+    bindings: [
+      { component_id: "formula", target: "expression", segments: [{ text: "f(" }, { variable: "x" }, { text: ") = " }, { variable: "y" }] },
+      { component_id: "plot", target: "points", points: [
+        { x: [{ op: "constant", value: 0 }], y: [{ op: "constant", value: 0 }] },
+        { x: [{ op: "variable", id: "x" }], y: [{ op: "variable", id: "y" }] },
+      ] },
+      { component_id: "table", target: "rows", rows: [
+        ["x", "f(x)"], [{ expression: [{ op: "variable", id: "x" }] }, { expression: [{ op: "variable", id: "y" }] }],
+      ] },
+      { component_id: "formula", target: "highlighted", expression: [
+        { op: "variable", id: "x" }, { op: "constant", value: 4 }, { op: "greater_than" },
+      ] },
+    ],
+  };
+  const generated = validateTeaching(teaching({ canvas: connected }), AUTHORIZED);
+  assert.ok(generated?.canvas);
+  assert.equal(generated.canvas.primitives[0].expression, "f(3) = 6");
+  assert.equal(generated.canvas.primitives[0].highlighted, false);
+  assert.deepEqual(generated.canvas.primitives[1].points, [[0, 0], [3, 6]]);
+  assert.deepEqual(generated.canvas.primitives[2].rows, [["x", "f(x)"], [3, 6]]);
+
+  const updated = applyCanvasInteraction(generated.canvas, "input", 5);
+  assert.ok(updated);
+  assert.equal(updated.primitives[0].expression, "f(5) = 10");
+  assert.equal(updated.primitives[0].highlighted, true);
+  assert.deepEqual(updated.primitives[1].points, [[0, 0], [5, 10]]);
+  assert.deepEqual(updated.primitives[2].rows, [["x", "f(x)"], [5, 10]]);
+  assert.equal(applyCanvasInteraction(generated.canvas, "input", 5.5), null);
+});
+
+test("connected canvas rejects invalid bindings, cycles, and unsafe arithmetic", () => {
+  const connected = {
+    kind: "composable", version: 2, active: 0,
+    primitives: [
+      { id: "plot", title: "Graph", kind: "plot", points: [[0, 0], [1, 1]], evidence_ids: ["e1"] },
+      { id: "input", title: "Input", kind: "slider", min: 0, max: 10, step: 1, value: 1, variable_id: "x", evidence_ids: ["e1"] },
+    ],
+    variables: [{ id: "x", kind: "input", value: 1 }],
+    bindings: [{ component_id: "plot", target: "points", points: [
+      { x: [{ op: "constant", value: 0 }], y: [{ op: "constant", value: 0 }] },
+      { x: [{ op: "variable", id: "x" }], y: [{ op: "variable", id: "x" }] },
+    ] }],
+  };
+  assert.equal(validateTeaching(teaching({ canvas: { ...connected, bindings: [{ ...connected.bindings[0], component_id: "missing" }] } }), AUTHORIZED), null);
+  assert.equal(validateTeaching(teaching({ canvas: { ...connected, variables: [
+    { id: "x", kind: "input", value: 1 },
+    { id: "y", kind: "derived", expression: [{ op: "variable", id: "y" }] },
+  ] } }), AUTHORIZED), null);
+  assert.equal(validateTeaching(teaching({ canvas: { ...connected, bindings: [
+    { ...connected.bindings[0], points: [
+      { x: [{ op: "constant", value: 0 }], y: [{ op: "constant", value: 0 }] },
+      { x: [{ op: "variable", id: "x" }], y: [{ op: "constant", value: 1 }, { op: "constant", value: 0 }, { op: "divide" }] },
+    ] },
+  ] } }), AUTHORIZED), null);
 });
