@@ -262,31 +262,38 @@ def routed_objective(course_id, learner):
     return objective
 
 
+def recommendation_for_course(learner, course_id, objective_id=None):
+    """Resolve the same server-owned next activity shown by the learning page."""
+    course = load_course(course_id, learner)
+    target = course.concept(objective_id or routed_objective(course_id, learner))
+    prerequisites, advice = assess(course, learner, course_id, target)
+    struggling = is_struggling(course.mastery[target])
+    activity = next_activity(advice, struggling, prerequisites)
+    chosen = course.state(activity["concept_id"] or target)
+    return {
+        "objective_id": chosen["objective_id"],
+        "concept_id": chosen["concept_id"],
+        "label": chosen["label"],
+        "activity": ACTIVITY_NAMES.get(activity["activity"], activity["activity"]),
+        "reason_code": activity["reason_code"],
+        "reason": REASONS[activity["reason_code"]],
+        "needs_prerequisite_check": activity["activity"] == "prerequisite_check",
+        "remediation_required": activity["activity"] == "remediation",
+        "can_proceed": True,
+        "original_target": course.state(target),
+        "reactive": struggling,
+        "release_id": course.release_id,
+    }
+
+
 class NextView(AccountAPIView):
     permission_classes = [IsCourseStudent]
 
     def get(self, request, course_id):
         data = parse(NextQuery, request.query_params.dict())
         learner = active_learner(request.user, course_id)
-        course = load_course(course_id, learner)
-        target = course.concept(data.get("objective_id") or routed_objective(course_id, learner))
-        prerequisites, advice = assess(course, learner, course_id, target)
-        struggling = is_struggling(course.mastery[target])
-        activity = next_activity(advice, struggling, prerequisites)
-        chosen = course.state(activity["concept_id"] or target)
-        return Response({
-            "objective_id": chosen["objective_id"],
-            "concept_id": chosen["concept_id"],
-            "label": chosen["label"],
-            "activity": ACTIVITY_NAMES.get(activity["activity"], activity["activity"]),
-            "reason_code": activity["reason_code"],
-            "reason": REASONS[activity["reason_code"]],
-            "needs_prerequisite_check": activity["activity"] == "prerequisite_check",
-            "remediation_required": activity["activity"] == "remediation",
-            "can_proceed": True,
-            "original_target": course.state(target),
-            "reactive": struggling,
-        })
+        result = recommendation_for_course(learner, course_id, data.get("objective_id"))
+        return Response({key: value for key, value in result.items() if key != "release_id"})
 
 
 def write_event(learner, course_id, data, event_type, objective_id, payload):

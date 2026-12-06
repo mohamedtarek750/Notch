@@ -46,6 +46,7 @@ def test_erasure_removes_every_owned_learning_row_and_keeps_consent():
     from apps.accounts.models import AuditEvent, ConsentRecord
     from apps.learning.erase import erase_learner
     from apps.learning.models import (
+        AdaptivePlanItem,
         InteractionEvent,
         LearningSession,
         RoutingDecision,
@@ -55,6 +56,11 @@ def test_erasure_removes_every_owned_learning_row_and_keeps_consent():
 
     learner = Learner.objects.create(course_id="course:test")
     consent = ConsentRecord.objects.create(learner=learner, course_id="course:test", form_version="v1", status="active")
+    plan = AdaptivePlanItem.objects.create(
+        learner=learner, course_id="course:test", release_id="release:test",
+        objective_id="obj:test", title={"en": "Practice", "ar": "تدريب"},
+        reason_code="low_mastery", week_start=timezone.now().date(),
+    )
     session = LearningSession.objects.create(learner=learner, course_id="course:test")
     delivery = Delivery.objects.create(learner=learner, item_id="item:test", family_id="f1", objective_id="obj:test", difficulty="easy", context="practice")
     event = InteractionEvent.objects.create(learner=learner, course_id="course:test", session=session, event_type="answer_submitted", occurred_at=timezone.now(), client_sequence=1, delivery=delivery, item_id=delivery.item_id, objective_id=delivery.objective_id, is_correct=True, payload={"context": "practice", "answer_format": "choice"})
@@ -63,8 +69,9 @@ def test_erasure_removes_every_owned_learning_row_and_keeps_consent():
     RoutingDecisionStep.objects.create(decision=decision, position=0, concept_id="c1", step_type="concept")
     RoutingRecommendation.objects.create(decision=decision, position=0, learning_item_id="item:test")
     erase_learner(learner.pk)
-    for model in (LearningSession, Delivery, InteractionEvent, MasterySnapshot, RoutingDecision, RoutingDecisionStep, RoutingRecommendation):
+    for model in (AdaptivePlanItem, LearningSession, Delivery, InteractionEvent, MasterySnapshot, RoutingDecision, RoutingDecisionStep, RoutingRecommendation):
         assert model.objects.count() == 0
+    assert not AdaptivePlanItem.objects.filter(pk=plan.pk).exists()
     assert Learner.objects.filter(pk=learner.pk).exists()
     assert ConsentRecord.objects.filter(pk=consent.pk).exists()
     audit = AuditEvent.objects.get(action="learning.erase")

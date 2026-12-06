@@ -1,15 +1,18 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { BarChart3, CalendarDays } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api-client";
+import type { AdaptivePlanItem } from "@/services/api-types";
 import { isLiveMode } from "@/services/api-mode";
 import { useStudent } from "@/features/student/portal/context";
 import { AcademicPlanner } from "./planner";
 import { LearningAnalytics } from "./analytics";
+import { LearningGaps } from "./learning-gaps";
 import { DEMO_NOW, demoPlanner } from "./demo-planner";
 import { livePlanner } from "./live-planner";
 import { addDays, cairoDay } from "./planner-model";
@@ -62,7 +65,7 @@ export function StudentDashboard() {
           ? live
             ? <LivePlanner />
             : <AcademicPlanner tasks={demo!.tasks} events={demo!.events} now={DEMO_NOW} source="demo" />
-          : <LearningAnalytics />}
+          : live && params.get("focus") === "gaps" ? <LearningGaps /> : <LearningAnalytics />}
       </div>
     </div>
   );
@@ -75,16 +78,34 @@ const AHEAD_DAYS = 240;
 /** Published activities of the student's courses from GET /me/planner. */
 function LivePlanner() {
   const { t } = useStudent();
-  const [state, setState] = useState<{ data?: ReturnType<typeof livePlanner>; now?: Date; error?: boolean }>({});
+  const [state, setState] = useState<{ data?: ReturnType<typeof livePlanner>; adaptiveItems?: AdaptivePlanItem[]; now?: Date; error?: boolean }>({});
   useEffect(() => {
     let cancelled = false;
     const today = cairoDay(new Date());
     api.planner({ from: addDays(today, -PAST_DAYS), to: addDays(today, AHEAD_DAYS) })
-      .then(planner => { if (!cancelled) setState({ data: livePlanner(planner.items), now: new Date(planner.generated_at) }); })
+      .then(planner => { if (!cancelled) setState({ data: livePlanner(planner.items), adaptiveItems: planner.adaptive_items, now: new Date(planner.generated_at) }); })
       .catch(() => { if (!cancelled) setState({ error: true }); });
     return () => { cancelled = true; };
   }, []);
-  if (state.error) return <Card role="alert" className="p-6 text-sm">{t("Your academic activities could not be loaded. Try again in a moment.", "تعذّر تحميل أنشطتك الأكاديمية. حاول مرة أخرى بعد قليل.")}</Card>;
+  if (state.error) return <Card role="alert" className="p-6 text-sm">{t("Your planner could not be loaded. Try again in a moment.", "تعذّر تحميل خطتك. حاول مرة أخرى بعد قليل.")}</Card>;
   if (!state.data) return <div className="grid gap-6 xl:grid-cols-2" aria-busy="true">{[0, 1].map(i => <Skeleton key={i} className="h-96 rounded-2xl" />)}</div>;
-  return <AcademicPlanner tasks={state.data.tasks} events={state.data.events} now={state.now!} source="live" />;
+  return <>
+    <AcademicPlanner tasks={state.data.tasks} events={state.data.events} now={state.now!} source="live" />
+    {!!state.adaptiveItems?.length && <Card className="mt-6 p-5 sm:p-6">
+      <section aria-labelledby="adaptive-practice-heading">
+        <h2 id="adaptive-practice-heading" className="text-xl font-semibold tracking-tight">{t("Recommended practice", "التدريب المقترح")}</h2>
+        <ul aria-label={t("Adaptive practice plan", "خطة التدريب المخصص")} className="mt-4 divide-y rounded-xl border">
+          {state.adaptiveItems.map(item => <li key={item.id}>
+            <Link href={item.destination.href} className="flex flex-wrap items-center gap-3 p-4 transition-colors hover:bg-muted/50">
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{t(item.title.en, item.title.ar)}</span>
+                <span className="mt-0.5 block text-sm text-muted-foreground">{t(item.course.title?.en ?? item.course_id, item.course.title?.ar ?? item.course_id)} · {t("Suggested practice", "تدريب مقترح")}</span>
+              </span>
+              <span className="text-sm font-medium text-primary">{t("Continue learning", "متابعة التعلّم")}</span>
+            </Link>
+          </li>)}
+        </ul>
+      </section>
+    </Card>}
+  </>;
 }

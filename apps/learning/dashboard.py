@@ -33,6 +33,7 @@ from apps.reference.records import RecordRepository
 CAIRO = ZoneInfo("Africa/Cairo")
 BANDS = ("mastered", "developing", "insufficient_evidence", "not_assessed")
 ACTIVITY_EVENTS = {"answer_submitted": "answers", "hint_requested": "hints", "explanation_shown": "explanations"}
+STREAK_EVENTS = frozenset(ACTIVITY_EVENTS)
 MAX_WEEKS = 26
 FOCUS_LIMIT = 3
 # The academic week starts on Saturday (date.weekday(): Monday 0 ... Saturday 5).
@@ -95,8 +96,54 @@ def course_header(row):
             "release_id": graph.release_id if graph else None}
 
 
+def overall_summary(rows):
+    seen = set()
+    mastery_values = []
+    mastered = 0
+    total = 0
+    for row in rows:
+        graph = row["graph"]
+        if graph is None:
+            continue
+        for concept_id in graph.concepts:
+            key = (row["course_id"], concept_id)
+            if key in seen:
+                continue
+            seen.add(key)
+            state = graph.state(concept_id)
+            total += 1
+            if state["evidence_band"] != "not_assessed":
+                mastery_values.append(state["p_mastery"])
+            if state["evidence_band"] == "mastered":
+                mastered += 1
+    assessed = len(mastery_values)
+    return {
+        "mastery": {
+            "value": sum(mastery_values) / assessed if assessed else None,
+            "assessed_concepts": assessed,
+        },
+        "mastered_concepts": mastered,
+        "coverage": {
+            "assessed": assessed,
+            "total": total,
+            "ratio": assessed / total if total else None,
+        },
+    }
+
+
 def cairo_day(moment):
     return moment.astimezone(CAIRO).date()
+
+
+def streak_length(active_days, today):
+    """Count consecutive Cairo dates ending today or yesterday."""
+    days = set(active_days)
+    cursor = today if today in days else today - timedelta(days=1)
+    length = 0
+    while cursor in days:
+        length += 1
+        cursor -= timedelta(days=1)
+    return length
 
 
 def week_starts(now, weeks):
@@ -180,11 +227,24 @@ class LearningActivityView(AccountAPIView):
                 for name, value in counts.items():
                     week[name] += value
             weeks.append(week)
+        qualifying_days = set(
+            InteractionEvent.objects.filter(
+                learner__in=learners,
+                event_type__in=STREAK_EVENTS,
+                received_at__lte=now,
+            ).annotate(day=TruncDate("received_at", tzinfo=CAIRO))
+            .values_list("day", flat=True).distinct()
+        )
+        today = cairo_day(now)
         return Response({
             "timezone": "Africa/Cairo",
             "days": days,
             "weeks": weeks,
             "active_days": sum(day["total"] > 0 for day in days),
+            "streak": {
+                "current_days": streak_length(qualifying_days, today),
+                "qualifying_dates": sorted(day.isoformat() for day in qualifying_days if starts[0] <= day <= today),
+            },
         })
 
 
@@ -196,7 +256,7 @@ class LearningOverviewView(AccountAPIView):
     def get(self, request):
         query = parse(DashboardQuery, request.query_params.dict())
         rows = course_rows(enrolled_learners(request.user, query.get("course_id")), timezone.now())
-        return Response({"courses": [self.course(row) for row in rows]})
+        return Response({"summary": overall_summary(rows), "courses": [self.course(row) for row in rows]})
 
     @staticmethod
     def course(row):

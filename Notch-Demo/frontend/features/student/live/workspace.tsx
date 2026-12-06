@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api, ApiError } from "@/services/api-client";
 import { isLiveMode } from "@/services/api-mode";
+import { studentHomePreviewEnabled } from "@/services/student-home-preview";
 import type { Bilingual, Me, Role } from "@/services/api-types";
 import { homeFor } from "@/services/live-views";
 import { StudentPortalLayout, useStudent } from "@/features/student/portal/context";
@@ -197,13 +198,13 @@ export function StudentModeLayout({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh bg-background">{children}</div>
   </LiveSessionProvider>;
   return <LiveSessionProvider requiredRole="student" language={language}>
-    <StudentPortalLayout live>{path !== "/student/personalized-learning" && path !== "/student/courses/fixture-classification/lectures/sample" && <StudentBanner real={STUDENT_LIVE.some(re => re.test(path))} />}{children}</StudentPortalLayout>
+    <StudentPortalLayout live>{path !== "/student" && path !== "/student/personalized-learning" && path !== "/student/courses/fixture-classification/lectures/sample" && <StudentBanner real={STUDENT_LIVE.some(re => re.test(path))} />}{children}</StudentPortalLayout>
   </LiveSessionProvider>;
 }
 
 function StudentBanner({ real }: { real: boolean }) {
   const { language } = useStudent();
-  return <DataBanner kind={real ? "real" : "simulated"} language={language === "ar" ? "ar" : "en"} />;
+  return <DataBanner kind={real && !studentHomePreviewEnabled() ? "real" : "simulated"} language={language === "ar" ? "ar" : "en"} />;
 }
 
 export function SignedInNotice() {

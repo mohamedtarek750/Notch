@@ -3,6 +3,8 @@ import uuid
 from django.db import models
 from django.utils import timezone
 
+ADAPTIVE_PLAN_STATUSES = ("active", "expired", "superseded")
+
 
 class LearningSession(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -104,6 +106,38 @@ class InteractionEvent(models.Model):
             models.CheckConstraint(
                 condition=(models.Q(event_type="answer_submitted", is_correct__isnull=False) | (~models.Q(event_type="answer_submitted") & models.Q(is_correct__isnull=True))),
                 name="nb_event_correctness_type",
+            ),
+        ]
+
+
+class AdaptivePlanItem(models.Model):
+    """A learner-owned weekly practice recommendation, separate from academic activities."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    learner = models.ForeignKey("accounts.Learner", on_delete=models.PROTECT, related_name="adaptive_plan_items")
+    course_id = models.CharField(max_length=160)
+    release_id = models.CharField(max_length=160)
+    objective_id = models.CharField(max_length=160)
+    title = models.JSONField()
+    reason_code = models.CharField(max_length=80)
+    week_start = models.DateField()
+    status = models.CharField(
+        max_length=16, default="active",
+        choices=[(value, value) for value in ADAPTIVE_PLAN_STATUSES],
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "nb_adaptive_plan_item"
+        indexes = [models.Index(fields=["learner", "week_start"], name="nb_plan_learner_week")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=ADAPTIVE_PLAN_STATUSES), name="nb_plan_status",
+            ),
+            models.UniqueConstraint(
+                fields=["learner", "course_id"],
+                condition=models.Q(status="active"),
+                name="nb_plan_one_active_course",
             ),
         ]
 

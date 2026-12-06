@@ -336,6 +336,7 @@ export type LearningActivity = {
   days: { date: string; answers: number; hints: number; explanations: number; total: number }[];
   weeks: { week_start: string; active_days: number; answers: number; hints: number; explanations: number }[];
   active_days: number;
+  streak: { current_days: number; qualifying_dates: string[] };
 };
 export type LearningOverviewCourse = DashboardCourse & {
   bands: BandCounts;
@@ -343,7 +344,14 @@ export type LearningOverviewCourse = DashboardCourse & {
   lectures: { key: string | null; title: string | null; session_type: string | null; bands: BandCounts; total: number }[];
   focus: { concept_id: string; objective_id: string; label: Bilingual; evidence_band: EvidenceBand; n_evidence: number }[];
 };
-export type LearningOverview = { courses: LearningOverviewCourse[] };
+export type LearningOverview = {
+  summary: {
+    mastery: { value: number | null; assessed_concepts: number };
+    mastered_concepts: number;
+    coverage: { assessed: number; total: number; ratio: number | null };
+  };
+  courses: LearningOverviewCourse[];
+};
 export type LearningQuery = { course_id?: string; weeks?: number };
 
 /** GET /me/planner: published academic activities of the student's active courses (apps/academics). */
@@ -369,7 +377,27 @@ export type PlannerItem = {
   assistance_mode: "standard" | "guided" | "strict";
   actionable: boolean;
 };
-export type Planner = { timezone: string; week_start: string; generated_at: string; from: string; to: string; items: PlannerItem[] };
+export type AdaptivePlanItem = {
+  id: string;
+  course_id: string;
+  course: { id: string; title: Bilingual | null };
+  objective_id: string;
+  title: Bilingual;
+  activity: "practice";
+  reason_code: string;
+  status: "active";
+  week_start: string;
+  destination: { type: "practice"; course_id: string; objective_id: string; href: string };
+};
+export type Planner = {
+  timezone: string;
+  week_start: string;
+  generated_at: string;
+  from: string;
+  to: string;
+  items: PlannerItem[];
+  adaptive_items: AdaptivePlanItem[];
+};
 export type PlannerQuery = { from?: string; to?: string; course_id?: string; view?: "all" | "attention"; limit?: number };
 
 /** Instructor view of an activity (GET/POST/PATCH /courses/{courseId}/activities). */

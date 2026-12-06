@@ -1,5 +1,6 @@
 import { isLiveMode } from "./api-mode";
 import { redirectExpiredSession } from "./session-redirect";
+import { studentHomePreviewResponse } from "./student-home-preview";
 import type { BankDashboard, BankItem, BankOptions, BankRun, BankSection, DraftMix, SavedExamStyle } from "./api-types";
 import type { LearningActivity, LearningHistory, LearningOverview, LearningQuery, Planner, PlannerQuery, Roadmap } from "./api-types";
 import type { OnboardingDraft, OnboardingState } from "./api-types";
@@ -54,7 +55,8 @@ export function createApiClient(options: ClientOptions = {}) {
   async function exchange<T>(path: string, method = "GET", body?: unknown, extraHeaders?: Record<string, string>): Promise<{ status: number; data: T }> {
     if (!isLiveMode()) throw new Error("API requests are disabled in demo mode.");
     const headers = new Headers({ Accept: "application/json" });
-    if (method !== "GET") {
+    const preview = studentHomePreviewResponse(path, method);
+    if (!preview && method !== "GET") {
       if (!csrfToken()) await request<void>("/auth/csrf");
       const token = csrfToken();
       if (!token) throw new ApiError(403, "csrf", "CSRF cookie is unavailable. Check the same-site API connection and retry.");
@@ -63,7 +65,7 @@ export function createApiClient(options: ClientOptions = {}) {
     for (const [name, value] of Object.entries(extraHeaders ?? {})) headers.set(name, value);
     if (body !== undefined) headers.set("Content-Type", "application/json");
     // Never cache account/learning responses or automatically retry writes.
-    const response = await send(`/api/v1${path}`, { method, headers, credentials: "same-origin", cache: "no-store", ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const response = preview ?? await send(`/api/v1${path}`, { method, headers, credentials: "same-origin", cache: "no-store", ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     if (response.status === 204) return { status: 204, data: undefined as T };
     const payload = await response.json().catch(() => null);
     if (!response.ok) {

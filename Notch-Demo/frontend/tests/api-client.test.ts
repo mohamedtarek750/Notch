@@ -2,6 +2,7 @@ import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { ApiError, createApiClient } from "@/services/api-client";
 import { isLiveMode } from "@/services/api-mode";
+import { studentHomePreviewResponse } from "@/services/student-home-preview";
 
 const originalMode = process.env.NEXT_PUBLIC_API_MODE;
 beforeEach(() => { process.env.NEXT_PUBLIC_API_MODE = "live"; });
@@ -10,6 +11,48 @@ afterEach(() => {
   else process.env.NEXT_PUBLIC_API_MODE = originalMode;
 });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+test("student Home preview follows read contracts only in development", async () => {
+  const environment = process.env as Record<string, string | undefined>;
+  const mode = environment.NODE_ENV;
+  const preview = process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW;
+  const previewState = process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW_STATE;
+  try {
+    environment.NODE_ENV = "development";
+    process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW = "1";
+    const client = createApiClient({ fetch: async () => { throw new Error("preview reads should not hit the backend"); } });
+    const account = await client.me();
+    const courses = await client.courses();
+    const currentTerm = await client.request<{ term: null }>("/academic-terms/current");
+    const courseId = courses.items[0].id;
+    const [path, overview, activity, planner] = await Promise.all([client.path(courseId), client.learningOverview(), client.learningActivity(), client.planner()]);
+    assert.equal(account.role, "student");
+    assert.equal(account.courses[0].course_id, courseId);
+    assert.equal(currentTerm.term, null);
+    assert.ok(path.next?.next_objective_id);
+    assert.equal(overview.courses[0].total, Object.values(overview.courses[0].bands).reduce((sum, value) => sum + value, 0));
+    assert.ok(overview.summary.mastery.assessed_concepts > 0);
+    process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW_STATE = "insufficient-evidence";
+    const insufficient = await client.learningOverview();
+    assert.equal(insufficient.summary.mastery.value, null);
+    assert.equal(insufficient.summary.mastery.assessed_concepts, 0);
+    assert.equal(insufficient.summary.coverage.assessed, 0);
+    assert.equal(insufficient.courses[0].bands.not_assessed, insufficient.courses[0].total);
+    assert.deepEqual(insufficient.courses[0].focus, []);
+    assert.ok(activity.days.every(day => day.date && Number.isInteger(day.total)));
+    assert.ok(activity.streak.current_days >= 0);
+    assert.ok(planner.items.every(item => item.course_id === courseId));
+    assert.equal(planner.adaptive_items[0].status, "active");
+    assert.equal(studentHomePreviewResponse(`/me/planner/${planner.adaptive_items[0].id}/self-report`, "POST"), null);
+    assert.equal(studentHomePreviewResponse("/auth/login", "POST"), null);
+    environment.NODE_ENV = "production";
+    assert.equal(studentHomePreviewResponse("/me", "GET"), null);
+  } finally {
+    if (mode === undefined) delete environment.NODE_ENV; else environment.NODE_ENV = mode;
+    if (preview === undefined) delete process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW; else process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW = preview;
+    if (previewState === undefined) delete process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW_STATE; else process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW_STATE = previewState;
+  }
+});
 
 test("demo is the default and never makes API calls", async () => {
   delete process.env.NEXT_PUBLIC_API_MODE;
