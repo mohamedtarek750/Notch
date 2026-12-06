@@ -55,6 +55,14 @@ class PreferencesRequest(StrictSerializer):
     ui_language = serializers.ChoiceField(choices=["ar", "en"], required=False)
 
 
+class OnboardingDraftRequest(StrictSerializer):
+    draft = serializers.JSONField()
+
+
+class OnboardingCompleteRequest(StrictSerializer):
+    pass
+
+
 class ConsentRequest(StrictSerializer):
     course_id = serializers.CharField(max_length=160)
     action = serializers.ChoiceField(choices=["accept", "withdraw"])

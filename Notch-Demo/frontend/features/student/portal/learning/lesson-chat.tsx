@@ -14,7 +14,7 @@ type Message = { from: "you" | "tutor"; text: string; locale?: "ar" | "en"; sour
 
 /** The Chat panel: questions about the current concept, answered from the course material in the question's language. */
 export function LessonChat({ courseId, concept, disabled }: { courseId: string; concept: ConceptState | null; disabled?: boolean }) {
-  const { t, text, language } = useLiveSession();
+  const { t, language } = useLiveSession();
   const id = useId();
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -23,7 +23,7 @@ export function LessonChat({ courseId, concept, disabled }: { courseId: string; 
   const log = useRef<HTMLDivElement>(null);
   useEffect(() => () => abort.current?.abort(), []);
   useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }); }, [messages, busy]);
-  const name = concept ? text(concept.label) : "";
+  const name = concept?.label.en ?? "";
 
   async function ask(question: string) {
     const value = question.trim();
@@ -61,7 +61,7 @@ export function LessonChat({ courseId, concept, disabled }: { courseId: string; 
   ];
   return <div className={styles.chat}>
     <div ref={log} className={styles.chatHistory} role="log" aria-label={t("Conversation", "المحادثة")}>
-      <p className={styles.chatIntro}>{t("Study guide", "مرشد الدراسة")}<br /><span>{name ? t(`Ask about ${name} or choose a suggestion.`, `اسأل عن ${name} أو اختر اقتراحًا.`) : t("Choose a concept to ask about it.", "اختر مفهومًا لتسأل عنه.")}</span></p>
+      <p className={styles.chatIntro}>{t("Study guide", "مرشد الدراسة")}<br /><span>{name ? <>{t("Ask about", "اسأل عن")} <bdi dir="ltr">{name}</bdi> {t("or choose a suggestion.", "أو اختر اقتراحًا.")}</> : t("Choose a concept to ask about it.", "اختر مفهومًا لتسأل عنه.")}</span></p>
       {messages.map((m, i) => <p key={i} data-from={m.from} data-error={m.error || undefined} dir={m.from === "you" ? "auto" : m.locale === "ar" ? "rtl" : m.locale === "en" ? "ltr" : "auto"}>
         <strong>{m.from === "you" ? t("You", "أنت") : t("Study guide", "مرشد الدراسة")}</strong><br />{m.text}
         {!!m.sources?.length && <span className={styles.sources}>{t("Sources", "المصادر")}: {m.sources.join(", ")}</span>}

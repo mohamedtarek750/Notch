@@ -12,7 +12,19 @@ export type Me = {
   preferences?: { lesson_language?: "ar" | "en" | "mixed"; presentation?: "short" | "detailed" | "steps" | "example"; ui_language?: "ar" | "en" };
   /** The consent form version POST /consent accepts. */
   consent_version?: string;
+  onboarding_completed?: boolean;
 };
+export type OnboardingAnswers = {
+  learning_language: "english" | "arabic_technical" | "mixed";
+  practice_language: "english" | "arabic_technical" | "choose_during_practice";
+  presentations: ("step_by_step" | "worked_examples" | "visual_explanations" | "interactive_activities" | "short_summaries" | "automatic")[];
+  explanation_detail: "short" | "balanced" | "detailed" | "depends";
+  learning_goals: ("deep_understanding" | "academic_performance" | "exam_preparation" | "foundations" | "practical_application")[];
+  session_duration: "under_15" | "15_30" | "30_60" | "over_60" | "varies";
+  study_organization: "regularly" | "after_lectures" | "before_exams" | "free_time" | "no_fixed_routine";
+};
+export type OnboardingDraft = Partial<OnboardingAnswers>;
+export type OnboardingState = { draft: OnboardingDraft; completed: boolean };
 export type Semester = "fall" | "spring" | "summer";
 /** An academic term as every API returns it. Labels are built from semester and year (lib/academic-term). */
 export type AcademicTerm = { id: string; code: string; semester: Semester; year: number; name: Bilingual; is_current: boolean };
@@ -242,7 +254,7 @@ export type SubConcept = ConceptState & { state: ConceptNodeState; parent_id?: s
 /** `sub_concept_coverage` is derived progress (mastered sub-concepts, each once), not verified mastery of the concept itself. */
 export type StructureNode = ConceptState & { state: ConceptNodeState; scope: "course" | "foundation" | null; prerequisite_ids: string[]; sub_concepts: SubConcept[]; sub_concept_coverage?: { mastered: number; total: number } };
 export type SessionType = "lecture" | "tutorial" | "lab";
-export type LearningStructure = { release_id: string; recent_practice_objective_id?: string | null; lectures: { key: string; title: string; session_type?: SessionType; concepts: StructureNode[] }[]; unassigned: StructureNode[] };
+export type LearningStructure = { release_id: string; recent_practice_objective_id?: string | null; lectures: { key: string; title: string; session_type?: SessionType; academic_order?: number | null; concepts: StructureNode[] }[]; unassigned: StructureNode[] };
 export type WarningLevel = "significant" | "minor" | "low_confidence";
 export type RecommendedAction = "proceed" | "learn_with_support" | "collect_evidence" | "diagnostic_first" | "remediate";
 export type ReadinessPrerequisite = ConceptState & { depth: 1 | 2; via: string | null; warning_level: WarningLevel | null };
@@ -324,6 +336,7 @@ export type LearningActivity = {
   days: { date: string; answers: number; hints: number; explanations: number; total: number }[];
   weeks: { week_start: string; active_days: number; answers: number; hints: number; explanations: number }[];
   active_days: number;
+  streak: { current_days: number; qualifying_dates: string[] };
 };
 export type LearningOverviewCourse = DashboardCourse & {
   bands: BandCounts;
@@ -331,7 +344,14 @@ export type LearningOverviewCourse = DashboardCourse & {
   lectures: { key: string | null; title: string | null; session_type: string | null; bands: BandCounts; total: number }[];
   focus: { concept_id: string; objective_id: string; label: Bilingual; evidence_band: EvidenceBand; n_evidence: number }[];
 };
-export type LearningOverview = { courses: LearningOverviewCourse[] };
+export type LearningOverview = {
+  summary: {
+    mastery: { value: number | null; assessed_concepts: number };
+    mastered_concepts: number;
+    coverage: { assessed: number; total: number; ratio: number | null };
+  };
+  courses: LearningOverviewCourse[];
+};
 export type LearningQuery = { course_id?: string; weeks?: number };
 
 /** GET /me/planner: published academic activities of the student's active courses (apps/academics). */
@@ -357,7 +377,27 @@ export type PlannerItem = {
   assistance_mode: "standard" | "guided" | "strict";
   actionable: boolean;
 };
-export type Planner = { timezone: string; week_start: string; generated_at: string; from: string; to: string; items: PlannerItem[] };
+export type AdaptivePlanItem = {
+  id: string;
+  course_id: string;
+  course: { id: string; title: Bilingual | null };
+  objective_id: string;
+  title: Bilingual;
+  activity: "practice";
+  reason_code: string;
+  status: "active";
+  week_start: string;
+  destination: { type: "practice"; course_id: string; objective_id: string; href: string };
+};
+export type Planner = {
+  timezone: string;
+  week_start: string;
+  generated_at: string;
+  from: string;
+  to: string;
+  items: PlannerItem[];
+  adaptive_items: AdaptivePlanItem[];
+};
 export type PlannerQuery = { from?: string; to?: string; course_id?: string; view?: "all" | "attention"; limit?: number };
 
 /** Instructor view of an activity (GET/POST/PATCH /courses/{courseId}/activities). */

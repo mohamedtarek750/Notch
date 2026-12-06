@@ -1,4 +1,5 @@
 from django.urls import path
+from .student_portal import StudentCoursesView
 
 from .curriculum_views import (
     CurriculaView,
@@ -22,6 +23,7 @@ from .views import (
 )
 
 urlpatterns = [
+    path("me/courses", StudentCoursesView.as_view(), name="student-current-courses"),
     path("catalog/faculties", FacultiesView.as_view(), name="catalog-faculties"),
     path("catalog/majors", MajorsView.as_view(), name="catalog-majors"),
     path("catalog/majors/<str:majorId>/study-map", StudyMapView.as_view(), name="catalog-study-map"),

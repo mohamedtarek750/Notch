@@ -167,6 +167,22 @@ def test_hierarchy_reliability_and_separation(fixture_inputs):
     assert observed == {"short": Signal(0.7), "steps": Signal(0.4)}
 
 
+def test_onboarding_formats_feed_explicit_ranking_without_collapsing_detail(fixture_inputs):
+    context, _, _ = fixture_inputs
+    context = replace(context, preferences=SavedPreferences(
+        presentation="short",
+        onboarding={"presentations": ["step_by_step", "worked_examples"], "explanation_detail": "detailed"},
+    ))
+    profile = resolve_profile(context, ProfileSignals())
+    assert profile.explicit is None
+    assert profile.preferred_presentations == frozenset({"steps", "example"})
+    automatic = replace(context, preferences=SavedPreferences(
+        presentation="short", onboarding={"presentations": ["automatic"]},
+    ))
+    auto_profile = resolve_profile(automatic, ProfileSignals())
+    assert auto_profile.explicit is None and auto_profile.preferred_presentations == frozenset()
+
+
 def test_weight_normalization_and_supported_knowledge_mapping(fixture_inputs):
     context, eligibility, candidates = fixture_inputs
     candidate = replace(

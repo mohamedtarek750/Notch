@@ -7,6 +7,8 @@ from .api import (
     LogoutView,
     MeView,
     MyDataView,
+    OnboardingView,
+    OnboardingCompleteView,
     PreferencesView,
 )
 
@@ -16,6 +18,8 @@ urlpatterns = [
     path("auth/logout", LogoutView.as_view(), name="auth-logout"),
     path("me", MeView.as_view(), name="me"),
     path("me/preferences", PreferencesView.as_view(), name="me-preferences"),
+    path("me/onboarding", OnboardingView.as_view(), name="me-onboarding"),
+    path("me/onboarding/complete", OnboardingCompleteView.as_view(), name="me-onboarding-complete"),
     path("me/data", MyDataView.as_view(), name="me-data"),
     path("consent", ConsentView.as_view(), name="consent"),
 ]

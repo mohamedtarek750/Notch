@@ -227,6 +227,65 @@ def test_preferences_and_data_export_are_own_only(identities):
     assert identities["other"].university_email not in str(data)
 
 
+def test_onboarding_drafts_completion_and_export_are_scoped(identities):
+    account = identities["student"]
+    client = client_for(account)
+    first = {"learning_language": "arabic_technical", "practice_language": "choose_during_practice"}
+    response = client.put("/api/v1/me/onboarding", {"draft": first}, format="json")
+    assert response.status_code == 200
+    assert response.json() == {"draft": first, "completed": False}
+    assert client.get("/api/v1/me/onboarding").json() == {"draft": first, "completed": False}
+    second = {"presentations": ["step_by_step", "visual_explanations"], "explanation_detail": "balanced"}
+    assert client.put("/api/v1/me/onboarding", {"draft": second}, format="json").json()["draft"] == {**first, **second}
+    assert client.post("/api/v1/me/onboarding/complete", {}, format="json").status_code == 400
+    all_answers = {
+        **first, **second,
+        "learning_goals": ["deep_understanding", "exam_preparation"],
+        "session_duration": "30_60", "study_organization": "after_lectures",
+    }
+    assert client.put("/api/v1/me/onboarding", {"draft": all_answers}, format="json").status_code == 200
+    completed = client.post("/api/v1/me/onboarding/complete", {}, format="json")
+    assert completed.status_code == 200 and completed.json() == {"draft": all_answers, "completed": True}
+    first_timestamp = Preference.objects.get(account=account).onboarding_completed_at
+    assert client.post("/api/v1/me/onboarding/complete", {}, format="json").status_code == 200
+    preference = Preference.objects.get(account=account)
+    assert preference.onboarding_completed_at == first_timestamp
+    assert preference.lesson_language == "ar" and preference.presentation == "steps"
+    assert client.get("/api/v1/me").json()["onboarding_completed"] is True
+    export = client.get("/api/v1/me/data").json()
+    assert export["onboarding"] == {"draft": all_answers, "completed_at": first_timestamp.isoformat().replace("+00:00", "Z")}
+    other = client_for(identities["other"])
+    assert other.get("/api/v1/me/onboarding").json() == {"draft": {}, "completed": False}
+
+
+def test_legacy_preferences_prefill_only_unambiguous_questionnaire_answers(identities):
+    account = identities["student"]
+    Preference.objects.create(account=account, lesson_language="ar", presentation="steps")
+    assert client_for(account).get("/api/v1/me/onboarding").json() == {
+        "draft": {"learning_language": "arabic_technical", "presentations": ["step_by_step"]},
+        "completed": False,
+    }
+
+
+@pytest.mark.parametrize("draft", [
+    {"unknown": "value"},
+    {"learning_language": "unsupported"},
+    {"presentations": ["automatic", "worked_examples"]},
+    {"practice_language": ["english"]},
+])
+def test_onboarding_rejects_invalid_answers(identities, draft):
+    response = client_for(identities["student"]).put("/api/v1/me/onboarding", {"draft": draft}, format="json")
+    assert response.status_code == 400
+
+
+@pytest.mark.parametrize("role", ["instructor", "advisor"])
+def test_non_students_cannot_use_onboarding(identities, role):
+    client = client_for(identities[role])
+    assert client.get("/api/v1/me/onboarding").status_code == 403
+    assert client.put("/api/v1/me/onboarding", {"draft": {"learning_language": "english"}}, format="json").status_code == 403
+    assert client.post("/api/v1/me/onboarding/complete", {}, format="json").status_code == 403
+
+
 def test_session_login_csrf_and_logout(identities, password, caplog):
     client = client_for(csrf=True)
     payload = {"email": identities["student"].university_email, "password": password}

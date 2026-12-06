@@ -30,6 +30,7 @@ from apps.learning.tests.test_learning_page import (  # noqa: F401
 )
 from apps.reference.models import RefCourseAccess, RefEvidenceChunk, RefMaterialVersion
 from apps.reference.records import RecordRepository
+from apps.staff.models import MaterialOrder
 
 pytestmark = pytest.mark.django_db
 OTHER = "L13"
@@ -112,6 +113,19 @@ def test_practical_session_has_its_own_type_source_and_title(other_course):
     by_key = {lecture["key"]: [node["concept_id"] for node in lecture["concepts"]] for lecture in data["lectures"]}
     # Y cites the lab, but as a sub-concept of T it is shown under T's lecture, not as its own lab entry.
     assert by_key == {"O-LEC-1": ["T"], "O-LAB-1": ["W"]}
+
+
+def test_structure_sessions_follow_instructor_academic_order(other_course):
+    enroll_in_other(other_course)
+    author = other_course.handler._force_user
+    with tenant_context():
+        MaterialOrder.objects.create(course_id=OTHER, source_key="O-LEC-1", lecture_number=1, updated_by=author)
+        MaterialOrder.objects.create(course_id=OTHER, source_key="O-LAB-1", lecture_number=2, updated_by=author)
+
+    data = other_course.get(OTHER_ROOT + "structure").data
+    assert [(row["key"], row["academic_order"]) for row in data["lectures"]] == [
+        ("O-LEC-1", 1), ("O-LAB-1", 2),
+    ]
 
 
 def test_hierarchy_and_prerequisites_are_separate_relations():

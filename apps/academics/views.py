@@ -11,10 +11,12 @@ from django.utils import timezone
 from rest_framework.response import Response
 
 from apps.accounts.api import AccountAPIView, validated
+from apps.accounts.models import Learner
 from apps.accounts.services import course_access
 from apps.core.middleware import tenant_context
 from apps.courses.curriculum_views import IsActiveStudent
 from apps.learning.dashboard import CAIRO
+from apps.learning.student_plan import reconcile_weekly_items, week_start
 from apps.reference.models import RefCourseAccess
 from apps.reference.records import RecordRepository
 from apps.staff.pagination import paginate
@@ -170,8 +172,16 @@ class PlannerView(AccountAPIView):
             item["course"] = {"id": row.course_id, "title": titles[row.course_id]}
             item["actionable"] = row.delivery != "offline" and item["availability"] in ("open", "late")
             items.append(item)
+        current_week = week_start(now)
+        adaptive_items = []
+        if current_week <= end and current_week + timedelta(days=6) >= start:
+            learners = list(Learner.objects.filter(
+                account=request.user, status="active", course_id__in=courses,
+            ).order_by("course_id"))
+            adaptive_items = reconcile_weekly_items(learners, now)
         return Response({
             "timezone": TIMEZONE, "week_start": WEEKDAY_NAMES[WEEK_START_DAY], "generated_at": now.isoformat(),
             "from": start.isoformat(), "to": end.isoformat(), "items": items,
+            "adaptive_items": adaptive_items,
         })
 

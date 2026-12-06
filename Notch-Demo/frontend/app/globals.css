@@ -55,6 +55,77 @@
   --header-height: 64px;
 }
 
+.notch-home {
+  --notch-home-card: #181321;
+  color: #f5f2fa;
+}
+.notch-home .notch-home-card { background-color: var(--notch-home-card); }
+.notch-home-hero,
+.notch-home-recommendation {
+  border-color: color-mix(in srgb, var(--notch-brand-soft-lavender) 34%, transparent);
+  background: radial-gradient(ellipse at 70% 115%, rgb(108 43 161 / 24%), transparent 50%), linear-gradient(105deg, #17111f, #100d17 78%);
+  box-shadow: inset 0 1px rgb(255 255 255 / 3%);
+}
+.notch-home-card {
+  border-color: color-mix(in srgb, var(--notch-brand-soft-lavender) 22%, transparent);
+  background: radial-gradient(ellipse at 50% -40%, rgb(87 47 119 / 20%), transparent 60%), linear-gradient(120deg, #1a1422, #17131f);
+  box-shadow: inset 0 1px rgb(255 255 255 / 3%);
+}
+.notch-home-timeline {
+  position: relative;
+  display: grid;
+  gap: 4px;
+}
+.notch-home-timeline::before {
+  position: absolute;
+  inset-block: 17px 22px;
+  inset-inline-start: 12px;
+  width: 2px;
+  background: linear-gradient(var(--notch-brand-soft-lavender), #554367 75%, transparent);
+  content: "";
+}
+.notch-home-timeline-item {
+  position: relative;
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding: 8px 12px 8px 0;
+}
+.notch-home-timeline-item.is-current {
+  border-color: rgb(183 155 255 / 36%);
+  background: linear-gradient(100deg, rgb(96 55 135 / 38%), rgb(64 43 87 / 23%));
+  box-shadow: 0 0 24px rgb(139 88 255 / 10%);
+}
+.notch-home-timeline-marker {
+  z-index: 1;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  place-items: center;
+  border: 2px solid #76638b;
+  border-radius: 50%;
+  background: #17131f;
+}
+.notch-home-timeline-marker:has(span) {
+  border-color: #c89cff;
+  box-shadow: 0 0 12px rgb(193 128 255 / 45%);
+}
+.notch-home-timeline-marker span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #d8b3ff;
+}
+[dir="rtl"] .notch-home-timeline-item { padding: 8px 0 8px 12px; }
+[dir="rtl"] .notch-home-timeline::before { inset-inline-start: auto; inset-inline-end: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .notch-home * { scroll-behavior: auto; }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

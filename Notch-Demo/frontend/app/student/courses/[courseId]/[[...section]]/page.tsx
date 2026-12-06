@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { LiveLectureLearning, LiveStudentCourse, StudentCourse } from "@/features/student/portal/course";
+import { LiveLectureLearning, StudentCourse } from "@/features/student/portal/course";
+import { CoursePage } from "@/features/student/portal/course-tabs";
 import { LivePracticeSession } from "@/features/student/student-practice-session";
 import { isLiveMode } from "@/services/api-mode";
 import Link from "next/link";
@@ -49,9 +50,9 @@ async function CourseContent({ params, searchParams }: Props) {
     if (tab === "progress" || tab === "path") {
       const query = await searchParams;
       if (query.concept || query.objective) return <LiveLectureLearning courseId={courseId} />;
-      return <LiveStudentCourse courseId={courseId} section="progress" />;
+      return <CoursePage courseId={courseId} section="overview" />;
     }
-    if (sections.includes(tab as Section)) return <LiveStudentCourse courseId={courseId} section={tab as Section} />;
+    if (["overview", "assessments", ...sections].includes(tab as Section)) return <CoursePage courseId={courseId} section={tab} />;
     notFound();
   }
   const course = courses.find((c) => c.id === courseId);

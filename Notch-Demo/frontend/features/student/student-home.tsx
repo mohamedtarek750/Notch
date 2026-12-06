@@ -313,7 +313,7 @@ export function StudentHome() {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(15rem,1fr)]">
         <Card as="section" aria-labelledby="next-activity" className="relative isolate overflow-hidden rounded-[24px] border-(--notch-brand-slate) bg-(--notch-brand-ink) p-5 text-(--notch-brand-white) sm:p-8">
-          <div className="pointer-events-none absolute inset-y-0 end-0 -z-10 w-[30%] bg-[url('/brand/adaptive-path.svg')] bg-size-[126%_auto] bg-left bg-no-repeat sm:w-[36%] rtl:bg-right" aria-hidden="true" />
+          <div className="pointer-events-none absolute inset-y-0 end-0 -z-10 w-[30%] bg-[url(/brand/adaptive-path.svg)] bg-size-[126%_auto] bg-left bg-no-repeat sm:w-[36%] rtl:bg-right" aria-hidden="true" />
           <div className="w-[71%] space-y-3 sm:w-[62%]">
             <p className="flex items-center gap-2 text-sm font-medium text-(--notch-brand-soft-lavender)">
               <BookOpen className="size-4 shrink-0" aria-hidden="true" /> {text.nextUp}

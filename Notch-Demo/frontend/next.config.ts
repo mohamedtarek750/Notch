@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import path from "node:path";
 
 const nextConfig: NextConfig = {
+  distDir: process.env.NOTCH_NEXT_DIST_DIR ?? ".next",
   async rewrites() {
     const target = process.env.NOTCH_API_PROXY_TARGET?.replace(/\/$/, "");
     // The liveness view alone uses a final slash upstream. Preserve every

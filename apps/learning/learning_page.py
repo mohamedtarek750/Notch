@@ -213,7 +213,8 @@ class StructureView(AccountAPIView):
             pages = lecture_pages(course_id)
         nested = hierarchy(list(course.concepts), course.part_of)
         nodes = {cid: structure_node(course, cid, children) for cid, children in nested.items()}
-        lectures = lecture_concepts([course.concepts[cid] for cid in nested], pages)
+        from apps.learning.lectures import academic_order
+        lectures = academic_order(course_id, lecture_concepts([course.concepts[cid] for cid in nested], pages))
         placed = {cid for lecture in lectures for cid in lecture["concept_ids"]}
         lecture_objectives = list({
             course.objective_of[cid]
@@ -227,7 +228,7 @@ class StructureView(AccountAPIView):
         return Response({
             "release_id": course.release_id,
             "recent_practice_objective_id": recent_practice,
-            "lectures": [{"key": lecture["key"], "title": lecture["title"], "session_type": lecture["session_type"], "concepts": [nodes[cid] for cid in lecture["concept_ids"]]} for lecture in lectures],
+            "lectures": [{"key": lecture["key"], "title": lecture["title"], "session_type": lecture["session_type"], "academic_order": lecture["academic_order"], "concepts": [nodes[cid] for cid in lecture["concept_ids"]]} for lecture in lectures],
             "unassigned": [node for cid, node in nodes.items() if cid not in placed],
         })
 
@@ -262,31 +263,38 @@ def routed_objective(course_id, learner):
     return objective
 
 
+def recommendation_for_course(learner, course_id, objective_id=None):
+    """Resolve the same server-owned next activity shown by the learning page."""
+    course = load_course(course_id, learner)
+    target = course.concept(objective_id or routed_objective(course_id, learner))
+    prerequisites, advice = assess(course, learner, course_id, target)
+    struggling = is_struggling(course.mastery[target])
+    activity = next_activity(advice, struggling, prerequisites)
+    chosen = course.state(activity["concept_id"] or target)
+    return {
+        "objective_id": chosen["objective_id"],
+        "concept_id": chosen["concept_id"],
+        "label": chosen["label"],
+        "activity": ACTIVITY_NAMES.get(activity["activity"], activity["activity"]),
+        "reason_code": activity["reason_code"],
+        "reason": REASONS[activity["reason_code"]],
+        "needs_prerequisite_check": activity["activity"] == "prerequisite_check",
+        "remediation_required": activity["activity"] == "remediation",
+        "can_proceed": True,
+        "original_target": course.state(target),
+        "reactive": struggling,
+        "release_id": course.release_id,
+    }
+
+
 class NextView(AccountAPIView):
     permission_classes = [IsCourseStudent]
 
     def get(self, request, course_id):
         data = parse(NextQuery, request.query_params.dict())
         learner = active_learner(request.user, course_id)
-        course = load_course(course_id, learner)
-        target = course.concept(data.get("objective_id") or routed_objective(course_id, learner))
-        prerequisites, advice = assess(course, learner, course_id, target)
-        struggling = is_struggling(course.mastery[target])
-        activity = next_activity(advice, struggling, prerequisites)
-        chosen = course.state(activity["concept_id"] or target)
-        return Response({
-            "objective_id": chosen["objective_id"],
-            "concept_id": chosen["concept_id"],
-            "label": chosen["label"],
-            "activity": ACTIVITY_NAMES.get(activity["activity"], activity["activity"]),
-            "reason_code": activity["reason_code"],
-            "reason": REASONS[activity["reason_code"]],
-            "needs_prerequisite_check": activity["activity"] == "prerequisite_check",
-            "remediation_required": activity["activity"] == "remediation",
-            "can_proceed": True,
-            "original_target": course.state(target),
-            "reactive": struggling,
-        })
+        result = recommendation_for_course(learner, course_id, data.get("objective_id"))
+        return Response({key: value for key, value in result.items() if key != "release_id"})
 
 
 def write_event(learner, course_id, data, event_type, objective_id, payload):

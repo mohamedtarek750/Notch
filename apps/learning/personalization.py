@@ -1,6 +1,6 @@
 """Internal Phase 1 context and eligibility. No HTTP or content delivery entry point."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Literal
 from uuid import UUID
@@ -8,7 +8,7 @@ from uuid import UUID
 from django.http import Http404
 from rest_framework.exceptions import NotAuthenticated
 
-from apps.accounts.api import preferences_for
+from apps.accounts.api import onboarding_for, preferences_for
 from apps.accounts.models import Account
 from apps.accounts.permissions import ConsentRequired, require_active_consent
 from apps.accounts.services import course_access
@@ -48,6 +48,7 @@ class SavedPreferences:
     presentation: Presentation | None = None
     lesson_language: Literal["ar", "en", "mixed"] | None = None
     ui_language: Literal["ar", "en"] | None = None
+    onboarding: dict[str, object] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -109,7 +110,7 @@ def build_context(
             advice["action"],
             advice["reason_code"],
         ),
-        preferences=SavedPreferences(**preferences_for(account)),
+        preferences=SavedPreferences(**preferences_for(account), onboarding=onboarding_for(account)["draft"]),
         temporary_presentation=temporary_presentation,
         objective_evidence_ids=frozenset(course.concepts[concept_id].evidenceIds),
     )

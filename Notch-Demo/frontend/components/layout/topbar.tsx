@@ -43,7 +43,7 @@ export function Topbar({ role, studentWorkspace = false }: { role: Role; student
         </nav>
         {/* The Control Center has its own large context selectors. */}
         {role !== "demo" && !studentWorkspace ? <ContextControls hideLabel className="hidden w-[420px] shrink-0 xl:grid" /> : null}
-        {role === "student" && <><StudentTerm /><LanguageControl /></>}
+        {role === "student" && <><span className="hidden sm:block"><StudentTerm /></span><LanguageControl /></>}
         {role === "instructor" && studentWorkspace && <><InstructorTerm /><InstructorLanguageControl /><InstructorTopbarExtras /></>}
         {isLiveMode() && (role === "student" || role === "advisor") && <PortalAccountMenu />}
         {role === "admin" && <AdminTopbarControls />}

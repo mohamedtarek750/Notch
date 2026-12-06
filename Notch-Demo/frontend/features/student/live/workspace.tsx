@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api, ApiError } from "@/services/api-client";
 import { isLiveMode } from "@/services/api-mode";
+import { studentHomePreviewEnabled } from "@/services/student-home-preview";
 import type { Bilingual, Me, Role } from "@/services/api-types";
 import { homeFor } from "@/services/live-views";
 import { StudentPortalLayout, useStudent } from "@/features/student/portal/context";
@@ -104,6 +105,15 @@ export function LiveWorkspace({ children, requiredRole }: { children: React.Reac
     return () => { active = false; };
   }, [reload]);
 
+  const pathname = usePathname();
+  const router = useRouter();
+  useEffect(() => {
+    if (!me || me.role !== "student") return;
+    const onboarding = pathname === "/student/onboarding";
+    if (!me.onboarding_completed && !onboarding) router.replace("/student/onboarding");
+    else if (me.onboarding_completed && pathname === "/student") return;
+  }, [me, pathname, router]);
+
   return <div className="min-h-dvh" lang={language} dir={language === "ar" ? "rtl" : "ltr"}>
     <a href="#live-main" className="sr-only focus:not-sr-only">{t("Skip to main content", "انتقل إلى المحتوى")}</a>
     <header className="border-b bg-card">
@@ -143,6 +153,7 @@ export function LiveWorkspace({ children, requiredRole }: { children: React.Reac
  */
 export function LiveSessionProvider({ children, requiredRole, language = "en" }: { children: React.ReactNode; requiredRole: Role; language?: Language }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [me, setMe] = useState<Me | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -154,6 +165,10 @@ export function LiveSessionProvider({ children, requiredRole, language = "en" }:
     });
     return () => { active = false; };
   }, [router]);
+  useEffect(() => {
+    if (!me || me.role !== "student") return;
+    if (!me.onboarding_completed && pathname !== "/student/onboarding") router.replace("/student/onboarding");
+  }, [me, pathname, router]);
   const t: Translate = (en, ar) => language === "ar" ? ar : en;
   if (failed) return <main className="mx-auto max-w-xl p-8"><p role="alert" className="rounded-xl border border-danger bg-danger-soft p-4 text-danger-ink">{t("Your account could not be loaded. Check the connection and reload.", "تعذّر تحميل حسابك. تحقّق من الاتصال وأعد التحميل.")} <Link className="underline" href="/login">{t("Sign in", "تسجيل الدخول")}</Link></p></main>;
   if (!me) return <div className="min-h-dvh bg-background p-8"><p role="status" className="sr-only">{t("Loading your account…", "جارٍ تحميل حسابك…")}</p><div className="h-12 w-48 animate-pulse rounded-xl bg-muted" /></div>;
@@ -179,14 +194,17 @@ export function StudentModeLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { language } = useStudent();
   if (!isLiveMode()) return <StudentPortalLayout>{children}</StudentPortalLayout>;
+  if (path === "/student/onboarding") return <LiveSessionProvider requiredRole="student" language={language}>
+    <div className="min-h-dvh bg-background">{children}</div>
+  </LiveSessionProvider>;
   return <LiveSessionProvider requiredRole="student" language={language}>
-    <StudentPortalLayout live>{path !== "/student/personalized-learning" && path !== "/student/courses/fixture-classification/lectures/sample" && <StudentBanner real={STUDENT_LIVE.some(re => re.test(path))} />}{children}</StudentPortalLayout>
+    <StudentPortalLayout live>{path !== "/student" && path !== "/student/personalized-learning" && path !== "/student/courses/fixture-classification/lectures/sample" && <StudentBanner real={STUDENT_LIVE.some(re => re.test(path))} />}{children}</StudentPortalLayout>
   </LiveSessionProvider>;
 }
 
 function StudentBanner({ real }: { real: boolean }) {
   const { language } = useStudent();
-  return <DataBanner kind={real ? "real" : "simulated"} language={language === "ar" ? "ar" : "en"} />;
+  return <DataBanner kind={real && !studentHomePreviewEnabled() ? "real" : "simulated"} language={language === "ar" ? "ar" : "en"} />;
 }
 
 export function SignedInNotice() {

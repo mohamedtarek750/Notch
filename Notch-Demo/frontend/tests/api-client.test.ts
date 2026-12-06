@@ -2,6 +2,7 @@ import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { ApiError, createApiClient } from "@/services/api-client";
 import { isLiveMode } from "@/services/api-mode";
+import { studentHomePreviewResponse } from "@/services/student-home-preview";
 
 const originalMode = process.env.NEXT_PUBLIC_API_MODE;
 beforeEach(() => { process.env.NEXT_PUBLIC_API_MODE = "live"; });
@@ -10,6 +11,61 @@ afterEach(() => {
   else process.env.NEXT_PUBLIC_API_MODE = originalMode;
 });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+test("student Home preview follows read contracts only in development", async () => {
+  const environment = process.env as Record<string, string | undefined>;
+  const mode = environment.NODE_ENV;
+  const preview = process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW;
+  const previewState = process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW_STATE;
+  try {
+    environment.NODE_ENV = "development";
+    process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW = "1";
+    const client = createApiClient({ fetch: async () => { throw new Error("preview reads should not hit the backend"); } });
+    const account = await client.me();
+    const courses = await client.courses();
+    const currentCourses = await client.request<{ term: { id: string; is_current: boolean }; items: { id: string; resume: null }[] }>("/me/courses");
+    const currentTerm = await client.request<{ term: { id: string; is_current: boolean } }>("/academic-terms/current");
+    const courseId = courses.items[0].id;
+    const [path, overview, activity, planner, recommendation] = await Promise.all([client.path(courseId), client.learningOverview(), client.learningActivity(), client.planner(), client.nextActivity(courseId)]);
+    assert.equal(account.role, "student");
+    assert.equal(account.courses[0].course_id, courseId);
+    assert.equal(currentCourses.term.id, currentTerm.term.id);
+    assert.equal(currentCourses.term.is_current, true);
+    assert.deepEqual(currentCourses.items.map(item => item.id), [courseId]);
+    assert.equal(currentCourses.items[0].resume, null);
+    assert.equal(currentTerm.term.id, courses.items[0].term?.id);
+    assert.equal(currentTerm.term.is_current, true);
+    const structure = await client.structure(courseId);
+    assert.deepEqual(structure.lectures.map(session => session.academic_order), [1, 2]);
+    assert.ok(path.next?.next_objective_id);
+    assert.equal(recommendation.objective_id, "functions");
+    assert.equal(recommendation.activity, "practice");
+    assert.equal(overview.courses[0].total, Object.values(overview.courses[0].bands).reduce((sum, value) => sum + value, 0));
+    assert.ok(overview.summary.mastery.assessed_concepts > 0);
+    process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW_STATE = "insufficient-evidence";
+    const insufficient = await client.learningOverview();
+    assert.equal(insufficient.summary.mastery.value, null);
+    assert.equal(insufficient.summary.mastery.assessed_concepts, 0);
+    assert.equal(insufficient.summary.coverage.assessed, 0);
+    assert.equal(insufficient.courses[0].bands.not_assessed, insufficient.courses[0].total);
+    assert.deepEqual(insufficient.courses[0].focus, []);
+    await assert.rejects(client.nextActivity(courseId), (error: unknown) => error instanceof ApiError && error.status === 404 && error.code === "no_learning_recommendation");
+    assert.ok(activity.days.every(day => day.date && Number.isInteger(day.total)));
+    assert.ok(activity.streak.current_days >= 0);
+    assert.ok(planner.items.every(item => item.course_id === courseId));
+    assert.equal(planner.adaptive_items[0].status, "active");
+    assert.equal(studentHomePreviewResponse(`/courses/${courseId}/announcements`, "GET")?.status, 503);
+    assert.equal(studentHomePreviewResponse(`/me/planner/${planner.adaptive_items[0].id}/self-report`, "POST")?.status, 409);
+    assert.equal(studentHomePreviewResponse("/auth/login", "POST")?.status, 409);
+    await assert.rejects(client.tutor(courseId, { question: "preview" }), /live writes and AI requests are disabled/);
+    environment.NODE_ENV = "production";
+    assert.equal(studentHomePreviewResponse("/me", "GET"), null);
+  } finally {
+    if (mode === undefined) delete environment.NODE_ENV; else environment.NODE_ENV = mode;
+    if (preview === undefined) delete process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW; else process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW = preview;
+    if (previewState === undefined) delete process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW_STATE; else process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW_STATE = previewState;
+  }
+});
 
 test("demo is the default and never makes API calls", async () => {
   delete process.env.NEXT_PUBLIC_API_MODE;
@@ -123,5 +179,21 @@ test("tutor forwards style and objective_id only when given and returns the job 
   assert.deepEqual(bodies, [
     { question: "What is a loop?", locale: "en" },
     { purpose: "official", question: "What is a loop?", locale: "ar", style: "step_by_step", objective_id: "c:loops" },
+  ]);
+});
+
+test("onboarding draft and completion use the authenticated account endpoints", async () => {
+  const calls: { path: string; method?: string; body?: unknown; csrf: string | null }[] = [];
+  const api = createApiClient({ readCookie: () => "csrftoken=token", fetch: async (path, init) => {
+    calls.push({ path: String(path), method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : undefined, csrf: new Headers(init?.headers).get("X-CSRFToken") });
+    return json({ draft: {}, completed: false });
+  } });
+  await api.onboarding();
+  await api.saveOnboardingDraft({ learning_language: "mixed", presentations: ["automatic"] });
+  await api.completeOnboarding();
+  assert.deepEqual(calls, [
+    { path: "/api/v1/me/onboarding", method: "GET", body: undefined, csrf: null },
+    { path: "/api/v1/me/onboarding", method: "PUT", body: { draft: { learning_language: "mixed", presentations: ["automatic"] } }, csrf: "token" },
+    { path: "/api/v1/me/onboarding/complete", method: "POST", body: {}, csrf: "token" },
   ]);
 });

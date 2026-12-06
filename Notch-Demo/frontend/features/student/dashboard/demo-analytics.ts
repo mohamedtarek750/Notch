@@ -56,9 +56,30 @@ export function demoAnalytics(courseId: string, weeks: number, student: Paramete
       explanations: inWeek.reduce((n, day) => n + day.explanations, 0),
     };
   });
+  const qualifyingDates = days.filter(day => day.answers > 0).map(day => day.date);
+  const todayDate = qualifyingDates.includes(today) ? today : addDays(today, -1);
+  let streak = 0;
+  for (let day = todayDate; qualifyingDates.includes(day); day = addDays(day, -1)) streak += 1;
+  const assessed = scope.flatMap(c => c.concepts).filter(k => bandOf(k.mastery) !== "not_assessed");
+  const mastery = assessed.length ? assessed.reduce((sum, concept) => sum + concept.mastery, 0) / assessed.length / 100 : null;
   return {
     history: { timezone: "Africa/Cairo", scope: "current_published_release", courses: overviewCourses, weeks: historyWeeks, insufficient_history: false },
-    activity: { timezone: "Africa/Cairo", days, weeks: activityWeeks, active_days: days.filter(day => day.total > 0).length },
-    overview: { courses: overviewCourses },
+    activity: {
+      timezone: "Africa/Cairo", days, weeks: activityWeeks,
+      active_days: days.filter(day => day.total > 0).length,
+      streak: { current_days: streak, qualifying_dates: qualifyingDates },
+    },
+    overview: {
+      summary: {
+        mastery: { value: mastery, assessed_concepts: assessed.length },
+        mastered_concepts: assessed.filter(concept => bandOf(concept.mastery) === "mastered").length,
+        coverage: {
+          assessed: assessed.length,
+          total: concepts.length,
+          ratio: concepts.length ? assessed.length / concepts.length : null,
+        },
+      },
+      courses: overviewCourses,
+    },
   };
 }
