@@ -1,6 +1,7 @@
 """T-12 / D43 learning page API: scenarios on a seeded learner, events and privacy."""
 
 import uuid
+from datetime import timedelta
 
 import pytest
 from django.conf import settings
@@ -11,7 +12,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import Account, Learner
 from apps.core.middleware import tenant_context
 from apps.jobs.models import EngineJob
-from apps.learning.models import Delivery, InteractionEvent
+from apps.learning.models import Delivery, InteractionEvent, MasterySnapshot, TeachingSession
 from apps.reference.models import (
     RefCourseAccess,
     RefEvidenceChunk,
@@ -77,6 +78,42 @@ def history(client, **outcomes):
             delivery = Delivery.objects.create(learner=learner, item_id=family, item_digest="a" * 64, key_ref="a", choice_ids=["a", "b"], family_id=family, objective_id=objective(cid), difficulty="easy", context="practice")
             InteractionEvent.objects.create(learner=learner, course_id=COURSE, event_type="answer_submitted", occurred_at=timezone.now(), client_sequence=sequence, delivery=delivery, item_id=family, objective_id=objective(cid), assisted_at_submission=False, is_correct=outcome == "1", payload={"context": "practice", "unknown": False, "selected_option_id": "a" if outcome == "1" else "b", "answer_format": "choice", "delivery_id": str(delivery.pk), "difficulty": "easy"})
             sequence += 1
+
+
+def test_teaching_session_resumes_across_days_and_stays_learner_owned(student):
+    """A queued informal lesson persists without creating assessment evidence."""
+    from apps.accounts.services import accept_consent
+
+    endpoint = ROOT + "teaching"
+    started = student.post(endpoint, {"objective_id": TARGET, "locale": "en"}, format="json")
+    assert started.status_code == 201
+    session_id = started.data["session"]["id"]
+    assert started.data["session"]["waiting"] is True
+    saved = TeachingSession.objects.get(pk=session_id)
+    assert saved.learner == learner_of(student)
+
+    saved.updated_at = timezone.now() - timedelta(days=2)
+    saved.save(update_fields=["updated_at"])
+    resumed = student.get(endpoint, {"objective_id": TARGET})
+    assert resumed.status_code == 200
+    assert resumed.data["session"]["id"] == session_id
+    assert InteractionEvent.objects.count() == 0
+    assert MasterySnapshot.objects.count() == 0
+
+    other_id = f"other-{uuid.uuid4().hex}"
+    with tenant_context():
+        RefUser.objects.create(tenant_id=settings.NOTCH_TENANT_ID, id=other_id, name={})
+        RefMembership.objects.create(tenant_id=settings.NOTCH_TENANT_ID, user_id=other_id,
+                                     role="student", active=True)
+        RefCourseAccess.objects.create(tenant_id=settings.NOTCH_TENANT_ID, user_id=other_id,
+                                       course_id=COURSE, access_role="student", active=True)
+    other_account = Account.objects.create_user(university_email=f"{other_id}@example.test", ref_user_id=other_id)
+    accept_consent(other_account, COURSE, settings.CONSENT_VERSION)
+    other = APIClient()
+    other.force_authenticate(other_account)
+    own_lookup = other.get(endpoint, {"objective_id": TARGET})
+    assert own_lookup.status_code == 200 and own_lookup.data["session"] is None
+    assert other.post(f"{endpoint}/{session_id}/actions", {"action": "continue"}, format="json").status_code == 404
 
 
 def answer_live(client, cid, sequence, option="a"):

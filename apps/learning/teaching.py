@@ -281,7 +281,7 @@ class TeachingSessionView(AccountAPIView):
         check_tutor_access(request.user, course_id)
         learner = active_learner(request.user, course_id)
         course = load_course(course_id, learner)
-        state = course.concept(data["objective_id"])
+        state = course.state(course.concept(data["objective_id"]))
         session = TeachingSession.objects.select_for_update().filter(learner=learner, course_id=course_id,
             release_id=course.release_id, objective_id=state["objective_id"]).first()
         if not session:
@@ -296,7 +296,7 @@ class TeachingSessionView(AccountAPIView):
         check_tutor_access(request.user, course_id)
         learner = active_learner(request.user, course_id)
         course = load_course(course_id, learner)
-        state = course.concept(data["objective_id"])
+        state = course.state(course.concept(data["objective_id"]))
         session, created = TeachingSession.objects.select_for_update().get_or_create(
             learner=learner, course_id=course_id, release_id=course.release_id,
             objective_id=state["objective_id"], defaults={"concept_id": state["concept_id"]})

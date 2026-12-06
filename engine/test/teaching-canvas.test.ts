@@ -130,17 +130,23 @@ test("connected canvas recomputes expressions, plots, tables and highlights from
   };
   const generated = validateTeaching(teaching({ canvas: connected }), AUTHORIZED);
   assert.ok(generated?.canvas);
-  assert.equal(generated.canvas.primitives[0].expression, "f(3) = 6");
-  assert.equal(generated.canvas.primitives[0].highlighted, false);
-  assert.deepEqual(generated.canvas.primitives[1].points, [[0, 0], [3, 6]]);
-  assert.deepEqual(generated.canvas.primitives[2].rows, [["x", "f(x)"], [3, 6]]);
+  const [formula, plot, table] = generated.canvas.primitives;
+  if (formula.kind !== "expression" || plot.kind !== "plot" || table.kind !== "table")
+    throw new Error("Unexpected connected teaching primitives");
+  assert.equal(formula.expression, "f(3) = 6");
+  assert.equal(formula.highlighted, false);
+  assert.deepEqual(plot.points, [[0, 0], [3, 6]]);
+  assert.deepEqual(table.rows, [["x", "f(x)"], [3, 6]]);
 
   const updated = applyCanvasInteraction(generated.canvas, "input", 5);
   assert.ok(updated);
-  assert.equal(updated.primitives[0].expression, "f(5) = 10");
-  assert.equal(updated.primitives[0].highlighted, true);
-  assert.deepEqual(updated.primitives[1].points, [[0, 0], [5, 10]]);
-  assert.deepEqual(updated.primitives[2].rows, [["x", "f(x)"], [5, 10]]);
+  const [updatedFormula, updatedPlot, updatedTable] = updated.primitives;
+  if (updatedFormula.kind !== "expression" || updatedPlot.kind !== "plot" || updatedTable.kind !== "table")
+    throw new Error("Unexpected updated teaching primitives");
+  assert.equal(updatedFormula.expression, "f(5) = 10");
+  assert.equal(updatedFormula.highlighted, true);
+  assert.deepEqual(updatedPlot.points, [[0, 0], [5, 10]]);
+  assert.deepEqual(updatedTable.rows, [["x", "f(x)"], [5, 10]]);
   assert.equal(applyCanvasInteraction(generated.canvas, "input", 5.5), null);
 });
 
