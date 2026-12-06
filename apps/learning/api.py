@@ -715,6 +715,32 @@ def check_tutor_access(user, course_id):
             raise ExamProtected()
 
 
+def official_tutor_payload(user, course_id, objective_id, question, *, locale="en", style="default", detail="standard"):
+    """The existing official tutor boundary, shared by direct asks and teaching sessions."""
+    from apps.accounts.models import Preference
+    from apps.staff.models import CourseSetting
+
+    check_tutor_access(user, course_id)
+    learner = own_learner(user, course_id)
+    release_id, concept = official_target(course_id, objective_id)
+    latest = {}
+    snapshots = MasterySnapshot.objects.filter(learner=learner, course_id=course_id).order_by("-computed_at", "-id")
+    for snapshot in snapshots:
+        latest.setdefault(snapshot.objective_id, snapshot.mastery)
+    preference = Preference.objects.filter(account=user).first()
+    setting = CourseSetting.objects.filter(course_id=course_id).first()
+    return {
+        "question": question, "locale": locale,
+        "strictness": setting.tutor_strictness if setting else "hints-then-answer",
+        "course_ids": [course_id],
+        "mastery_context": [{"objective_id": objective, "band": tutor_band(value)} for objective, value in sorted(latest.items())],
+        "preferences": {"presentation": tutor_presentation(preference)},
+        "style": style, "objective_id": objective_id,
+        "purpose": "official", "release_id": release_id, "concept_id": concept.id,
+        "structured": True, "detail": detail,
+    }
+
+
 def check_tutor_result(user, job):
     from apps.reference.models import RefEvidenceChunk, RefMaterialVersion
 

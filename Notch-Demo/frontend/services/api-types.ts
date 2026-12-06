@@ -141,6 +141,26 @@ export type TutorAnswer = {
   citations?: string[];
   refused?: { reason: "out_of_scope" | "injection" | "exam_protected" | "no_evidence" } | null;
 };
+/** Version 1 non-scored teaching canvas. All text nodes cite the current authorized release. */
+export type TeachingCanvas = { kind: "cited_step_flow"; version: 1; nodes: {
+  id: string; kind: ExplanationSectionKind; text: string; evidence_ids: string[];
+}[]; edges: [number, number][] };
+export type TeachingPrimitive = { id: string; title: string; evidence_ids: string[] } & (
+  | { kind: "expression"; expression: string }
+  | { kind: "plot"; points: [number, number][] }
+  | { kind: "graph"; nodes: string[]; edges: [number, number][] }
+  | { kind: "array"; values: (string | number)[] }
+  | { kind: "table" | "matrix"; rows: (string | number)[][] }
+  | { kind: "slider"; min: number; max: number; step: number; value: number }
+);
+export type ComposableTeachingCanvas = { kind: "composable"; version: 2; primitives: TeachingPrimitive[]; active: number };
+export type TeachingSession = {
+  id: string; course_id: string; release_id: string; concept_id: string; objective_id: string;
+  plan: { kind: ExplanationSectionKind | TeachingPrimitive["kind"]; id: string }[];
+  turns: { role: "teacher" | "student" | "system"; kind: string; text: string; citations?: string[]; sections?: ExplanationSection[] }[];
+  canvas: TeachingCanvas | ComposableTeachingCanvas | Record<string, never>; focus_index: number; strategy: TutorStyle | "inquiry";
+  waiting: boolean; updated_at: string; check_recommended: boolean;
+};
 export type JobStatus = "queued" | "processing" | "completed" | "failed" | "cancelled";
 export type Job = { id: string; kind: string; status: JobStatus; result?: Record<string, unknown> | null; error_code?: string | null; created_at?: string; completed_at?: string | null };
 export type BankSettings = {
