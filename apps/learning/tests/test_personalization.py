@@ -97,7 +97,11 @@ def test_context_uses_existing_session_preferences_and_knowledge(student):
     assert context.knowledge.recommended_action == "collect_evidence"
     assert context.preferences.presentation == "steps"
     assert context.preferences.lesson_language == "ar"
-    assert context.preferences.onboarding == {"learning_goals": ["deep_understanding"], "session_duration": "30_60"}
+    # The saved answers plus the two answers projected from the legacy lesson_language/presentation.
+    assert context.preferences.onboarding == {
+        "learning_language": "arabic_technical", "presentations": ["step_by_step"],
+        "learning_goals": ["deep_understanding"], "session_duration": "30_60",
+    }
     assert context.temporary_presentation == "example"
     assert context.effectiveness is None
     saved.refresh_from_db()

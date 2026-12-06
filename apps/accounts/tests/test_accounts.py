@@ -112,10 +112,17 @@ ENDPOINTS = [
     ("put", "/api/v1/me/preferences", {"ui_language": "ar"}, 401, 200),
     ("get", "/api/v1/me/data", None, 401, 200),
     ("delete", "/api/v1/me/data", {"confirm": True}, 401, 204),
+    # Student onboarding: instructors and advisors get 403 (see STUDENT_ONLY below).
+    ("get", "/api/v1/me/onboarding", None, 401, 200),
+    ("put", "/api/v1/me/onboarding", {"draft": {"learning_language": "english"}}, 401, 200),
+    # Completing an empty questionnaire is rejected: every answer is required.
+    ("post", "/api/v1/me/onboarding/complete", {}, 401, 400),
     ("post", "/api/v1/consent", {
         "course_id": "T03-A", "action": "accept", "form_version": "2026-11",
     }, 401, 200),
 ]
+
+STUDENT_ONLY = {"/api/v1/me/onboarding", "/api/v1/me/onboarding/complete"}
 
 
 @pytest.mark.parametrize("role", [None, "student", "instructor", "advisor"])
@@ -126,6 +133,8 @@ def test_role_endpoint_matrix(identities, role, method, url, data, anonymous, au
     expected = authenticated if role else anonymous
     if role in {"instructor", "advisor"} and url == "/api/v1/consent":
         expected = 404
+    if role in {"instructor", "advisor"} and url in STUDENT_ONLY:
+        expected = 403
     if role and method == "delete":
         register_fake_erase_hook()
     response = getattr(client, method)(url, data, format="json")

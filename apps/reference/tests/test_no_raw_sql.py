@@ -48,6 +48,10 @@ ALLOWED = {
         "update_prerequisite_proposal: T-08d UPDATE of one reviewed prerequisite-extraction proposal, never a published one (1 cursor, 1 SQL); "
         "auto_approve_material_version: no-review UPDATE of pending pages to approved, scoped by tenant/course/version (1 cursor, 1 SQL)",
     ),
+    "accounts/onboarding.py": (
+        counts(0, 0, 3),
+        "No SQL: three validation messages that start with the word \"Select\" (\"Select a valid option.\")",
+    ),
     "knowledge/auto.py": (
         counts(0, 1, 1),
         "claim: per-course pg_try_advisory_xact_lock so concurrent reads skip the automatic graph step (1 cursor, 1 SQL)",
@@ -57,8 +61,9 @@ ALLOWED = {
         "auto_approve_drafts: per-course pg_try_advisory_xact_lock so concurrent reads skip automatic approval (1 cursor, 1 SQL)",
     ),
     "knowledge/tests/test_auto.py": (
-        counts(0, 3, 10),
-        "no-review tests: seed material/evidence/proposal rows as the engine would, read back page and version status",
+        counts(0, 3, 12),
+        "no-review tests: seed material/evidence/proposal rows as the engine would, read back page and version status; "
+        "hold and release the per-course advisory lock from a second connection and read app.tenant_id",
     ),
     "knowledge/tests/test_hierarchy.py": (
         counts(0, 1, 3),
@@ -101,13 +106,14 @@ ALLOWED = {
         "T-07 tests that connect as the engine role and prove which statements it is refused",
     ),
     "jobs/tests/test_engine_kinds.py": (
-        counts(0, 3, 9),
-        "T-07 D34 end-to-end tests: seed material/evidence/exam rows, quarantine evidence, clean up, "
-        "read page status after the automatic approval",
+        counts(0, 4, 15),
+        "T-07 D34 end-to-end tests: seed material/evidence/exam/record rows, quarantine and re-approve evidence, clean up, "
+        "read page status after the automatic approval; tutor-consent check reads through the engine role's own cursor",
     ),
     "learning/tests/test_d43_events.py": (
-        counts(0, 2, 1),
-        "T-12 privacy tests: scan every table for a question marker and introspect nb_scope_miss_counter columns (read-only)",
+        counts(0, 4, 4),
+        "T-12 privacy tests: seed one material version and evidence chunk, mark it not sendable to the model, "
+        "scan every table for a question marker and introspect nb_scope_miss_counter columns",
     ),
     "jobs/tests/test_engine_run.py": (
         counts(0, 3, 5),
