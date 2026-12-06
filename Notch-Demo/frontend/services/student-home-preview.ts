@@ -80,6 +80,21 @@ function planner(): Planner {
 
 export function studentHomePreviewResponse(pathname: string, method: string): Response | null {
   if (!studentHomePreviewEnabled()) return null;
+  // Scripted display fixture for the real learning route. It never claims to be an AI result
+  // and is unreachable in production. All other preview writes remain disabled.
+  if (process.env.NEXT_PUBLIC_INTERACTIVE_TEACHER_PREVIEW === "1" && method === "POST" && pathname.split("?")[0] === `/courses/${course.id}/tutor`) {
+    return Response.json({
+      answer: { locale: "en", text: "Development preview · scripted teaching content, not a live AI response.", sections: [
+        { kind: "key_idea", text: "Development preview: a function groups reusable instructions under a name.", evidence_ids: ["preview-only"] },
+        { kind: "step", text: "Name the function and decide what input it needs.", evidence_ids: ["preview-only"] },
+        { kind: "step", text: "Run the function with an input, then observe its output.", evidence_ids: ["preview-only"] },
+        { kind: "example", text: "Development preview: double(3) returns 6 when double multiplies its input by two.", evidence_ids: ["preview-only"] },
+        { kind: "common_mistake", text: "Defining a function does not run it; call it to see a result.", evidence_ids: ["preview-only"] },
+        { kind: "summary", text: "Development preview: input goes in, instructions run, output comes back.", evidence_ids: ["preview-only"] },
+      ] },
+      citations: ["Development preview fixture · not a course source"],
+    });
+  }
   const extended = coursePreviewResponse(pathname, method, course, overview, planner());
   if (extended) return extended;
   const pathOnly = pathname.split("?")[0];

@@ -67,6 +67,33 @@ test("student Home preview follows read contracts only in development", async ()
   }
 });
 
+test("interactive teacher fixture requires its own development flag", async () => {
+  const environment = process.env as Record<string, string | undefined>;
+  const original = {
+    node: environment.NODE_ENV,
+    home: environment.NEXT_PUBLIC_STUDENT_HOME_PREVIEW,
+    teacher: environment.NEXT_PUBLIC_INTERACTIVE_TEACHER_PREVIEW,
+  };
+  try {
+    environment.NODE_ENV = "development";
+    environment.NEXT_PUBLIC_STUDENT_HOME_PREVIEW = "1";
+    environment.NEXT_PUBLIC_INTERACTIVE_TEACHER_PREVIEW = "1";
+    const client = createApiClient({ fetch: async () => { throw new Error("scripted preview must stay local"); } });
+    const response = await client.tutor("preview-functions", { purpose: "official", objective_id: "functions", question: "Functions", structured: true });
+    assert.ok("answer" in response);
+    if ("answer" in response) {
+      assert.match(response.answer.answer?.text ?? "", /scripted teaching content, not a live AI response/);
+      assert.ok(response.answer.answer?.sections?.every(section => section.evidence_ids.includes("preview-only")));
+    }
+    environment.NODE_ENV = "production";
+    assert.equal(studentHomePreviewResponse("/courses/preview-functions/tutor", "POST"), null);
+  } finally {
+    for (const [key, value] of Object.entries({ NODE_ENV: original.node, NEXT_PUBLIC_STUDENT_HOME_PREVIEW: original.home, NEXT_PUBLIC_INTERACTIVE_TEACHER_PREVIEW: original.teacher })) {
+      if (value === undefined) delete environment[key]; else environment[key] = value;
+    }
+  }
+});
+
 test("demo is the default and never makes API calls", async () => {
   delete process.env.NEXT_PUBLIC_API_MODE;
   assert.equal(isLiveMode(), false);
