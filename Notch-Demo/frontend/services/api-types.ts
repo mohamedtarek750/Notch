@@ -252,7 +252,8 @@ export type ConceptNodeState = "completed" | "locked" | "available";
  * concept everywhere it appears: same id, objective, evidence and state; only `parent_id` (this occurrence's context) differs. */
 export type SubConcept = ConceptState & { state: ConceptNodeState; parent_id?: string; depth?: number; parent_ids?: string[]; shared?: boolean };
 /** `sub_concept_coverage` is derived progress (mastered sub-concepts, each once), not verified mastery of the concept itself. */
-export type StructureNode = ConceptState & { state: ConceptNodeState; scope: "course" | "foundation" | null; prerequisite_ids: string[]; sub_concepts: SubConcept[]; sub_concept_coverage?: { mastered: number; total: number } };
+/** `taught_in`: for a foundation concept, the course that teaches it, when the student is enrolled there. */
+export type StructureNode = ConceptState & { state: ConceptNodeState; scope: "course" | "foundation" | null; prerequisite_ids: string[]; sub_concepts: SubConcept[]; sub_concept_coverage?: { mastered: number; total: number }; taught_in?: { course_id: string; title: Bilingual } };
 export type SessionType = "lecture" | "tutorial" | "lab";
 export type LearningStructure = { release_id: string; recent_practice_objective_id?: string | null; lectures: { key: string; title: string; session_type?: SessionType; academic_order?: number | null; concepts: StructureNode[] }[]; unassigned: StructureNode[] };
 export type WarningLevel = "significant" | "minor" | "low_confidence";

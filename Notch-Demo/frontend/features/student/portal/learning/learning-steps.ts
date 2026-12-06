@@ -1,4 +1,4 @@
-import type { StructureNode, SubConcept } from "@/services/api-types";
+import type { LearningStructure, StructureNode, SubConcept } from "@/services/api-types";
 
 export type LearningStepPhase = "explanation" | "understanding-check";
 export type LearningRoadmapGroup = { key: string; node: StructureNode };
@@ -39,4 +39,26 @@ export function buildLearningSteps(groups: readonly LearningRoadmapGroup[]): Lea
     });
     return steps;
   });
+}
+
+/**
+ * Roadmap groups: one lecture's concepts, or the whole course (lecture concepts, then concepts without a lecture).
+ * Foundation concepts are prerequisites the course assumes or another course teaches, so they are not learning steps.
+ */
+export function learningGroups(structure: LearningStructure, lectureKey?: string | null): LearningRoadmapGroup[] {
+  if (lectureKey) return (structure.lectures.find(item => item.key === lectureKey)?.concepts ?? []).map(node => ({ key: `${lectureKey}:${node.concept_id}`, node }));
+  return [
+    ...structure.lectures.flatMap(item => item.concepts.map(node => ({ key: `${item.key}:${node.concept_id}`, node }))),
+    ...structure.unassigned.filter(node => node.scope !== "foundation").map(node => ({ key: `unassigned:${node.concept_id}`, node })),
+  ];
+}
+
+/** The course's foundation concepts (prerequisites from outside the course), shown apart from the learning steps. */
+export function foundationConcepts(structure: LearningStructure): StructureNode[] {
+  return structure.unassigned.filter(node => node.scope === "foundation");
+}
+
+/** Where a foundation concept is taught: that course's learning page, opened on the same concept. */
+export function teachingHref(node: StructureNode): string | null {
+  return node.taught_in ? `/student/courses/${encodeURIComponent(node.taught_in.course_id)}/progress?concept=${encodeURIComponent(node.concept_id)}` : null;
 }

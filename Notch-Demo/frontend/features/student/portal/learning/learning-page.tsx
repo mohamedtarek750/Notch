@@ -11,7 +11,7 @@ import type { Remote } from "./assist-panel";
 import { useOnline } from "./browser-state";
 import { ConceptExplanation, preferredStyle } from "./explanation";
 import { LectureDocument } from "./lecture-document";
-import { buildLearningSteps, type LearningRoadmapGroup, type LearningStep, type LearningStepPhase } from "./learning-steps";
+import { buildLearningSteps, foundationConcepts, learningGroups, teachingHref, type LearningRoadmapGroup, type LearningStep, type LearningStepPhase } from "./learning-steps";
 import styles from "./learning-page.module.css";
 import { LessonChat } from "./lesson-chat";
 import { OfflineNotice, PanelStatus } from "./panel-status";
@@ -49,7 +49,7 @@ export function LearningPage({ courseId, conceptId, objectiveId, viaId, lecture 
 }
 
 function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }: { courseId: string; conceptId?: string; objectiveId?: string; viaId?: string; lecture: LectureRef | null }) {
-  const { me, t, tp, language } = useLiveSession();
+  const { me, t, tp, text, language } = useLiveSession();
   const online = useOnline();
   const router = useRouter();
   const pathname = usePathname();
@@ -144,17 +144,9 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
   }
 
   // The roadmap: this lecture's concepts (all concepts when the page is not opened from a lecture).
-  const groups = useMemo((): LearningRoadmapGroup[] => {
-    if (!structure.data) return [];
-    if (lecture) {
-      return (structure.data.lectures.find(item => item.key === lecture.key)?.concepts ?? [])
-        .map(node => ({ key: `${lecture.key}:${node.concept_id}`, node }));
-    }
-    return [
-      ...structure.data.lectures.flatMap(item => item.concepts.map(node => ({ key: `${item.key}:${node.concept_id}`, node }))),
-      ...structure.data.unassigned.map(node => ({ key: `unassigned:${node.concept_id}`, node })),
-    ];
-  }, [structure.data, lecture]);
+  const groups = useMemo((): LearningRoadmapGroup[] => structure.data ? learningGroups(structure.data, lecture?.key) : [], [structure.data, lecture]);
+  // Prerequisites from outside the course are listed apart from the steps (course view only).
+  const foundations = useMemo(() => structure.data && !lecture ? foundationConcepts(structure.data) : [], [structure.data, lecture]);
   const steps = useMemo(() => buildLearningSteps(groups), [groups]);
   const atVia = entry?.parent?.concept_id;
   const at = steps.findIndex(step => step.concept.concept_id === currentId
@@ -163,6 +155,9 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
   const go = (offset: number) => { const step = steps[at + offset]; if (step) select(step.concept.concept_id, step.via, step.phase); };
 
   const practiceConcept = check?.prerequisite ?? concept;
+  // A foundation concept opened directly is a prerequisite taught elsewhere: point there instead of explaining it.
+  const foundation = !check && !entry?.parent && concept && "scope" in concept && concept.scope === "foundation" ? concept as StructureNode : null;
+  const teaching = foundation ? teachingHref(foundation) : null;
   const prerequisites = entry && "prerequisite_ids" in entry.node ? entry.node.prerequisite_ids.map(id => index.get(id)?.node).filter(node => !!node) : [];
   const sub = entry?.parent ? entry.node as SubConcept : null;
   const otherParents = sub?.shared ? (sub.parent_ids ?? []).filter(id => id !== sub.parent_id).map(id => index.get(id)?.node).filter(node => !!node) : [];
@@ -214,7 +209,15 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
             </ol>
           </details>;
         })}
-        {advice && gapTarget && <p className={styles.warning}>{t("Review the prerequisite", "راجع المتطلب السابق")}: <bdi dir="ltr">{gapTarget.label.en}</bdi></p>}
+        {!!foundations.length && <details open className={styles.roadmapGroup} data-testid="foundation-prerequisites">
+          <summary>{t("Prerequisites from other courses", "متطلبات سابقة من خارج المقرر")}</summary>
+          <ol>{foundations.map(node => <li key={`foundation:${node.concept_id}`}>
+            <button type="button" aria-current={foundation?.concept_id === node.concept_id ? "step" : undefined} onClick={() => select(node.concept_id)}>
+              <span aria-hidden="true">↗</span><span><bdi dir="ltr">{node.label.en}</bdi>{node.taught_in && <> · {text(node.taught_in.title)}</>}</span>
+            </button>
+          </li>)}</ol>
+        </details>}
+                {advice && gapTarget && <p className={styles.warning}>{t("Review the prerequisite", "راجع المتطلب السابق")}: <bdi dir="ltr">{gapTarget.label.en}</bdi></p>}
       </nav>
 
       <div className={styles.learning}>
@@ -254,6 +257,12 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
               <div className={styles.actions}><button type="button" onClick={() => setCheck(null)}>{tp(UI.backToGoal)}</button></div>
             </div>}
 
+            {foundation ? <div className={styles.notice} role="note" data-testid="foundation-concept">
+              <p>{foundation.taught_in
+                ? t(`This is a prerequisite taught in ${foundation.taught_in.title.en}. This course builds on it, so learn and practise it there.`, `هذا متطلب سابق يُدرَّس في مقرر ${foundation.taught_in.title.ar}. يبني هذا المقرر عليه، فتعلّمه وتدرّب عليه هناك.`)
+                : t("This is a prerequisite this course assumes you already know. It is not taught in this course's lectures.", "هذا متطلب سابق يفترض المقرر أنك تعرفه، ولا يُشرح في محاضرات هذا المقرر.")}</p>
+              {teaching && <div className={styles.actions}><Link className={styles.primary} href={teaching}>{t(`Open it in ${foundation.taught_in!.title.en}`, `افتحه في مقرر ${foundation.taught_in!.title.ar}`)}</Link></div>}
+            </div> : <>
             <div hidden={activePhase !== "explanation"} data-testid="learning-explanation">
               {practiceConcept && <ConceptExplanation key={`explain:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} concept={practiceConcept} disabled={!online} style={style} />}
             </div>
@@ -261,6 +270,7 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
               <h2 id="practice-title">{t("Understanding check", "اختبار الفهم")}{check && <> · <bdi dir="ltr">{check.prerequisite.label.en}</bdi></>}</h2>
               {practiceConcept && <PracticeCard key={`practice:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} objectiveId={practiceConcept.objective_id} disabled={!online} onAnswered={() => setRefresh(n => n + 1)} />}
             </section>
+            </>}
 
             <div className={styles.bottomNav}>
               <button type="button" disabled={at <= 0} onClick={() => go(-1)}>{t("← Previous", "→ السابق")}</button>

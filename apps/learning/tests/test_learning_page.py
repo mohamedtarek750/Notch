@@ -289,3 +289,27 @@ def test_learning_page_events_hold_no_text(student):
         assert set(event.payload) <= (WARNING_KEYS if event.event_type == "prerequisite_warning" else EXPLANATION_KEYS)
         for value in event.payload.values():
             assert isinstance(value, (bool, int, float)) or value in enums
+
+
+def test_structure_names_the_enrolled_course_that_teaches_a_foundation_concept(student, settings):
+    from apps.accounts.services import accept_consent
+
+    account = student.handler._force_user
+    with tenant_context():
+        repo = RecordRepository()
+        repo.create_course("MATH", {"code": "MATH", "title": {"ar": "رياضيات", "en": "Mathematics"}})
+        RefCourseAccess.objects.create(tenant_id=settings.NOTCH_TENANT_ID, user_id=account.ref_user_id, course_id="MATH", access_role="student", active=True)
+        sources = {"F": "MATH", "D": "NOT-ENROLLED"}
+        concepts = [{"id": cid, "label": {"ar": f"{cid}-ar", "en": cid}, "evidenceIds": evidence,
+                     **({"scope": "foundation", "importedFrom": sources[cid]} if cid in sources else {"scope": scope} if scope else {})}
+                    for cid, evidence, scope in CONCEPTS]
+        edges = [{"from": src, "to": dst, "type": kind, "reason": {"ar": "r", "en": "r"}} for src, dst, kind in EDGES]
+        repo.create_graph_release(COURSE, "release:13", {"graph": {"concepts": concepts, "edges": edges}, "publishedAt": "2026-12-01T00:00:00Z"})
+    accept_consent(account, "MATH", settings.CONSENT_VERSION)
+
+    data = student.get(ROOT + "structure").data
+    assert data["release_id"] == "release:13"
+    nodes = {node["concept_id"]: node for node in data["unassigned"]}
+    assert nodes["F"]["taught_in"] == {"course_id": "MATH", "title": {"ar": "رياضيات", "en": "Mathematics"}}
+    # A teaching course the student is not enrolled in is not linked; course concepts never are.
+    assert "taught_in" not in nodes["D"] and "taught_in" not in nodes["C"]

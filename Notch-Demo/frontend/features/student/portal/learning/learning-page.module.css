@@ -2,7 +2,7 @@
 .shell{height:calc(100dvh - 128px);min-height:560px;display:flex;flex-direction:column;gap:8px;color:var(--notch-ink)}
 .topline{height:44px;flex:none;display:flex;align-items:center;gap:20px;font-size:13px;color:var(--notch-muted)}
 .topline span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.topline a{color:var(--notch-ink);font-weight:650;text-decoration:none;white-space:nowrap}
-.topline button,.learningBar button,.popover button,.actions button,.bottomNav button,.docControls button,.docControls a,.roadmapAction{border:1px solid var(--notch-line);border-radius:9px;padding:8px 12px;background:var(--notch-surface);color:var(--notch-ink);cursor:pointer;text-decoration:none;font:inherit}
+.topline button,.learningBar button,.popover button,.actions button,.actions a,.bottomNav button,.docControls button,.docControls a,.roadmapAction{border:1px solid var(--notch-line);border-radius:9px;padding:8px 12px;background:var(--notch-surface);color:var(--notch-ink);cursor:pointer;text-decoration:none;font:inherit}
 .columns{flex:1;min-height:0;display:grid;grid-template-columns:minmax(210px,22%) minmax(0,1fr) minmax(270px,29%);border:1px solid var(--notch-line);border-radius:18px;background:var(--notch-surface);overflow:hidden;box-shadow:var(--notch-shadow-small)}
 .columns>*{min-width:0;min-height:0;overflow-y:auto;scrollbar-width:thin}.columns>*+*{border-inline-start:1px solid var(--notch-line)}
 .roadmap{padding:22px 18px;background:var(--notch-surface)}
