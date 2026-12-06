@@ -5,10 +5,26 @@ import { ArrowRight, BookOpen, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "@/services/api-client";
-import type { ConceptState, TeachingCanvas, TeachingSession, TutorDetail, TutorStyle } from "@/services/api-types";
+import type { ConceptState, TeachingCanvas, TeachingNextAction, TeachingSession, TeachingStrategy, TutorDetail, TutorStyle } from "@/services/api-types";
 import { SECTION_TITLES } from "./explanation-sections";
 import { TeachingPrimitives } from "./teaching-primitives";
 import { useLearningSession } from "./session";
+
+const STRATEGY_LABELS: Record<TeachingStrategy, [string, string]> = {
+  direct: ["Direct explanation", "شرح مباشر"],
+  step_by_step: ["Step-by-step", "خطوة بخطوة"],
+  worked_example: ["Worked example", "مثال محلول"],
+  inquiry: ["Inquiry", "استقصاء"],
+  predict_explain: ["Predict and explain", "توقّع واشرح"],
+  experiment: ["Interactive experiment", "تجربة تفاعلية"],
+  socratic: ["Socratic questions", "أسئلة سقراطية"],
+};
+const ACTION_LABELS: Record<TeachingNextAction, [string, string]> = {
+  explain: ["Explain", "اشرح"],
+  ask: ["Ask", "اسأل"],
+  investigate: ["Investigate", "استكشف"],
+  reflect: ["Reflect", "تأمل"],
+};
 
 function stepFlow(canvas: TeachingCanvas, focus: number, onFocus: (index: number) => void, disabled: boolean,
   t: (en: string, ar: string) => string) {
@@ -114,6 +130,10 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
         {canvas && stepFlow(canvas, session.focus_index, index => { void act("focus", undefined, index); }, busy || !!disabled, t)}
         {session.canvas.kind === "composable" && session.canvas.version === 2 && <TeachingPrimitives canvas={session.canvas} disabled={busy || !!disabled} onSlider={(id, value) => void interact(id, value)} />}
         {lastTurn && <div className="space-y-2 rounded-xl border bg-card p-4"><h3 className="font-semibold">{t("Teacher", "المدرّس")}</h3>
+          {lastTurn.strategy && <p className="text-xs text-muted-foreground">
+            {t("Approach", "الأسلوب")}: {t(...STRATEGY_LABELS[lastTurn.strategy])}
+            {lastTurn.next_action && <> · {t("Next", "التالي")}: {t(...ACTION_LABELS[lastTurn.next_action])}</>}
+          </p>}
           <p className="whitespace-pre-line text-sm leading-relaxed">{lastTurn.text}</p>
           {!!lastTurn.citations?.length && <p className="text-xs text-muted-foreground">{t("Course sources", "مصادر المقرر")}: {lastTurn.citations.join(", ")}</p>}</div>}
         {session.turns.length > 1 && <details className="rounded-xl border bg-card p-4 text-sm">

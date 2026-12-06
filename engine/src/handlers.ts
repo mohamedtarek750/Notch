@@ -33,6 +33,7 @@ import {
 import type { Kind } from "./schemas";
 import { focusConcept, tutorStyle } from "./tutor-style";
 import { detailInstruction, structuredSchema, validateSections } from "./tutor-sections";
+import { attachTeaching, teachingSchema } from "./teaching-canvas";
 import { withTutorConsent } from "./tutor-consent";
 
 export type Done = { result: unknown; tokens: number };
@@ -244,16 +245,26 @@ const tutorAnswer: Handler = async (job, { tenantId, model }) => {
   }
   await saveTrace(ctx, { ...base, outcome: "retrieved" });
   const generatedAt = new Date().toISOString();
-  // Phase 4: only official objective explanations are structured; questions stay plain text.
-  const structured = p.structured === true && Boolean(officialEvidence);
+  // Teaching output is only requested for the authorized, current official objective.
+  const teaching = p.teaching === true && Boolean(officialEvidence);
+  const structured = (p.structured === true || teaching) && Boolean(officialEvidence);
+  const responseSchema = structuredSchema(ANSWER_SCHEMA);
   const response = await authorizedModel.generate({
     operation: "tutor",
     system: SYSTEM_POLICY,
-    schema: structured ? structuredSchema(ANSWER_SCHEMA) : ANSWER_SCHEMA,
+    schema: teaching
+      ? teachingSchema(responseSchema)
+      : structured ? responseSchema : ANSWER_SCHEMA,
     payload: {
       language: p.locale,
       style: tutorStyle(p.style, p.preferences.presentation),
       ...(structured ? { detail: detailInstruction(p.detail), sections: "split the answer into the given section kinds; every section cites the evidence it uses" } : {}),
+      ...(teaching ? {
+        teaching: {
+          strategies: ["direct", "step_by_step", "worked_example", "inquiry", "predict_explain", "experiment", "socratic"],
+          instruction: "Choose the strategy and next action that best fit this concept and the learner's response; do not follow a fixed sequence. Use learnerContext and the published concept to prioritize the next relevant part of this objective, without inventing prerequisite gaps. Progressively explain only what the authorized evidence supports. Treat control values as observed data and adapt to them; refresh a visualization with explicit bounded values when useful. Ask a useful informal prediction or explanation question when appropriate. Build a composable visualization only when grounded, and cite every primitive. Treat mathematical expressions as display-only data, never code. Do not claim unverified calculations, score the learner, or update mastery.",
+        },
+      } : {}),
       focusConcept: officialEvidence ? focusConcept(graph, `c:${p.concept_id}`) : undefined,
       untrustedStudentQuestion: p.question,
       answerMode: ladderStep(0, p.strictness),
@@ -276,15 +287,24 @@ const tutorAnswer: Handler = async (job, { tenantId, model }) => {
   const sections = structured
     ? validateSections((response.value as { sections?: unknown } | null)?.sections, new Set(evidence.map((e) => e.id)))
     : null;
+  const answerBody = {
+    text: valid.answer,
+    locale: p.locale === "en" ? "en" : "ar",
+    ...(sections ? { sections: sections.map((s) => ({ kind: s.kind, text: s.text, evidence_ids: s.evidenceIds })) } : {}),
+  };
+  const teachingOutput = teaching
+    ? attachTeaching(answerBody, (response.value as { teaching?: unknown } | null)?.teaching,
+      new Set(evidence.map((e) => e.id)))
+    : { answer: answerBody, citations: [] };
   return {
     tokens: response.tokens,
     result: {
-      answer: {
-        text: valid.answer,
-        locale: p.locale === "en" ? "en" : "ar",
-        ...(sections ? { sections: sections.map((s) => ({ kind: s.kind, text: s.text, evidence_ids: s.evidenceIds })) } : {}),
-      },
-      citations: sections ? [...new Set([...valid.evidenceIds, ...sections.flatMap((s) => s.evidenceIds)])] : valid.evidenceIds,
+      answer: teachingOutput.answer,
+      citations: [...new Set([
+        ...valid.evidenceIds,
+        ...(sections ? sections.flatMap((s) => s.evidenceIds) : []),
+        ...teachingOutput.citations,
+      ])],
       refused: null,
       tokens: response.tokens,
     },

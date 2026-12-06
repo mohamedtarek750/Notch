@@ -235,6 +235,7 @@ class TeachingSession(models.Model):
     canvas = models.JSONField(default=dict)
     focus_index = models.PositiveSmallIntegerField(default=0)
     strategy = models.CharField(max_length=32, default="default")
+    presentation_style = models.CharField(max_length=32, default="default")
     pending_job_id = models.UUIDField(null=True, blank=True)
     pending_action = models.CharField(max_length=16, default="", blank=True)
     created_at = models.DateTimeField(default=timezone.now)

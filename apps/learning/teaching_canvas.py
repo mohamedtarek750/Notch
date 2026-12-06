@@ -44,10 +44,12 @@ def _valid(primitive):
                         and all(_number(v) or _label(v) for v in row) for row in rows))
     if kind == "slider":
         minimum, maximum, step, value = (primitive.get(key) for key in ("min", "max", "step", "value"))
+        steps = (value - minimum) / step if all(_number(v) for v in (minimum, maximum, step, value)) and step > 0 else None
         return (set(primitive) == {"id", "title", "kind", "min", "max", "step", "value", "evidence_ids"}
                 and all(_number(v) for v in (minimum, maximum, step, value))
                 and minimum < maximum and 0 < step <= maximum - minimum and minimum <= value <= maximum
-                and (maximum - minimum) / step <= 100)
+                and (maximum - minimum) / step <= 100
+                and steps is not None and math.isclose(steps, round(steps), rel_tol=0, abs_tol=1e-8))
     return False
 
 
@@ -78,7 +80,9 @@ def set_slider(canvas, component_id, value):
         return None
     for part in canvas["primitives"]:
         if part["id"] == component_id and part["kind"] == "slider":
-            if part["min"] <= value <= part["max"]:
+            steps = (value - part["min"]) / part["step"]
+            if (part["min"] <= value <= part["max"]
+                    and math.isclose(steps, round(steps), rel_tol=0, abs_tol=1e-8)):
                 updated = {**canvas, "primitives": [{**item, "value": value} if item["id"] == component_id else item
                     for item in canvas["primitives"]]}
                 return updated

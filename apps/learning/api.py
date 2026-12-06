@@ -756,6 +756,24 @@ def check_tutor_result(user, job):
     if sections and (payload.get("structured") is not True
                      or not {ref for section in sections for ref in section.get("evidence_ids", [])} <= citations):
         raise ContentConflict("The cited material is no longer available.")
+    teaching = ((job.result or {}).get("answer") or {}).get("teaching")
+    if teaching is not None:
+        if payload.get("teaching") is not True:
+            raise ContentConflict("Teaching output is not authorized for this tutor request.")
+        if not isinstance(teaching, dict):
+            raise ContentConflict("The teaching output is malformed.")
+        canvas = teaching.get("canvas")
+        if isinstance(canvas, dict):
+            primitives = canvas.get("primitives")
+            if isinstance(primitives, list):
+                refs = []
+                for primitive in primitives:
+                    if not isinstance(primitive, dict) or not isinstance(primitive.get("evidence_ids"), list):
+                        refs = []
+                        break
+                    refs.extend(primitive["evidence_ids"])
+                if refs and (not all(isinstance(ref, str) for ref in refs) or not set(refs) <= citations):
+                    raise ContentConflict("The teaching canvas cites material outside the checked answer.")
     if payload.get("purpose") == "official":
         try:
             release_id, concept = official_target(job.course_id, payload.get("objective_id"))

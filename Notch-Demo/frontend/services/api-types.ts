@@ -154,11 +154,16 @@ export type TeachingPrimitive = { id: string; title: string; evidence_ids: strin
   | { kind: "slider"; min: number; max: number; step: number; value: number }
 );
 export type ComposableTeachingCanvas = { kind: "composable"; version: 2; primitives: TeachingPrimitive[]; active: number };
+export type TeachingStrategy = "direct" | "step_by_step" | "worked_example" | "inquiry" | "predict_explain" | "experiment" | "socratic";
+export type TeachingNextAction = "explain" | "ask" | "investigate" | "reflect";
 export type TeachingSession = {
   id: string; course_id: string; release_id: string; concept_id: string; objective_id: string;
   plan: { kind: ExplanationSectionKind | TeachingPrimitive["kind"]; id: string }[];
-  turns: { role: "teacher" | "student" | "system"; kind: string; text: string; citations?: string[]; sections?: ExplanationSection[] }[];
-  canvas: TeachingCanvas | ComposableTeachingCanvas | Record<string, never>; focus_index: number; strategy: TutorStyle | "inquiry";
+  turns: { role: "teacher" | "student" | "system"; kind: string; text: string; citations?: string[]; sections?: ExplanationSection[];
+    strategy?: TeachingStrategy; next_action?: TeachingNextAction }[];
+  canvas: TeachingCanvas | ComposableTeachingCanvas | Record<string, never>; focus_index: number;
+  strategy: "default" | TeachingStrategy;
+  next_action?: TeachingNextAction | null;
   waiting: boolean; updated_at: string; check_recommended: boolean;
 };
 export type JobStatus = "queued" | "processing" | "completed" | "failed" | "cancelled";

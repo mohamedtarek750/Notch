@@ -57,6 +57,108 @@
                   "evidence_ids"
                 ]
               }
+            },
+            "teaching": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "strategy": { "enum": ["direct", "step_by_step", "worked_example", "inquiry", "predict_explain", "experiment", "socratic"] },
+                "next_action": { "enum": ["explain", "ask", "investigate", "reflect"] },
+                "informal_question": { "type": "string", "maxLength": 500 },
+                "canvas": {
+                  "anyOf": [
+                    { "type": "null" },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": { "const": "composable" },
+                        "version": { "const": 2 },
+                        "active": { "type": "integer", "minimum": 0, "maximum": 5 },
+                        "primitives": {
+                          "type": "array", "minItems": 1, "maxItems": 6,
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "object", "additionalProperties": false,
+                                "properties": {
+                                  "id": { "type": "string", "minLength": 1, "maxLength": 160 },
+                                  "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+                                  "kind": { "const": "expression" },
+                                  "evidence_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 200 } },
+                                  "expression": { "type": "string", "minLength": 1, "maxLength": 160 }
+                                },
+                                "required": ["id", "title", "kind", "evidence_ids", "expression"]
+                              },
+                              {
+                                "type": "object", "additionalProperties": false,
+                                "properties": {
+                                  "id": { "type": "string", "minLength": 1, "maxLength": 160 },
+                                  "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+                                  "kind": { "const": "plot" },
+                                  "evidence_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 200 } },
+                                  "points": { "type": "array", "minItems": 2, "maxItems": 12, "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": -10000, "maximum": 10000 } } }
+                                },
+                                "required": ["id", "title", "kind", "evidence_ids", "points"]
+                              },
+                              {
+                                "type": "object", "additionalProperties": false,
+                                "properties": {
+                                  "id": { "type": "string", "minLength": 1, "maxLength": 160 },
+                                  "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+                                  "kind": { "const": "graph" },
+                                  "evidence_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 200 } },
+                                  "nodes": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "string", "minLength": 1, "maxLength": 160 } },
+                                  "edges": { "type": "array", "maxItems": 24, "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 0, "maximum": 11 } } }
+                                },
+                                "required": ["id", "title", "kind", "evidence_ids", "nodes", "edges"]
+                              },
+                              {
+                                "type": "object", "additionalProperties": false,
+                                "properties": {
+                                  "id": { "type": "string", "minLength": 1, "maxLength": 160 },
+                                  "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+                                  "kind": { "const": "array" },
+                                  "evidence_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 200 } },
+                                  "values": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": ["string", "number"], "maxLength": 160, "minimum": -10000, "maximum": 10000 } }
+                                },
+                                "required": ["id", "title", "kind", "evidence_ids", "values"]
+                              },
+                              {
+                                "type": "object", "additionalProperties": false,
+                                "properties": {
+                                  "id": { "type": "string", "minLength": 1, "maxLength": 160 },
+                                  "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+                                  "kind": { "enum": ["table", "matrix"] },
+                                  "evidence_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 200 } },
+                                  "rows": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": ["string", "number"], "maxLength": 160, "minimum": -10000, "maximum": 10000 } } }
+                                },
+                                "required": ["id", "title", "kind", "evidence_ids", "rows"]
+                              },
+                              {
+                                "type": "object", "additionalProperties": false,
+                                "properties": {
+                                  "id": { "type": "string", "minLength": 1, "maxLength": 160 },
+                                  "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+                                  "kind": { "const": "slider" },
+                                  "evidence_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 200 } },
+                                  "min": { "type": "number", "minimum": -10000, "maximum": 10000 },
+                                  "max": { "type": "number", "minimum": -10000, "maximum": 10000 },
+                                  "step": { "type": "number", "minimum": 0, "maximum": 10000 },
+                                  "value": { "type": "number", "minimum": -10000, "maximum": 10000 }
+                                },
+                                "required": ["id", "title", "kind", "evidence_ids", "min", "max", "step", "value"]
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "required": ["kind", "version", "active", "primitives"]
+                    }
+                  ]
+                }
+              },
+              "required": ["strategy", "next_action", "informal_question", "canvas"]
             }
           },
           "required": [

@@ -78,6 +78,41 @@ def test_tutor_result_refusal_omits_answer():
         schema.check_result("tutor_answer", {**ok, "refused": {"reason": "injection"}})
 
 
+def test_tutor_teaching_payload_and_versioned_canvas_contract():
+    payload = {
+        "locale": "en", "question": "Teach this objective", "strictness": "hints-then-answer",
+        "course_ids": ["CET351"], "mastery_context": [], "preferences": {"presentation": "short"},
+        "teaching": True,
+    }
+    schema.check_payload("tutor_answer", payload)
+    canvas = {
+        "kind": "composable", "version": 2, "active": 0,
+        "primitives": [{
+            "id": "input", "title": "Input", "kind": "slider",
+            "min": 0, "max": 10, "step": 2, "value": 4, "evidence_ids": ["ev-1"],
+        }],
+    }
+    result = {
+        "answer": {
+            "text": "A cited explanation", "locale": "en",
+            "teaching": {
+                "strategy": "experiment", "next_action": "investigate",
+                "informal_question": "What changes?", "canvas": canvas,
+            },
+        },
+        "citations": ["ev-1"], "refused": None, "tokens": 2,
+    }
+    schema.check_result("tutor_answer", result)
+    for invalid_canvas in ({**canvas, "version": 1}, {**canvas, "script": "run()"}):
+        with pytest.raises(schema.SchemaError):
+            schema.check_result("tutor_answer", {
+                **result, "answer": {
+                    **result["answer"],
+                    "teaching": {**result["answer"]["teaching"], "canvas": invalid_canvas},
+                },
+            })
+
+
 def test_result_rejects_wrong_types_and_extra_keys():
     good = {"proposal_id": "p1", "quality": {"extracted": 2, "dropped": [{"reason": "uncited_concept"}]}, "tokens": 5}
     schema.check_result("prerequisite_extract", good)
