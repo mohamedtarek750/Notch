@@ -254,7 +254,7 @@ export type SubConcept = ConceptState & { state: ConceptNodeState; parent_id?: s
 /** `sub_concept_coverage` is derived progress (mastered sub-concepts, each once), not verified mastery of the concept itself. */
 export type StructureNode = ConceptState & { state: ConceptNodeState; scope: "course" | "foundation" | null; prerequisite_ids: string[]; sub_concepts: SubConcept[]; sub_concept_coverage?: { mastered: number; total: number } };
 export type SessionType = "lecture" | "tutorial" | "lab";
-export type LearningStructure = { release_id: string; recent_practice_objective_id?: string | null; lectures: { key: string; title: string; session_type?: SessionType; concepts: StructureNode[] }[]; unassigned: StructureNode[] };
+export type LearningStructure = { release_id: string; recent_practice_objective_id?: string | null; lectures: { key: string; title: string; session_type?: SessionType; academic_order?: number | null; concepts: StructureNode[] }[]; unassigned: StructureNode[] };
 export type WarningLevel = "significant" | "minor" | "low_confidence";
 export type RecommendedAction = "proceed" | "learn_with_support" | "collect_evidence" | "diagnostic_first" | "remediate";
 export type ReadinessPrerequisite = ConceptState & { depth: 1 | 2; via: string | null; warning_level: WarningLevel | null };

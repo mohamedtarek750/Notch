@@ -972,7 +972,7 @@ const lectureNodes = (lecture: LiveLecture) => distinctConcepts(lecture.concepts
 /** A lecture is completed when the backend marks all of its concepts completed. */
 const lectureDone = (lecture: LiveLecture) => lecture.concepts.length > 0 && lectureNodes(lecture).every((n) => n.state === "completed");
 /** Where the learning page starts: the lecture's first concept that is not completed, else its first concept. */
-const lectureStart = (lecture: LiveLecture) => (lecture.concepts.find((c) => c.state !== "completed") ?? lecture.concepts[0])?.concept_id;
+const lectureStart = (lecture: LiveLecture) => lecture.concepts[0]?.concept_id;
 
 function LiveLectures({ courseId }: { courseId: string }) {
   const { t, language } = useStudent();
@@ -1040,17 +1040,17 @@ export function LiveLectureLearning({ courseId, lectureKey }: { courseId: string
   if (!enrolled) return <LiveNotEnrolled />;
   const ready = !lectureKey || lecture !== undefined;
   const conceptId = conceptParam ?? (objectiveParam || !lecture ? undefined : lectureStart(lecture));
-  if (lectureKey && lecture === null && !conceptParam) return (
+  if (lectureKey && lecture === null) return (
     <div className="space-y-5 animate-fade-in">
       <Button asChild variant="ghost" size="sm"><Link href={liveHref(courseId, "lectures")}><ArrowLeft className="rtl:-scale-x-100" aria-hidden="true" />{t("Back to lectures", "العودة إلى المحاضرات")}</Link></Button>
       <div className="rounded-xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">{t("This lecture is not available.", "هذه المحاضرة غير متاحة.")}</div>
     </div>
   );
   return ready ? <LearningPage courseId={courseId} conceptId={conceptId} objectiveId={conceptParam ? undefined : objectiveParam} viaId={conceptParam ? viaParam : undefined}
-    lecture={lecture ? { key: lecture.key, title: lecture.title } : null} /> : <div className="h-96 animate-pulse rounded-xl bg-muted" />;
+    lecture={lecture ? { key: lecture.key, title: lecture.title, session_type: lecture.session_type } : null} /> : <div className="h-96 animate-pulse rounded-xl bg-muted" />;
 }
 
-function LiveCourseAnnouncements({ courseId, courseName }: { courseId: string; courseName: string }) {
+export function LiveCourseAnnouncements({ courseId, courseName }: { courseId: string; courseName: string }) {
   const { t, language, date } = useStudent();
   const lang = language === "ar" ? "ar" : "en";
   const [items, setItems] = useState<ApiAnnouncement[] | null>(null);

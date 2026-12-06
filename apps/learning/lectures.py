@@ -59,3 +59,12 @@ def lecture_upload(course_id, key):
     ).values_list("metadata", flat=True).first()
     upload_id = (metadata or {}).get("upload_id")
     return upload_id if isinstance(upload_id, str) else None
+
+
+def academic_order(course_id, lectures):
+    """Use the instructor's D46 positions; unnumbered sessions retain stable order."""
+    from apps.staff.models import MaterialOrder
+    numbers = dict(MaterialOrder.objects.filter(course_id=course_id).values_list("source_key", "lecture_number"))
+    return sorted(({**lecture, "academic_order": numbers.get(lecture["key"])} for lecture in lectures),
+                  key=lambda lecture: (lecture["academic_order"] is None, lecture["academic_order"] or 0,
+                                       _title_key(lecture["title"]), lecture["key"]))

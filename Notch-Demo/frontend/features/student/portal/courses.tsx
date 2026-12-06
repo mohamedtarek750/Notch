@@ -8,10 +8,11 @@ import { isLiveMode } from "@/services/api-mode";
 import { useStudentCourses } from "./live-data";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { CurrentCourses } from "./current-courses";
 const fixtureVisible = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_NOTCH_PERSONALIZATION_FIXTURE === "1";
 function FixtureCourseLink() { return fixtureVisible && <Link href="/student/courses/fixture-classification" className="mb-6 block rounded-xl border border-brand/30 bg-brand-soft p-4 text-sm text-foreground"><strong>CET351 · Classification outcomes</strong><span className="mt-1 block text-muted-foreground">Synthetic preview lecture · Explore the personalized learning journey</span></Link>; }
 export function StudentCourses() {
-  return isLiveMode() ? <LiveStudentCourses /> : <DemoStudentCourses />;
+  return isLiveMode() ? <CurrentCourses /> : <DemoStudentCourses />;
 }
 
 function DemoStudentCourses() {
@@ -80,7 +81,7 @@ function DemoStudentCourses() {
 }
 
 /** Live mode: the same page with the courses from GET /courses (enrolled first, then open enrollment). */
-function LiveStudentCourses() {
+export function LiveStudentCourses() {
   const { t } = useStudent();
   const { items, error, enroll } = useStudentCourses();
   const [query, setQuery] = useState("");

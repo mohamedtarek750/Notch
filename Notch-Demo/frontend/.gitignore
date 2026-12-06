@@ -16,6 +16,9 @@
 # next.js
 /.next/
 /.next-preview/
+/.next-build-phase2b/
+/.next-build-phase3/
+/.next-preview-phase3/
 /out/
 
 # production

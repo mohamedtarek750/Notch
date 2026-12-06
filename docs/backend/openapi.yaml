@@ -583,7 +583,7 @@ components:
         - { type: object, properties: { state: { enum: [completed, locked, available] }, parent_id: { type: string, description: "direct parent on the shortest path from this top-level concept (the parent-specific context of this occurrence)" }, depth: { type: integer, minimum: 1 }, parent_ids: { type: array, items: { type: string }, description: "all direct parents in the course graph" }, shared: { type: boolean, description: "true when the concept has more than one direct parent" } } }
     LearningStructure:
       type: object
-      properties: { release_id: { type: string }, recent_practice_objective_id: { type: [string, 'null'], description: "The learner’s most recent submitted practice objective still assigned to a lecture in this release." }, lectures: { type: array, items: { type: object, properties: { key: { type: string }, title: { type: string }, session_type: { enum: [lecture, tutorial, lab], description: "from the material metadata; lecture when absent" }, concepts: { type: array, items: { $ref: '#/components/schemas/LearningNode' } } } } }, unassigned: { type: array, items: { $ref: '#/components/schemas/LearningNode' } } }
+      properties: { release_id: { type: string }, recent_practice_objective_id: { type: [string, 'null'], description: "The learner’s most recent submitted practice objective still assigned to a lecture in this release." }, lectures: { type: array, items: { type: object, properties: { key: { type: string }, title: { type: string }, session_type: { enum: [lecture, tutorial, lab], description: "from the material metadata; lecture when absent" }, academic_order: { type: [integer, 'null'], description: "Instructor-defined D46 order; null when no order is set." }, concepts: { type: array, items: { $ref: '#/components/schemas/LearningNode' } } } } }, unassigned: { type: array, items: { $ref: '#/components/schemas/LearningNode' } } }
     PrerequisiteReadiness:
       type: object
       properties:
@@ -765,6 +765,46 @@ components:
         completed_at: { type: [string, 'null'], format: date-time }
 
 paths:
+  /me/courses:
+    get:
+      tags: [catalog]
+      summary: Current enrolled courses in the verified active academic term
+      description: Active students only. Intersects active enrollment with AcademicTerm and CourseTerm. Uses shared evidence-aware mastery aggregation. Historical and open-enrollment courses are excluded. No durable resume position is currently available.
+      responses:
+        '200':
+          description: Current course cards; empty items when no verified current term or enrollment exists.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [term, items]
+                properties:
+                  term:
+                    oneOf:
+                      - $ref: '#/components/schemas/AcademicTerm'
+                      - type: 'null'
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, code, title, term, instructors, published_sessions, summary, recent_session, resume]
+                      properties:
+                        id: { type: string }
+                        code: { type: string }
+                        title: { $ref: '#/components/schemas/Bilingual' }
+                        term: { $ref: '#/components/schemas/AcademicTerm' }
+                        instructors: { type: array, items: { $ref: '#/components/schemas/Bilingual' } }
+                        published_sessions: { type: integer, minimum: 0 }
+                        summary: { $ref: '#/components/schemas/LearningOverview/properties/summary' }
+                        recent_session:
+                          type: [object, 'null']
+                          properties:
+                            key: { type: string }
+                            title: { type: string }
+                            at: { type: string, format: date-time }
+                        resume: { type: 'null', description: No durable session cursor exists; never inferred from mastery or recent practice. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /health:
     get: { tags: [auth], security: [], summary: Liveness, responses: { '200': { description: ok } } }
   /auth/csrf:

@@ -213,7 +213,8 @@ class StructureView(AccountAPIView):
             pages = lecture_pages(course_id)
         nested = hierarchy(list(course.concepts), course.part_of)
         nodes = {cid: structure_node(course, cid, children) for cid, children in nested.items()}
-        lectures = lecture_concepts([course.concepts[cid] for cid in nested], pages)
+        from apps.learning.lectures import academic_order
+        lectures = academic_order(course_id, lecture_concepts([course.concepts[cid] for cid in nested], pages))
         placed = {cid for lecture in lectures for cid in lecture["concept_ids"]}
         lecture_objectives = list({
             course.objective_of[cid]
@@ -227,7 +228,7 @@ class StructureView(AccountAPIView):
         return Response({
             "release_id": course.release_id,
             "recent_practice_objective_id": recent_practice,
-            "lectures": [{"key": lecture["key"], "title": lecture["title"], "session_type": lecture["session_type"], "concepts": [nodes[cid] for cid in lecture["concept_ids"]]} for lecture in lectures],
+            "lectures": [{"key": lecture["key"], "title": lecture["title"], "session_type": lecture["session_type"], "academic_order": lecture["academic_order"], "concepts": [nodes[cid] for cid in lecture["concept_ids"]]} for lecture in lectures],
             "unassigned": [node for cid, node in nodes.items() if cid not in placed],
         })
 

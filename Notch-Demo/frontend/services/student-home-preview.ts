@@ -1,11 +1,12 @@
 import type { AcademicTerm, Course, LearningActivity, LearningOverview, Me, Page, Path, Planner } from "./api-types";
+import { coursePreviewResponse, previewStructure, previewTerm } from "./student-course-preview";
 
 /** An opt-in, development-only API-shaped preview. No fixture is included in production responses. */
 export const studentHomePreviewEnabled = () =>
   process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW === "1";
 
 const title = (en: string, ar: string) => ({ en, ar });
-const course: Course = { id: "preview-functions", title: title("Foundations of Computing", "أساسيات الحوسبة") };
+const course: Course = { id: "preview-functions", code: "CET351", term: previewTerm, title: title("Foundations of Computing", "أساسيات الحوسبة") };
 const me: Me = {
   id: "preview-student", role: "student", name: title("Student", "الطالب"),
   courses: [{ course_id: course.id, access_role: "student", consent: "active" }],
@@ -28,7 +29,7 @@ const overview: LearningOverview = { summary: {
 }, courses: [{
   course_id: course.id, title: course.title, published: true, release_id: "preview-release",
   bands: { mastered: 2, developing: 1, insufficient_evidence: 0, not_assessed: 1 }, total: 4,
-  lectures: [], focus: [{ concept_id: "functions", objective_id: "functions", label: title("Functions: core concepts", "الدوال: المفاهيم الأساسية"), evidence_band: "developing", n_evidence: 3 }],
+  lectures: previewStructure.lectures.map(s => { const nodes = [...new Map(s.concepts.flatMap(c => [c, ...c.sub_concepts]).map(c => [c.concept_id, c])).values()]; return { key: s.key, title: s.title, session_type: s.session_type ?? null, total: nodes.length, bands: { mastered: nodes.filter(c => c.evidence_band === "mastered").length, developing: nodes.filter(c => c.evidence_band === "developing").length, insufficient_evidence: 0, not_assessed: nodes.filter(c => c.evidence_band === "not_assessed").length } }; }), focus: [{ concept_id: "functions", objective_id: "functions", label: title("Functions: core concepts", "الدوال: المفاهيم الأساسية"), evidence_band: "developing", n_evidence: 3 }],
 }] };
 const insufficientEvidenceOverview: LearningOverview = {
   summary: {
@@ -79,15 +80,17 @@ function planner(): Planner {
 
 export function studentHomePreviewResponse(pathname: string, method: string): Response | null {
   if (!studentHomePreviewEnabled()) return null;
+  const extended = coursePreviewResponse(pathname, method, course, overview, planner());
+  if (extended) return extended;
   const pathOnly = pathname.split("?")[0];
   if (method !== "GET") return null;
   const data: Me | Page<Course> | Path | LearningOverview | LearningActivity | Planner | { term: AcademicTerm | null } | null =
     pathOnly === "/me" ? me :
     pathOnly === "/courses" ? { items: [course], next_cursor: null } :
     pathOnly === `/courses/${course.id}/path` ? path :
-    pathOnly === "/me/learning/overview" ? process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW_STATE === "insufficient-evidence" ? insufficientEvidenceOverview : overview :
+    pathOnly === "/me/learning/overview" ? process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW_STATE === "insufficient-evidence" || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("previewState") === "insufficient") ? insufficientEvidenceOverview : overview :
     pathOnly === "/me/learning/activity" ? activity() :
     pathOnly === "/me/planner" ? planner() :
-    pathOnly === "/academic-terms/current" ? { term: null } : null;
-  return data ? Response.json(data) : null;
+    pathOnly === "/academic-terms/current" ? { term: previewTerm } : null;
+  return data ? Response.json(data) : Response.json({ error: { code: "preview_unavailable", message: "This service is unavailable in development preview." } }, { status: 503 });
 }

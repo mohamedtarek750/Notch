@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import { selectAppearance, useAppearance } from "@/components/layout/appearance";
 import { api } from "@/services/api-client";
@@ -11,6 +11,7 @@ import type { Remote } from "./assist-panel";
 import { useOnline } from "./browser-state";
 import { ConceptExplanation, preferredStyle } from "./explanation";
 import { LectureDocument } from "./lecture-document";
+import { buildLearningSteps, type LearningRoadmapGroup, type LearningStep, type LearningStepPhase } from "./learning-steps";
 import styles from "./learning-page.module.css";
 import { LessonChat } from "./lesson-chat";
 import { OfflineNotice, PanelStatus } from "./panel-status";
@@ -41,25 +42,24 @@ type Entry = { node: StructureNode | SubConcept; parent?: StructureNode; lecture
 /** A prerequisite check or remediation the learner started for `target` (the original goal). */
 type Check = { releaseId: string; target: ConceptState; prerequisite: ConceptState; remediation: boolean };
 
-export type LectureRef = { key: string; title: string };
+export type LectureRef = { key: string; title: string; session_type?: string };
 
 export function LearningPage({ courseId, conceptId, objectiveId, viaId, lecture }: { courseId: string; conceptId?: string; objectiveId?: string; viaId?: string; lecture?: LectureRef | null }) {
   return <CourseLearningPage key={courseId} courseId={courseId} conceptId={conceptId} objectiveId={objectiveId} viaId={viaId} lecture={lecture ?? null} />;
 }
 
-/** One stop in the lecture roadmap: a top-level concept ("overview") or one of its sub-concepts. */
-type Stop = { id: string; via?: string; label: string; done: boolean; group: string };
-
 function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }: { courseId: string; conceptId?: string; objectiveId?: string; viaId?: string; lecture: LectureRef | null }) {
-  const { me, t, tp, text, language } = useLiveSession();
+  const { me, t, tp, language } = useLiveSession();
   const online = useOnline();
   const router = useRouter();
   const pathname = usePathname();
+  const search = useSearchParams();
   const appearance = useAppearance();
   const styleId = useId();
   const [refresh, setRefresh] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(conceptId ?? null);
   const [selectedVia, setSelectedVia] = useState<string | null>(viaId ?? null);
+  const [activePhase, setActivePhase] = useState<LearningStepPhase>(() => search.get("learning_step") === "check" ? "understanding-check" : "explanation");
   const [activeCheck, setCheck] = useState<Check | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
@@ -126,9 +126,11 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
   useEffect(() => { if (advice && readiness.data && online) recordShown(readiness.data); }, [advice, readiness.data, online]);
 
   /** `via`: the top-level concept a shared sub-concept is opened under, so its parent-specific context is kept. */
-  function select(id: string, via?: string) {
-    setSelectedId(id); setSelectedVia(via ?? null); setCheck(null); setActionError(null); setSettings(false); setPanel("learning");
-    router.replace(`${pathname}?${new URLSearchParams(via ? { concept: id, via } : { concept: id })}`, { scroll: false });
+  function select(id: string, via?: string, phase: LearningStepPhase = "explanation") {
+    setSelectedId(id); setSelectedVia(via ?? null); setActivePhase(phase); setCheck(null); setActionError(null); setSettings(false); setPanel("learning");
+    const params = new URLSearchParams(via ? { concept: id, via } : { concept: id });
+    if (phase === "understanding-check") params.set("learning_step", "check");
+    router.replace(`${pathname}?${params}`, { scroll: false });
   }
   async function reviewPrerequisite(data: LearningReadiness, prerequisite: ConceptState) {
     if (!releaseId) return;
@@ -142,26 +144,29 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
   }
 
   // The roadmap: this lecture's concepts (all concepts when the page is not opened from a lecture).
-  const groups = useMemo(() => {
+  const groups = useMemo((): LearningRoadmapGroup[] => {
     if (!structure.data) return [];
-    const own = lecture ? structure.data.lectures.find(item => item.key === lecture.key)?.concepts : undefined;
-    return own ?? [...structure.data.lectures.flatMap(item => item.concepts), ...structure.data.unassigned];
+    if (lecture) {
+      return (structure.data.lectures.find(item => item.key === lecture.key)?.concepts ?? [])
+        .map(node => ({ key: `${lecture.key}:${node.concept_id}`, node }));
+    }
+    return [
+      ...structure.data.lectures.flatMap(item => item.concepts.map(node => ({ key: `${item.key}:${node.concept_id}`, node }))),
+      ...structure.data.unassigned.map(node => ({ key: `unassigned:${node.concept_id}`, node })),
+    ];
   }, [structure.data, lecture]);
-  const stops: Stop[] = useMemo(() => groups.flatMap(node => [
-    { id: node.concept_id, label: "", done: node.state === "completed", group: node.concept_id },
-    ...node.sub_concepts.map(sub => ({ id: sub.concept_id, via: node.concept_id, label: text(sub.label), done: sub.state === "completed", group: node.concept_id })),
-  ]), [groups, text]);
+  const steps = useMemo(() => buildLearningSteps(groups), [groups]);
   const atVia = entry?.parent?.concept_id;
-  const position = stops.findIndex(stop => stop.id === currentId && (stop.via ?? undefined) === (atVia ?? undefined));
-  const at = position >= 0 ? position : stops.findIndex(stop => stop.id === currentId);
-  const done = stops.filter(stop => stop.done).length;
-  const go = (offset: number) => { const stop = stops[at + offset]; if (stop) select(stop.id, stop.via); };
+  const at = steps.findIndex(step => step.concept.concept_id === currentId
+    && (step.via ?? undefined) === (atVia ?? undefined) && step.phase === activePhase);
+  const currentStep = steps[at] ?? null;
+  const go = (offset: number) => { const step = steps[at + offset]; if (step) select(step.concept.concept_id, step.via, step.phase); };
 
   const practiceConcept = check?.prerequisite ?? concept;
   const prerequisites = entry && "prerequisite_ids" in entry.node ? entry.node.prerequisite_ids.map(id => index.get(id)?.node).filter(node => !!node) : [];
   const sub = entry?.parent ? entry.node as SubConcept : null;
   const otherParents = sub?.shared ? (sub.parent_ids ?? []).filter(id => id !== sub.parent_id).map(id => index.get(id)?.node).filter(node => !!node) : [];
-  const name = concept ? text(concept.label) : lecture?.title ?? course.title;
+  const name = concept?.label.en ?? lecture?.title ?? course.title;
   const lectureTitle = lecture?.title ?? entry?.lecture ?? course.title;
   const back = t("← My Courses", "→ مقرراتي");
   const panels = [["roadmap", t("Roadmap", "خريطة المحاضرة")], ["learning", t("Learning", "التعلّم")], ["support", t("Chat / Content", "المحادثة / المحتوى")]] as const;
@@ -178,27 +183,38 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
     </div>
     <div className={styles.columns} data-panel={panel}>
       <nav className={styles.roadmap} aria-label={t("Lecture roadmap", "خريطة المحاضرة")}>
-        <small>{lecture ? t("Lecture", "محاضرة") : t("Course", "مقرر")}</small>
+        <small>{lecture ? lecture.session_type === "lab" ? t("Lab", "معمل") : lecture.session_type === "tutorial" ? t("Tutorial", "جلسة تعليمية") : t("Lecture", "محاضرة") : t("Course", "مقرر")}</small>
         <h2>{lectureTitle}</h2>
-        <progress aria-label={t("Lecture progress", "تقدّم المحاضرة")} max={stops.length || 1} value={done} />
-        <p className={styles.progress}>{t(`${done} of ${stops.length} steps complete`, `أُنجزت ${done} من ${stops.length} خطوات`)}</p>
+        <progress aria-label={t("Learning position", "موضع التعلم")} max={steps.length || 1} value={at >= 0 ? at + 1 : 0} />
+        <p className={styles.progress}>{t(`Step ${Math.max(at + 1, 0)} of ${steps.length} · position, not completion`, `الخطوة ${Math.max(at + 1, 0)} من ${steps.length} · الموضع وليس الإكمال`)}</p>
         {structure.loading && !structure.data && <p className={styles.progress} role="status">{t("Loading the lecture…", "جارٍ تحميل المحاضرة…")}</p>}
-        {groups.map(node => {
-          const item = (stop: Stop, label: string) => {
-            const current = stop.id === currentId && (stop.via ?? undefined) === (atVia ?? undefined);
-            return <li key={`${stop.via ?? ""}:${stop.id}`}><button type="button" aria-current={current ? "step" : undefined} data-done={stop.done || undefined} onClick={() => select(stop.id, stop.via)}>
-              <span aria-hidden="true">{stop.done ? "✓" : current ? "●" : "○"}</span>{label}
+        {groups.map(({ key, node }) => {
+          const nodeSteps = steps.filter(step => step.groupKey === key);
+          const item = (step: LearningStep, label: string) => {
+            const current = currentStep?.key === step.key;
+            return <li key={step.key}><button type="button" aria-current={current ? "step" : undefined} onClick={() => select(step.concept.concept_id, step.via, step.phase)}>
+              <span aria-hidden="true">{current ? "●" : "○"}</span><span>{label}</span>
             </button></li>;
           };
-          const own = stops.filter(stop => stop.group === node.concept_id);
-          // A concept without sub-concepts is one step; a concept with sub-concepts is a group: its overview, then each part.
-          return node.sub_concepts.length
-            ? <details key={node.concept_id} open><summary>{text(node.label)}</summary>
-              <ol>{own.map(stop => item(stop, stop.via ? stop.label : t("Overview", "نظرة عامة")))}</ol>
-            </details>
-            : <ol key={node.concept_id} className={styles.single}>{item(own[0], text(node.label))}</ol>;
+          const parentExplanation = nodeSteps.find(step => !step.via && step.phase === "explanation");
+          const parentCheck = nodeSteps.find(step => !step.via && step.phase === "understanding-check");
+          const children = [...new Map(node.sub_concepts.map(sub => [sub.concept_id, sub])).values()];
+          return <details key={key} open className={styles.roadmapGroup}>
+            <summary><bdi dir="ltr">{node.label.en}</bdi>{node.evidence_band === "mastered" && <span className={styles.mastered}>{t("Mastered", "متقن")}</span>}</summary>
+            <ol>
+              {parentExplanation && item(parentExplanation, t("Explanation", "الشرح"))}
+              {children.map(sub => {
+                const childSteps = nodeSteps.filter(step => step.via === node.concept_id && step.concept.concept_id === sub.concept_id);
+                return <li key={`${key}:sub:${sub.concept_id}`} className={styles.roadmapSubgroup}>
+                  <span className={styles.roadmapConcept}><bdi dir="ltr">{sub.label.en}</bdi>{sub.evidence_band === "mastered" && <span className={styles.mastered}>{t("Mastered", "متقن")}</span>}</span>
+                  <ol>{childSteps.map(step => item(step, step.phase === "explanation" ? t("Explanation", "الشرح") : t("Understanding check", "اختبار الفهم")))}</ol>
+                </li>;
+              })}
+              {parentCheck && item(parentCheck, children.length ? t("Whole-concept understanding check", "اختبار فهم المفهوم بالكامل") : t("Understanding check", "اختبار الفهم"))}
+            </ol>
+          </details>;
         })}
-        {advice && gapTarget && <p className={styles.warning}>{t("Review the prerequisite", "راجع المتطلب السابق")}: {text(gapTarget.label)}</p>}
+        {advice && gapTarget && <p className={styles.warning}>{t("Review the prerequisite", "راجع المتطلب السابق")}: <bdi dir="ltr">{gapTarget.label.en}</bdi></p>}
       </nav>
 
       <div className={styles.learning}>
@@ -219,11 +235,11 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
             <PanelStatus loading={structure.loading || courseNext.loading} error={structure.error ?? courseNext.error} onRetry={structure.error ? structure.retry : courseNext.retry} empty={!!structure.data}
               emptyText={index.size ? tp(UI.chooseConcept) : t("No learning concepts are available here yet.", "لا توجد مفاهيم تعلم متاحة هنا بعد.")} />
           </> : <>
-            <p className={styles.eyebrow}><bdi>{course.code}</bdi> · {lectureTitle}{at >= 0 && <> · {t(`Part ${at + 1} of ${stops.length}`, `الجزء ${at + 1} من ${stops.length}`)}</>}</p>
+            <p className={styles.eyebrow}><bdi>{course.code}</bdi> · {lectureTitle}{at >= 0 && <> · {t(`Step ${at + 1} of ${steps.length}`, `الخطوة ${at + 1} من ${steps.length}`)}</>}</p>
             <h1 id="concept-title">{name}</h1>
             <p className={styles.lead}>
-              {entry?.parent ? <>{t("Part of", "جزء من")} <button type="button" onClick={() => select(entry.parent!.concept_id)}>{text(entry.parent.label)}</button>{otherParents.length ? <> · {tp(UI.alsoPartOf)}: {otherParents.map((parent, i) => <span key={parent.concept_id}>{i > 0 && ", "}<button type="button" onClick={() => select(parent.concept_id)}>{text(parent.label)}</button></span>)}</> : null}</>
-                : prerequisites.length ? <>{t("Builds on", "يعتمد على")} {prerequisites.map((node, i) => <span key={node.concept_id}>{i > 0 && ", "}<button type="button" onClick={() => select(node.concept_id)}>{text(node.label)}</button></span>)}</>
+              {entry?.parent ? <>{t("Part of", "جزء من")} <button type="button" onClick={() => select(entry.parent!.concept_id)}><bdi dir="ltr">{entry.parent.label.en}</bdi></button>{otherParents.length ? <> · {tp(UI.alsoPartOf)}: {otherParents.map((parent, i) => <span key={parent.concept_id}>{i > 0 && ", "}<button type="button" onClick={() => select(parent.concept_id)}><bdi dir="ltr">{parent.label.en}</bdi></button></span>)}</> : null}</>
+                : prerequisites.length ? <>{t("Builds on", "يعتمد على")} {prerequisites.map((node, i) => <span key={node.concept_id}>{i > 0 && ", "}<button type="button" onClick={() => select(node.concept_id)}><bdi dir="ltr">{node.label.en}</bdi></button></span>)}</>
                   : t("Start with the core idea of this concept.", "ابدأ بالفكرة الأساسية لهذا المفهوم.")}
             </p>
 
@@ -233,22 +249,23 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
               <div className={styles.actions}><button type="button" disabled={actionBusy || !online} onClick={() => { void reviewPrerequisite(readiness.data!, gapTarget); }}>{t("Review prerequisite", "راجع المتطلب السابق")}</button></div>
             </div>}
             {check && <div className={styles.warning} role="status" data-testid="prerequisite-check">
-              <strong>{check.remediation ? t("Prerequisites to review", "متطلبات تحتاج مراجعة") : tp(UI.checkingFor)}: {text(check.prerequisite.label)}</strong>
-              <div>{tp(UI.originalGoal)}: {text(check.target.label)}</div>
+              <strong>{check.remediation ? t("Prerequisites to review", "متطلبات تحتاج مراجعة") : tp(UI.checkingFor)}: <bdi dir="ltr">{check.prerequisite.label.en}</bdi></strong>
+              <div>{tp(UI.originalGoal)}: <bdi dir="ltr">{check.target.label.en}</bdi></div>
               <div className={styles.actions}><button type="button" onClick={() => setCheck(null)}>{tp(UI.backToGoal)}</button></div>
             </div>}
 
-            {practiceConcept && <ConceptExplanation key={`explain:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} concept={practiceConcept} disabled={!online} style={style} />}
-
-            <section className={styles.check} aria-labelledby="practice-title">
-              <h2 id="practice-title">{t("Check your understanding", "تحقّق من فهمك")}{check && <> · {text(check.prerequisite.label)}</>}</h2>
+            <div hidden={activePhase !== "explanation"} data-testid="learning-explanation">
+              {practiceConcept && <ConceptExplanation key={`explain:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} concept={practiceConcept} disabled={!online} style={style} />}
+            </div>
+            <section hidden={activePhase !== "understanding-check"} className={styles.check} aria-labelledby="practice-title" data-testid="learning-understanding-check">
+              <h2 id="practice-title">{t("Understanding check", "اختبار الفهم")}{check && <> · <bdi dir="ltr">{check.prerequisite.label.en}</bdi></>}</h2>
               {practiceConcept && <PracticeCard key={`practice:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} objectiveId={practiceConcept.objective_id} disabled={!online} onAnswered={() => setRefresh(n => n + 1)} />}
             </section>
 
             <div className={styles.bottomNav}>
               <button type="button" disabled={at <= 0} onClick={() => go(-1)}>{t("← Previous", "→ السابق")}</button>
-              <span>{name}</span>
-              <button type="button" disabled={at < 0 || at >= stops.length - 1} onClick={() => go(1)}>{t("Continue →", "متابعة ←")}</button>
+              <span>{activePhase === "explanation" ? t("Explanation", "الشرح") : t("Understanding check", "اختبار الفهم")}</span>
+              <button type="button" disabled={at < 0 || at >= steps.length - 1} onClick={() => go(1)}>{t("Continue →", "متابعة ←")}</button>
             </div>
           </>}
         </div>
