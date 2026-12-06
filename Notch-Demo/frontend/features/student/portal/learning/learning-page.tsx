@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "rea
 import { selectAppearance, useAppearance } from "@/components/layout/appearance";
 import { api } from "@/services/api-client";
 import { nextClientSequence } from "@/services/practice-session";
-import type { ConceptState, LearningReadiness, StructureNode, SubConcept, TutorStyle, WarningDecision } from "@/services/api-types";
+import type { ConceptState, LearningReadiness, StructureNode, SubConcept, TutorDetail, TutorStyle, WarningDecision } from "@/services/api-types";
 import type { Remote } from "./assist-panel";
 import { useOnline } from "./browser-state";
 import { ConceptExplanation, preferredStyle } from "./explanation";
@@ -68,6 +68,8 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
   const [settings, setSettings] = useState(false);
   const presentation = me.preferences?.presentation;
   const [style, setStyle] = useState<TutorStyle>(presentation ? preferredStyle[presentation] : "default");
+  const [detail, setDetail] = useState<TutorDetail>("standard");
+  const [explanationLanguage, setExplanationLanguage] = useState<"ar" | "en" | "">("");
   const [course, setCourse] = useState<{ code: string; title: string }>({ code: courseId, title: courseId });
   const shown = useRef(new Set<string>());
 
@@ -229,7 +231,21 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
           <h2>{t("Personalize", "تخصيص")}</h2>
           <p>{t("Choose how explanations are presented.", "اختر طريقة عرض الشرح.")}</p>
           <StylePicker id={styleId} value={style} onChange={setStyle} tp={tp} />
-          <button type="button" disabled={style === "default"} onClick={() => setStyle("default")}>{t("Return to default", "العودة إلى الافتراضي")}</button>
+          <label>{t("Level of detail", "مستوى التفصيل")}
+            <select value={detail} onChange={event => setDetail(event.target.value as TutorDetail)} data-testid="personalize-detail">
+              <option value="brief">{t("Brief", "موجز")}</option>
+              <option value="standard">{t("Standard", "متوسط")}</option>
+              <option value="detailed">{t("Detailed", "مفصّل")}</option>
+            </select>
+          </label>
+          <label>{t("Explanation language", "لغة الشرح")}
+            <select value={explanationLanguage} onChange={event => setExplanationLanguage(event.target.value as "ar" | "en" | "")} data-testid="personalize-language">
+              <option value="">{t("Same as the interface", "مثل لغة الواجهة")}</option>
+              <option value="en">English</option>
+              <option value="ar">العربية</option>
+            </select>
+          </label>
+          <button type="button" disabled={style === "default" && detail === "standard" && !explanationLanguage} onClick={() => { setStyle("default"); setDetail("standard"); setExplanationLanguage(""); }}>{t("Return to default", "العودة إلى الافتراضي")}</button>
           <button type="button" onClick={() => setSettings(false)}>{t("Close", "إغلاق")}</button>
         </div>}
         <div className={styles.lesson}>
@@ -264,7 +280,7 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
               {teaching && <div className={styles.actions}><Link className={styles.primary} href={teaching}>{t(`Open it in ${foundation.taught_in!.title.en}`, `افتحه في مقرر ${foundation.taught_in!.title.ar}`)}</Link></div>}
             </div> : <>
             <div hidden={activePhase !== "explanation"} data-testid="learning-explanation">
-              {practiceConcept && <ConceptExplanation key={`explain:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} concept={practiceConcept} disabled={!online} style={style} />}
+              {practiceConcept && <ConceptExplanation key={`explain:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} concept={practiceConcept} disabled={!online} style={style} detail={detail} explanationLanguage={explanationLanguage || undefined} />}
             </div>
             <section hidden={activePhase !== "understanding-check"} className={styles.check} aria-labelledby="practice-title" data-testid="learning-understanding-check">
               <h2 id="practice-title">{t("Understanding check", "اختبار الفهم")}{check && <> · <bdi dir="ltr">{check.prerequisite.label.en}</bdi></>}</h2>

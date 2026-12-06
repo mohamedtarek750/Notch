@@ -182,6 +182,19 @@ test("tutor forwards style and objective_id only when given and returns the job 
   ]);
 });
 
+test("tutor sends structured and detail only for a structured explanation request", async () => {
+  const bodies: unknown[] = [];
+  const api = createApiClient({ readCookie: () => "csrftoken=token", fetch: async (_path, init) => { bodies.push(JSON.parse(String(init?.body))); return json({ id: "job-1", kind: "tutor_answer", status: "queued" }, 202); } });
+  await api.tutor("CET351", { purpose: "official", question: "Recall", objective_id: "c:recall", structured: true, detail: "brief" });
+  await api.tutor("CET351", { purpose: "official", question: "Recall", objective_id: "c:recall", structured: true });
+  await api.tutor("CET351", { purpose: "official", question: "Recall", objective_id: "c:recall", detail: "brief" });
+  assert.deepEqual(bodies, [
+    { purpose: "official", question: "Recall", objective_id: "c:recall", structured: true, detail: "brief" },
+    { purpose: "official", question: "Recall", objective_id: "c:recall", structured: true, detail: "standard" },
+    { purpose: "official", question: "Recall", objective_id: "c:recall" },
+  ]);
+});
+
 test("onboarding draft and completion use the authenticated account endpoints", async () => {
   const calls: { path: string; method?: string; body?: unknown; csrf: string | null }[] = [];
   const api = createApiClient({ readCookie: () => "csrftoken=token", fetch: async (path, init) => {

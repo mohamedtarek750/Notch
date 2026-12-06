@@ -83,3 +83,6 @@ class TutorRequest(LearningRequest):
     locale = serializers.ChoiceField(choices=["ar", "en", "mixed"], required=False, default="en")
     style = serializers.ChoiceField(choices=["default", "analogy", "step_by_step", "worked_example", "real_world", "summary"], required=False, default="default")
     objective_id = serializers.CharField(max_length=160, required=False)
+    # Phase 4: an official objective explanation may ask for structured, cited sections and a level of detail.
+    detail = serializers.ChoiceField(choices=["brief", "standard", "detailed"], required=False, default="standard")
+    structured = serializers.BooleanField(required=False, default=False)

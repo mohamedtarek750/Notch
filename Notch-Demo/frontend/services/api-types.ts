@@ -130,9 +130,14 @@ export type CaseloadStudent = { student_id: string; name: Bilingual; risk?: "non
 export type Caseload = { students: CaseloadStudent[]; next_cursor?: string | null };
 export type Locale = "ar" | "en" | "mixed";
 export type TutorStyle = "default" | "analogy" | "step_by_step" | "worked_example" | "real_world" | "summary";
-export type TutorRequest = { question: string; locale?: Locale; style?: TutorStyle; purpose?: "document" | "official"; objective_id?: string };
+/** Phase 4: the learner's chosen level of detail for an explanation. Presentation only. */
+export type TutorDetail = "brief" | "standard" | "detailed";
+export type TutorRequest = { question: string; locale?: Locale; style?: TutorStyle; purpose?: "document" | "official"; objective_id?: string; structured?: boolean; detail?: TutorDetail };
+/** A developer-owned explanation section kind; each section cites authorized course evidence. */
+export type ExplanationSectionKind = "key_idea" | "step" | "example" | "common_mistake" | "summary";
+export type ExplanationSection = { kind: ExplanationSectionKind; text: string; evidence_ids: string[] };
 export type TutorAnswer = {
-  answer?: { text?: string; locale?: "ar" | "en" };
+  answer?: { text?: string; locale?: "ar" | "en"; sections?: ExplanationSection[] };
   citations?: string[];
   refused?: { reason: "out_of_scope" | "injection" | "exam_protected" | "no_evidence" } | null;
 };

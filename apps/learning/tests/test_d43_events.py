@@ -247,6 +247,50 @@ def test_tutor_style_never_touches_mastery_and_question_stays_in_job_payload_onl
                 assert cursor.fetchone()[0] == 0, table
 
 
+# --- Phase 4: structured explanations ------------------------------------------------------
+
+def test_structured_explanation_travels_only_for_official_objectives(student):
+    seed(student)
+    response = student.post(ROOT + "tutor", {"question": QUESTION, "purpose": "official", "objective_id": "obj:1", "structured": True, "detail": "brief"}, format="json")
+    assert response.status_code == 202
+    job = EngineJob.objects.get(pk=response.data["id"])
+    assert (job.payload["structured"], job.payload["detail"]) == (True, "brief")
+    plain = student.post(ROOT + "tutor", {"question": QUESTION + " again", "purpose": "official", "objective_id": "obj:1", "detail": "detailed"}, format="json")
+    assert not {"structured", "detail"} & set(EngineJob.objects.get(pk=plain.data["id"]).payload)
+
+
+@pytest.mark.parametrize("body", [{"structured": True}, {"structured": True, "purpose": "document"}, {"detail": "huge", "purpose": "official", "objective_id": "obj:1"}])
+def test_structured_explanation_rejects_document_mode_and_unknown_detail(student, body):
+    seed(student)
+    assert student.post(ROOT + "tutor", {"question": QUESTION, **body}, format="json").status_code == 400
+    assert not EngineJob.objects.exists()
+
+
+@pytest.mark.parametrize("structured, section_refs, status", [(True, ["e1"], 409), (False, [], 409), (True, ["foreign"], 409)])
+def test_structured_sections_must_cite_the_answers_own_citations(student, structured, section_refs, status):
+    """Sections citing evidence outside the checked citations, or on an unstructured job, are refused."""
+    seed(student)
+    body = {"question": QUESTION, "purpose": "official", "objective_id": "obj:1"}
+    if structured:
+        body["structured"] = True
+    response = student.post(ROOT + "tutor", body, format="json")
+    sections = [{"kind": "key_idea", "text": "Idea", "evidence_ids": section_refs or ["x"]}]
+    EngineJob.objects.filter(pk=response.data["id"]).update(status="completed", result={"citations": [], "tokens": 1,
+        "answer": {"text": "Stub answer", "locale": "en", "sections": sections}, "refused": None})
+    assert student.get(f"/api/v1/jobs/{response.data['id']}").status_code == status
+
+
+def test_structured_explanation_never_touches_mastery(student):
+    seed(student)
+    answer(student, 1)
+    before = (MasterySnapshot.objects.count(), InteractionEvent.objects.count())
+    response = student.post(ROOT + "tutor", {"question": QUESTION, "purpose": "official", "objective_id": "obj:1", "structured": True}, format="json")
+    EngineJob.objects.filter(pk=response.data["id"]).update(status="completed", result={"citations": [], "tokens": 1,
+        "answer": {"text": "Stub answer", "locale": "en"}, "refused": None})
+    assert student.get(f"/api/v1/jobs/{response.data['id']}").status_code == 200
+    assert (MasterySnapshot.objects.count(), InteractionEvent.objects.count()) == before
+
+
 # --- D43(4) scope-miss counter trigger ------------------------------------------------------
 
 def tutor_job(key, **extra):

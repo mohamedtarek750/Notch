@@ -713,6 +713,11 @@ def check_tutor_result(user, job):
     if job.status != "completed":
         return
     citations = set((job.result or {}).get("citations") or [])
+    # Phase 4: a structured section may cite only evidence the answer's citations already carry.
+    sections = ((job.result or {}).get("answer") or {}).get("sections") or []
+    if sections and (payload.get("structured") is not True
+                     or not {ref for section in sections for ref in section.get("evidence_ids", [])} <= citations):
+        raise ContentConflict("The cited material is no longer available.")
     if payload.get("purpose") == "official":
         try:
             release_id, concept = official_target(job.course_id, payload.get("objective_id"))
@@ -780,6 +785,10 @@ class TutorView(AccountAPIView):
             setting = CourseSetting.objects.filter(course_id=course_id).first()
             payload = {"question": data["question"], "locale": data["locale"], "strictness": setting.tutor_strictness if setting else "hints-then-answer", "course_ids": [course_id], "mastery_context": [{"objective_id": objective, "band": tutor_band(value)} for objective, value in sorted(latest.items())], "preferences": {"presentation": tutor_presentation(preference)}, "style": data["style"], "objective_id": data.get("objective_id")}
             payload.update(binding)
+            if data["structured"]:
+                if data["purpose"] != "official":
+                    raise ValidationError({"structured": ["Structured explanations require official tutor mode."]})
+                payload.update(structured=True, detail=data["detail"])
             if data["purpose"] == "document":
                 payload["mastery_context"] = []
             try:

@@ -10,6 +10,8 @@
     "purpose": { "enum": ["document", "official"] },
     "release_id": { "type": "string", "minLength": 1, "maxLength": 160 },
     "concept_id": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "detail": { "enum": ["brief", "standard", "detailed"] },
+    "structured": { "type": "boolean" },
     "locale": {
       "enum": [
         "ar",
