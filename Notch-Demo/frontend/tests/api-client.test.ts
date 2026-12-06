@@ -125,3 +125,19 @@ test("tutor forwards style and objective_id only when given and returns the job 
     { purpose: "official", question: "What is a loop?", locale: "ar", style: "step_by_step", objective_id: "c:loops" },
   ]);
 });
+
+test("onboarding draft and completion use the authenticated account endpoints", async () => {
+  const calls: { path: string; method?: string; body?: unknown; csrf: string | null }[] = [];
+  const api = createApiClient({ readCookie: () => "csrftoken=token", fetch: async (path, init) => {
+    calls.push({ path: String(path), method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : undefined, csrf: new Headers(init?.headers).get("X-CSRFToken") });
+    return json({ draft: {}, completed: false });
+  } });
+  await api.onboarding();
+  await api.saveOnboardingDraft({ learning_language: "mixed", presentations: ["automatic"] });
+  await api.completeOnboarding();
+  assert.deepEqual(calls, [
+    { path: "/api/v1/me/onboarding", method: "GET", body: undefined, csrf: null },
+    { path: "/api/v1/me/onboarding", method: "PUT", body: { draft: { learning_language: "mixed", presentations: ["automatic"] } }, csrf: "token" },
+    { path: "/api/v1/me/onboarding/complete", method: "POST", body: {}, csrf: "token" },
+  ]);
+});

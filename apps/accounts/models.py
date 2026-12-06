@@ -118,6 +118,8 @@ class Preference(models.Model):
     presentation = models.CharField(max_length=8, null=True, blank=True,
                                      choices=[(value, value) for value in ("short", "detailed", "steps", "example")])
     ui_language = models.CharField(max_length=2, null=True, blank=True, choices=[("ar", "ar"), ("en", "en")])
+    onboarding_draft = models.JSONField(default=dict, blank=True)
+    onboarding_completed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "nb_preference"

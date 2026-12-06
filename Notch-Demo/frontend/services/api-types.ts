@@ -12,7 +12,19 @@ export type Me = {
   preferences?: { lesson_language?: "ar" | "en" | "mixed"; presentation?: "short" | "detailed" | "steps" | "example"; ui_language?: "ar" | "en" };
   /** The consent form version POST /consent accepts. */
   consent_version?: string;
+  onboarding_completed?: boolean;
 };
+export type OnboardingAnswers = {
+  learning_language: "english" | "arabic_technical" | "mixed";
+  practice_language: "english" | "arabic_technical" | "choose_during_practice";
+  presentations: ("step_by_step" | "worked_examples" | "visual_explanations" | "interactive_activities" | "short_summaries" | "automatic")[];
+  explanation_detail: "short" | "balanced" | "detailed" | "depends";
+  learning_goals: ("deep_understanding" | "academic_performance" | "exam_preparation" | "foundations" | "practical_application")[];
+  session_duration: "under_15" | "15_30" | "30_60" | "over_60" | "varies";
+  study_organization: "regularly" | "after_lectures" | "before_exams" | "free_time" | "no_fixed_routine";
+};
+export type OnboardingDraft = Partial<OnboardingAnswers>;
+export type OnboardingState = { draft: OnboardingDraft; completed: boolean };
 export type Semester = "fall" | "spring" | "summer";
 /** An academic term as every API returns it. Labels are built from semester and year (lib/academic-term). */
 export type AcademicTerm = { id: string; code: string; semester: Semester; year: number; name: Bilingual; is_current: boolean };

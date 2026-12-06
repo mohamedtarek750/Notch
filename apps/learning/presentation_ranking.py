@@ -155,6 +155,7 @@ def _resolve(
 @dataclass(frozen=True)
 class ResolvedProfile:
     explicit: Presentation | None
+    preferred_presentations: frozenset[Presentation]
     temporary: Presentation | None
     observed: Mapping[Presentation, ScopedSignal]
     effectiveness: Mapping[Presentation, ScopedSignal]
@@ -165,8 +166,17 @@ def resolve_profile(
     signals: ProfileSignals,
     policy: RankingPolicy = DEVELOPMENT_RANKING,
 ) -> ResolvedProfile:
+    selected = context.preferences.onboarding.get("presentations")
+    if isinstance(selected, list) and selected:
+        explicit = None
+        mapping = {"step_by_step": "steps", "worked_examples": "example", "short_summaries": "short"}
+        preferred = frozenset(mapping[value] for value in selected if isinstance(value, str) and value in mapping)
+    else:
+        explicit = context.preferences.presentation
+        preferred = frozenset()
     return ResolvedProfile(
-        context.preferences.presentation,
+        explicit,
+        preferred,
         context.temporary_presentation if context.session_id is not None else None,
         _resolve(
             signals.observed_global,
@@ -295,9 +305,13 @@ def _rank(
         and knowledge.evidence_band in ASSESSED_BANDS
     ):
         knowledge_signal = candidate.knowledge_by_band.get(knowledge.evidence_band)
+    explicit_preference = bool(
+        presentation
+        and (presentation == profile.explicit or presentation in profile.preferred_presentations)
+    )
     explicit = (
-        Signal(int(presentation == profile.explicit))
-        if presentation and profile.explicit
+        Signal(int(explicit_preference))
+        if presentation and (profile.explicit or profile.preferred_presentations)
         else None
     )
     signals = (

@@ -217,7 +217,7 @@ components:
 
     Me:
       type: object
-      required: [id, role, name, courses]
+      required: [id, role, name, courses, onboarding_completed]
       properties:
         id: { type: string }
         role: { $ref: '#/components/schemas/Role' }
@@ -235,6 +235,7 @@ components:
               consent: { enum: [none, active, withdrawn] }
         preferences: { $ref: '#/components/schemas/Preferences' }
         consent_version: { type: string, description: The consent form version POST /consent accepts. }
+        onboarding_completed: { type: boolean, description: true after the questionnaire is validated and persisted }
     Preferences:
       type: object
       additionalProperties: false
@@ -242,6 +243,23 @@ components:
         lesson_language: { $ref: '#/components/schemas/Locale' }
         presentation: { enum: [short, detailed, steps, example] }
         ui_language: { enum: [ar, en] }
+    OnboardingDraft:
+      type: object
+      additionalProperties: false
+      properties:
+        learning_language: { enum: [english, arabic_technical, mixed] }
+        practice_language: { enum: [english, arabic_technical, choose_during_practice] }
+        presentations: { type: array, uniqueItems: true, items: { enum: [step_by_step, worked_examples, visual_explanations, interactive_activities, short_summaries, automatic] }, description: automatic must be selected alone; completion requires at least one option }
+        explanation_detail: { enum: [short, balanced, detailed, depends] }
+        learning_goals: { type: array, uniqueItems: true, items: { enum: [deep_understanding, academic_performance, exam_preparation, foundations, practical_application] }, description: completion requires at least one option }
+        session_duration: { enum: [under_15, 15_30, 30_60, over_60, varies] }
+        study_organization: { enum: [regularly, after_lectures, before_exams, free_time, no_fixed_routine] }
+    OnboardingState:
+      type: object
+      required: [draft, completed]
+      properties:
+        draft: { $ref: '#/components/schemas/OnboardingDraft' }
+        completed: { type: boolean }
     ConsentRequest:
       type: object
       required: [course_id, action, form_version]
@@ -492,6 +510,8 @@ components:
       type: object
       properties:
         account: { type: object, properties: { university_email: { type: string }, display_name: { $ref: '#/components/schemas/Bilingual' } } }
+        preferences: { $ref: '#/components/schemas/Preferences' }
+        onboarding: { type: object, properties: { draft: { $ref: '#/components/schemas/OnboardingDraft' }, completed_at: { type: [string, 'null'], format: date-time } } }
         consents: { type: array, items: { type: object, properties: { course_id: { type: string }, status: { type: string }, form_version: { type: string }, consented_at: { type: string, format: date-time }, withdrawn_at: { type: [string, 'null'], format: date-time } } } }
         event_counts: { type: object, additionalProperties: { type: integer } }
         mastery: { type: array, items: { type: object, properties: { course_id: { type: string }, objective_id: { type: string }, mastery: { type: number }, computed_at: { type: string, format: date-time } } } }
@@ -737,6 +757,22 @@ paths:
       summary: Save lesson language, presentation style, UI language
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Preferences' } } } }
       responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Preferences' } } } }, '400': { $ref: '#/components/responses/ValidationError' } }
+  /me/onboarding:
+    get:
+      tags: [auth]
+      summary: Read this student's onboarding draft and completion state
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/OnboardingState' } } } }, '403': { description: student role required }, '401': { $ref: '#/components/responses/Unauthenticated' } }
+    put:
+      tags: [auth]
+      summary: Save a validated partial draft for the authenticated student
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [draft], additionalProperties: false, properties: { draft: { $ref: '#/components/schemas/OnboardingDraft' } } } } } }
+      responses: { '200': { description: saved draft, content: { application/json: { schema: { $ref: '#/components/schemas/OnboardingState' } } } }, '400': { $ref: '#/components/responses/ValidationError' }, '403': { description: student role required } }
+  /me/onboarding/complete:
+    post:
+      tags: [auth]
+      summary: Validate all seven answers and atomically mark onboarding complete
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false } } } }
+      responses: { '200': { description: completed state, content: { application/json: { schema: { $ref: '#/components/schemas/OnboardingState' } } } }, '400': { $ref: '#/components/responses/ValidationError' }, '403': { description: student role required } }
   /me/data:
     get: { tags: [auth], summary: Everything stored about me (no answer text exists to show), responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/MyData' } } } } } }
     delete:

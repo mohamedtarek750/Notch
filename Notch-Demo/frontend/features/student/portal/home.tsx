@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Check, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -157,10 +158,13 @@ const reasonCopy: Record<string, [string, string]> = {
 
 /** Live mode: the same home screen fed by /me, GET /courses and each enrolled course's GET /path. */
 function LiveStudentHome() {
+  const searchParams = useSearchParams();
+  const justOnboarded = searchParams.get("welcome") === "1";
   const { t, language } = useStudent();
   const { me } = useLiveSession();
   const { items, error } = useStudentCourses();
   const lang = language === "ar" ? "ar" : "en";
+  const studentName = me.name[lang] || me.name.en || me.name.ar;
   const enrolled = (items ?? []).filter((r) => r.enrolled);
   const mastered = enrolled.flatMap((r) => r.path?.objectives ?? []).filter((o) => o.band === "mastered").length;
   const next = enrolled
@@ -174,17 +178,21 @@ function LiveStudentHome() {
       <PageTitle
         eyebrow={t("YOUR LEARNING SPACE", "مساحة تعلّمك")}
         title={t("A little progress, every day.", "تقدّم صغير، كل يوم.")}
-        action={<Button asChild variant="outline"><Link href={me.preferences?.presentation ? "/student/st18" : "/student/st3"}>
+        action={<Button asChild variant="outline"><Link href="/student/onboarding">
           {t("Learning preferences", "تفضيلات التعلّم")}
         </Link></Button>}
-        description={t(`Welcome back, ${me.name.en}. Let’s turn your next question into a new skill.`, `مرحبًا بعودتك يا ${me.name.ar}. لنحوّل سؤالك القادم إلى مهارة جديدة.`)}
+        description={justOnboarded
+          ? t(`Welcome to NOTCH, ${studentName}. Your academic activity will appear here as you learn.`, `مرحبًا بك في نوتش يا ${studentName}. سيظهر نشاطك الأكاديمي هنا مع تقدمك في التعلم.`)
+          : t(`Welcome back, ${studentName}. Let’s turn your next question into a new skill.`, `مرحبًا بعودتك يا ${studentName}. لنحوّل سؤالك القادم إلى مهارة جديدة.`)}
       />
       <section className="relative isolate overflow-hidden rounded-2xl bg-[var(--notch-brand-ink)] p-6 text-white sm:p-8">
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 end-0 -z-10 w-1/2 bg-[url('/brand/adaptive-path.svg')] bg-contain bg-right bg-no-repeat opacity-35" />
         <div className="max-w-2xl">
           <p className="flex items-center gap-2 text-sm font-medium text-[var(--notch-brand-soft-lavender)]"><Sparkles className="size-4" aria-hidden="true" />{t("A path built around your progress", "مسار يُبنى حول تقدمك")}</p>
-          <h2 className="mt-3 text-2xl font-semibold leading-tight sm:text-3xl">{t("You’re building something that lasts.", "أنت تبني معرفة تدوم.")}</h2>
-          <p className="mt-3 max-w-lg text-sm leading-6 text-[var(--notch-brand-fog)]">{t(`You’ve mastered ${mastered} concepts so far. Keep your momentum with a focused practice session.`, `أتقنت ${mastered} مفهومًا حتى الآن. واصل تقدمك بجلسة تدريب مركّزة.`)}</p>
+          <h2 className="mt-3 text-2xl font-semibold leading-tight sm:text-3xl">{justOnboarded ? t("Your student space is ready.", "مساحة تعلمك جاهزة.") : t("You’re building something that lasts.", "أنت تبني معرفة تدوم.")}</h2>
+          <p className="mt-3 max-w-lg text-sm leading-6 text-[var(--notch-brand-fog)]">{justOnboarded
+            ? t("Choose an authorized course to begin. Progress will appear after eligible learning activity.", "اختر مقررًا متاحًا لك للبدء. سيظهر تقدمك بعد نشاط تعليمي معتمد.")
+            : t(`You’ve mastered ${mastered} concepts so far. Keep your momentum with a focused practice session.`, `أتقنت ${mastered} مفهومًا حتى الآن. واصل تقدمك بجلسة تدريب مركّزة.`)}</p>
           <Button asChild className="mt-5 bg-[var(--notch-brand-soft-lavender)] text-[var(--notch-brand-ink)] hover:bg-[var(--notch-brand-violet-light)]"><Link href="#next-step">{t("Find my next step", "اكتشف خطوتي التالية")}</Link></Button>
         </div>
       </section>
@@ -226,7 +234,10 @@ function LiveStudentHome() {
             ) : <p className="text-sm text-muted-foreground">{t("No preferences saved yet.", "لا توجد تفضيلات محفوظة بعد.")}</p>}
           </div>
         </div>
-        <Button asChild variant="outline"><Link href="/student/chatbot">{t("Study with your assistant", "تعلّم مع مساعدك")}</Link></Button>
+        <div className="flex flex-wrap gap-3">
+          <Button asChild variant="outline"><Link href="/student/onboarding">{t("Edit preferences", "تعديل التفضيلات")}</Link></Button>
+          <Button asChild variant="outline"><Link href="/student/chatbot">{t("Study with your assistant", "تعلّم مع مساعدك")}</Link></Button>
+        </div>
       </Card>
     </div>
   );

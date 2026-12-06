@@ -71,7 +71,8 @@ def test_context_uses_existing_session_preferences_and_knowledge(student):
     learner = learner_of(student)
     session = LearningSession.objects.create(learner=learner, course_id=COURSE)
     saved = Preference.objects.create(
-        account=learner.account, presentation="steps", lesson_language="ar"
+        account=learner.account, presentation="steps", lesson_language="ar",
+        onboarding_draft={"learning_goals": ["deep_understanding"], "session_duration": "30_60"},
     )
     history(student, T="11")
     before = (
@@ -96,6 +97,7 @@ def test_context_uses_existing_session_preferences_and_knowledge(student):
     assert context.knowledge.recommended_action == "collect_evidence"
     assert context.preferences.presentation == "steps"
     assert context.preferences.lesson_language == "ar"
+    assert context.preferences.onboarding == {"learning_goals": ["deep_understanding"], "session_duration": "30_60"}
     assert context.temporary_presentation == "example"
     assert context.effectiveness is None
     saved.refresh_from_db()

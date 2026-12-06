@@ -2,6 +2,7 @@ import { isLiveMode } from "./api-mode";
 import { redirectExpiredSession } from "./session-redirect";
 import type { BankDashboard, BankItem, BankOptions, BankRun, BankSection, DraftMix, SavedExamStyle } from "./api-types";
 import type { LearningActivity, LearningHistory, LearningOverview, LearningQuery, Planner, PlannerQuery, Roadmap } from "./api-types";
+import type { OnboardingDraft, OnboardingState } from "./api-types";
 import type { ExplanationShownRequest, ExplanationShownResult, LearningReadiness, LearningStructure, NextActivity, PrerequisiteWarningRequest, PrerequisiteWarningResult, AdvisorStudentView, ExamPlan, Readiness, SurveyAnswers, GraphProposal, Dashboard, ConceptDetailData, Announcement, BankDraft, BankReview, BuildAction, BuildCreate, BuildHistory, ConfidenceOverview, ConfidenceState, EdgeReview, GraphRelease, Job, TutorAnswer, TutorRequest, AttemptRequest, AttemptResult, Caseload, Course, CourseSettings, Faculty, HintRequest, HintResult, Item, LectureMaterial, Material, Me, Page, PageReview, Path, PracticeRequest, StudyMap } from "./api-types";
 
 /** `?from=&to=&course_id=&view=&limit=` for GET /me/planner; omitted values use the server defaults. */
@@ -89,6 +90,9 @@ export function createApiClient(options: ClientOptions = {}) {
     planner: (query: PlannerQuery = {}) => request<Planner>(`/me/planner${plannerQuery(query)}`),
     savePreferences: (preferences: NonNullable<Me["preferences"]>) =>
       request<NonNullable<Me["preferences"]>>("/me/preferences", "PUT", preferences),
+    onboarding: () => request<OnboardingState>("/me/onboarding"),
+    saveOnboardingDraft: (draft: OnboardingDraft) => request<OnboardingState>("/me/onboarding", "PUT", { draft }),
+    completeOnboarding: () => request<OnboardingState>("/me/onboarding/complete", "POST", {}),
     courses: (cursor?: string) => request<Page<Course>>(withCursor("/courses", cursor)),
     faculties: () => request<Faculty[]>("/catalog/faculties"),
     studyMap: (majorId: string) => request<StudyMap>(`/catalog/majors/${encodeURIComponent(majorId)}/study-map`),

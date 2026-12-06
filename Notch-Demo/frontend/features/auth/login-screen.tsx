@@ -73,7 +73,7 @@ export function LoginScreen() {
     queueMicrotask(() => {
       try { if (active && localStorage.getItem(languageKey) === "ar") setLanguage("ar"); } catch { /* default language applies */ }
     });
-    loginClient.me().then(me => { if (active) router.replace(homeFor(me.role)); })
+    loginClient.me().then(me => { if (active) router.replace(me.role === "student" && !me.onboarding_completed ? "/student/onboarding" : homeFor(me.role)); })
       .catch(() => { if (active) setChecking(false); });
     return () => { active = false; };
   }, [router]);
@@ -90,7 +90,7 @@ export function LoginScreen() {
     setBusy(true); setFailure(null);
     try {
       const me = await loginClient.login(String(values.get("email") ?? "").trim(), String(values.get("password") ?? ""));
-      router.replace(homeFor(me.role));
+      router.replace(me.role === "student" && !me.onboarding_completed ? "/student/onboarding" : homeFor(me.role));
     } catch (error) {
       setFailure(classify(error));
       setBusy(false);

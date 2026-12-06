@@ -1,8 +1,10 @@
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
+from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
 from django.middleware.csrf import get_token
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -14,12 +16,15 @@ from apps.reference.models import RefCourseAccess, RefMembership
 
 from .drf import AccountSessionAuthentication, exception_handler
 from .models import ConsentRecord, Learner, Preference
+from .onboarding import legacy_answer_draft, legacy_preference_projection, validate_draft
 from .parsers import BoundedJSONParser
 from .serializers import (
     ConsentRequest,
     EraseRequest,
     LoginRequest,
     PreferencesRequest,
+    OnboardingDraftRequest,
+    OnboardingCompleteRequest,
 )
 from .services import ROLES, accept_consent, erase_my_data, withdraw_consent
 from .throttling import client_ip, login_attempt
@@ -44,6 +49,12 @@ def preferences_for(account):
     if row is None:
         return {}
     return {key: getattr(row, key) for key in PreferencesRequest().fields if getattr(row, key) is not None}
+
+
+def onboarding_for(account):
+    row = Preference.objects.filter(account=account).first()
+    saved = row.onboarding_draft if row else {}
+    return {"draft": {**legacy_answer_draft(row), **saved}, "completed": bool(row and row.onboarding_completed_at)}
 
 
 def me_for(account, *, require_active_membership=False, privacy_role=None):
@@ -91,6 +102,7 @@ def me_for(account, *, require_active_membership=False, privacy_role=None):
         "name": {"ar": account.display_name_ar, "en": account.display_name_en},
         "courses": [courses[key] for key in sorted(courses)],
         "preferences": preferences_for(account),
+        "onboarding_completed": Preference.objects.filter(account=account, onboarding_completed_at__isnull=False).exists(),
         # The form version POST /consent accepts, so the student consent screen can send it.
         "consent_version": settings.CONSENT_VERSION,
     }
@@ -152,10 +164,52 @@ class MeView(AccountAPIView):
 class PreferencesView(AccountAPIView):
     def put(self, request):
         data = validated(PreferencesRequest, request)
-        Preference.objects.update_or_create(account=request.user, defaults={
-            key: data.get(key) for key in PreferencesRequest().fields
-        })
+        row, _ = Preference.objects.get_or_create(account=request.user)
+        for key, value in data.items():
+            setattr(row, key, value)
+        row.save()
         return Response(preferences_for(request.user))
+
+
+class OnboardingView(AccountAPIView):
+    def _require_student(self, request):
+        if me_for(request.user, require_active_membership=True).get("role") != "student":
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Student onboarding is available to students only.")
+
+    def get(self, request):
+        self._require_student(request)
+        return Response(onboarding_for(request.user))
+
+    def put(self, request):
+        self._require_student(request)
+        data = validated(OnboardingDraftRequest, request)
+        patch = validate_draft(data["draft"])
+        with transaction.atomic():
+            row, _ = Preference.objects.select_for_update().get_or_create(account=request.user)
+            row.onboarding_draft = {**row.onboarding_draft, **patch}
+            row.save(update_fields=["onboarding_draft"])
+        return Response(onboarding_for(request.user))
+
+
+class OnboardingCompleteView(AccountAPIView):
+    def post(self, request):
+        if me_for(request.user, require_active_membership=True).get("role") != "student":
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Student onboarding is available to students only.")
+        validated(OnboardingCompleteRequest, request)
+        with transaction.atomic():
+            row, _ = Preference.objects.select_for_update().get_or_create(account=request.user)
+            clean = validate_draft(row.onboarding_draft, complete=True)
+            row.onboarding_draft = clean
+            if row.onboarding_completed_at is None:
+                row.onboarding_completed_at = timezone.now()
+            projection = legacy_preference_projection(clean)
+            for key, value in projection.items():
+                if getattr(row, key) is None:
+                    setattr(row, key, value)
+            row.save()
+        return Response({"draft": row.onboarding_draft, "completed": True})
 
 
 def _timestamp(value):
@@ -165,12 +219,15 @@ def _timestamp(value):
 class MyDataView(AccountAPIView):
     def get(self, request):
         account = request.user
+        preference = Preference.objects.filter(account=account).first()
         learners = list(Learner.objects.filter(account=account).order_by("course_id", "pk"))
         consents = ConsentRecord.objects.filter(learner__in=learners).order_by("consented_at", "pk")
         return Response({
             "account": {"university_email": account.university_email,
                         "display_name": {"ar": account.display_name_ar, "en": account.display_name_en}},
             "preferences": preferences_for(account),
+            "onboarding": {"draft": preference.onboarding_draft if preference else {},
+                           "completed_at": _timestamp(preference.onboarding_completed_at if preference else None)},
             "learners": [{"learner_id": str(row.pk), "course_id": row.course_id, "status": row.status} for row in learners],
             "consents": [{"course_id": row.course_id, "status": row.status, "form_version": row.form_version,
                           "consented_at": _timestamp(row.consented_at), "withdrawn_at": _timestamp(row.withdrawn_at)} for row in consents],
