@@ -49,9 +49,13 @@ The screenshots are in [`phase4-screenshots/`](./phase4-screenshots/):
 
 How they were made: a local build of this branch read the published CET351 course from the hosted API using the demo student account. **Every non-GET request was intercepted in the browser**, so no AI call and no write reached the hosted service. The explanation shown is a **sample response** returned by the interception, not model output. The intercepted requests confirmed that the frontend sends `structured: true` with the chosen `detail`. They also confirmed that changing the level of detail clears the shown answer (0 sections remained afterwards).
 
+## Live verification after deployment
+
+After PR #41 was merged and deployed (Railway and Vercel, commit `9cf4b78`), the owner approved a live check. The demo student asked for the CET351 *Recall* explanation on the production site with `structured: true`. The job completed with no refusal and returned one `key_idea` section citing one approved evidence chunk, and the page rendered it as a section. The single section matches the student's saved presentation preference (short, which maps to the summary style). See `phase4-screenshots/live-structured-explanation.png`. The verification script made three model calls in total: the first two runs stopped reading early because of an unrelated page alert, but their requests had already been sent.
+
 ## Not verified
 
-- A real model call with `structured: true`. Whether the provider follows the section schema in practice is not yet measured. If it does not, students get the plain cited answer, which is the existing behaviour. Verifying this needs one approved AI call after deployment.
+- Structured output for the longer styles (step by step, worked example) and for Arabic was not observed live.
 - `engine/src/handlers.ts` was not type-checked: the engine has no `tsc` in the available images. Its new code is covered only by the unit tests of the pure module and the schema tests.
 - Arabic structured output was not observed (sample data was English).
 
