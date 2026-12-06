@@ -185,10 +185,10 @@ export function AnalyticsCards({ data, now, single }: { data: AnalyticsData; now
         <figure className="m-0" dir="ltr">
           <div className="h-[240px] w-full" aria-hidden="true">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={history} margin={{ top: 8, right: 8, bottom: 0, left: -24 }} accessibilityLayer={false}>
+              <BarChart data={history} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} accessibilityLayer={false}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis dataKey="week" tick={axis} tickLine={false} axisLine={{ stroke: "var(--border)" }} />
-                <YAxis allowDecimals={false} tick={axis} tickLine={false} axisLine={false} width={48} />
+                <YAxis allowDecimals={false} tick={axis} tickLine={false} axisLine={false} width={40} />
                 <Tooltip cursor={{ fill: "var(--muted)" }} contentStyle={tooltipStyle} />
                 {BANDS.map(b => <Bar key={b.band} isAnimationActive={false} dataKey={b.band} name={t(...b.label)} stackId="bands" fill={b.color} maxBarSize={40} />)}
               </BarChart>
@@ -230,9 +230,9 @@ export function AnalyticsCards({ data, now, single }: { data: AnalyticsData; now
         <figure className="m-0 mt-3" dir="ltr">
           <div className="h-[160px] w-full" aria-hidden="true">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={days} margin={{ top: 8, right: 8, bottom: 0, left: -24 }} accessibilityLayer={false}>
+              <BarChart data={days} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} accessibilityLayer={false}>
                 <XAxis dataKey="day" tick={axis} tickLine={false} axisLine={{ stroke: "var(--border)" }} />
-                <YAxis allowDecimals={false} tick={axis} tickLine={false} axisLine={false} width={48} />
+                <YAxis allowDecimals={false} tick={axis} tickLine={false} axisLine={false} width={40} />
                 <Tooltip cursor={{ fill: "var(--muted)" }} contentStyle={tooltipStyle} />
                 <Bar isAnimationActive={false} dataKey="total" name={t("Interactions", "التفاعلات")} fill="var(--primary)" radius={[6, 6, 0, 0]} maxBarSize={36} />
               </BarChart>
