@@ -6,7 +6,8 @@ import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "rea
 import { selectAppearance, useAppearance } from "@/components/layout/appearance";
 import { api } from "@/services/api-client";
 import { nextClientSequence } from "@/services/practice-session";
-import type { ConceptState, LearningReadiness, StructureNode, SubConcept, TutorDetail, TutorStyle, WarningDecision } from "@/services/api-types";
+import type { ConceptState, DiagnosisEpisode, LearningReadiness, StructureNode, SubConcept, TutorDetail, TutorStyle, WarningDecision } from "@/services/api-types";
+import { DiagnosisPanel } from "./diagnosis-panel";
 import type { Remote } from "./assist-panel";
 import { useOnline } from "./browser-state";
 import { ConceptExplanation, preferredStyle } from "./explanation";
@@ -16,6 +17,8 @@ import styles from "./learning-page.module.css";
 import { LessonChat } from "./lesson-chat";
 import { OfflineNotice, PanelStatus } from "./panel-status";
 import { PracticeCard } from "./practice-card";
+import { explanationDefaults } from "./preference-defaults";
+import { SessionSummaryPanel } from "./session-summary";
 import { UI, reasonText } from "./strings";
 import { StylePicker } from "./tutor-shared";
 import { ApiFeedback, useLearningSession as useLiveSession } from "./session";
@@ -39,8 +42,9 @@ function useRemote<T>(key: string | null, version: number, load: () => Promise<T
 
 /** One occurrence of a concept: a shared sub-concept has one entry per top-level `parent`, all for the same concept. */
 type Entry = { node: StructureNode | SubConcept; parent?: StructureNode; lecture?: string };
-/** A prerequisite check or remediation the learner started for `target` (the original goal). */
-type Check = { releaseId: string; target: ConceptState; prerequisite: ConceptState; remediation: boolean };
+/** A durable prerequisite check (Phase 5 episode) for `target`, the original goal; `parent` for a second-level check. */
+type Check = { releaseId: string; target: ConceptState; prerequisite: ConceptState; episode: DiagnosisEpisode; parent?: Check };
+const asCheck = (releaseId: string, episode: DiagnosisEpisode, parent?: Check): Check => ({ releaseId, target: episode.target, prerequisite: episode.prerequisite, episode, parent });
 
 export type LectureRef = { key: string; title: string; session_type?: string };
 
@@ -61,6 +65,7 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
   const [selectedVia, setSelectedVia] = useState<string | null>(viaId ?? null);
   const [activePhase, setActivePhase] = useState<LearningStepPhase>(() => search.get("learning_step") === "check" ? "understanding-check" : "explanation");
   const [activeCheck, setCheck] = useState<Check | null>(null);
+  const [showSummary, setShowSummary] = useState(() => search.get("view") === "summary");
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
   const [panel, setPanel] = useState<"roadmap" | "learning" | "support">("learning");
@@ -68,8 +73,13 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
   const [settings, setSettings] = useState(false);
   const presentation = me.preferences?.presentation;
   const [style, setStyle] = useState<TutorStyle>(presentation ? preferredStyle[presentation] : "default");
-  const [detail, setDetail] = useState<TutorDetail>("standard");
-  const [explanationLanguage, setExplanationLanguage] = useState<"ar" | "en" | "">("");
+  // Saved preferences give the defaults; a Personalize choice overrides them for this lesson only (null = default).
+  const saved = useRemote("onboarding-preferences", 0, () => api.onboarding());
+  const defaults = explanationDefaults(saved.data?.draft);
+  const [detailOverride, setDetail] = useState<TutorDetail | null>(null);
+  const [languageOverride, setExplanationLanguage] = useState<"ar" | "en" | "" | null>(null);
+  const detail = detailOverride ?? defaults.detail;
+  const explanationLanguage = languageOverride ?? defaults.language;
   const [course, setCourse] = useState<{ code: string; title: string }>({ code: courseId, title: courseId });
   const shown = useRef(new Set<string>());
 
@@ -108,8 +118,11 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
 
   const objective = concept?.objective_id ?? null;
   const releaseId = structure.data?.release_id;
-  const check = activeCheck?.releaseId === releaseId && activeCheck?.target.objective_id === objective ? activeCheck : null;
   const objectiveKey = objective ? JSON.stringify([releaseId, objective]) : null;
+  // Resume: an episode still open on the server for this goal is shown again after reload or navigation.
+  const diagnosis = useRemote(objectiveKey ? `diagnosis:${objectiveKey}` : null, refresh, () => api.diagnosis(courseId, objective!));
+  const resumed = releaseId && diagnosis.data?.active?.target.objective_id === objective ? asCheck(releaseId, diagnosis.data.active) : null;
+  const check = (activeCheck?.releaseId === releaseId && activeCheck?.target.objective_id === objective ? activeCheck : null) ?? resumed;
   const readiness = useRemote(objectiveKey, refresh, () => api.learningReadiness(courseId, objective!));
   const gaps = readiness.data?.prerequisites.filter(p => p.warning_level) ?? [];
   const gapTarget = readiness.data?.remediation_target ?? gaps[0];
@@ -129,7 +142,7 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
 
   /** `via`: the top-level concept a shared sub-concept is opened under, so its parent-specific context is kept. */
   function select(id: string, via?: string, phase: LearningStepPhase = "explanation") {
-    setSelectedId(id); setSelectedVia(via ?? null); setActivePhase(phase); setCheck(null); setActionError(null); setSettings(false); setPanel("learning");
+    setSelectedId(id); setSelectedVia(via ?? null); setActivePhase(phase); setCheck(null); setActionError(null); setSettings(false); setPanel("learning"); setShowSummary(false);
     const params = new URLSearchParams(via ? { concept: id, via } : { concept: id });
     if (phase === "understanding-check") params.set("learning_step", "check");
     router.replace(`${pathname}?${params}`, { scroll: false });
@@ -140,9 +153,22 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
     setActionBusy(true); setActionError(null);
     try {
       if (!remediation) await record("diagnostic_started", data.target, [prerequisite]);
-      setCheck({ releaseId, target: data.target, prerequisite, remediation });
+      // The server returns the open episode for this prerequisite if there is one (resume), else starts it.
+      const episode = await api.startDiagnosis(courseId, { target_objective_id: data.target.objective_id, prerequisite_objective_id: prerequisite.objective_id, trigger: "proactive" });
+      setCheck(asCheck(releaseId, episode));
       setPanel("learning");
     } catch (e) { setActionError(e); } finally { setActionBusy(false); }
+  }
+  async function nestedCheck(parent: Check, prerequisite: ConceptState) {
+    setActionBusy(true); setActionError(null);
+    try {
+      const episode = await api.startDiagnosis(courseId, { target_objective_id: parent.target.objective_id, prerequisite_objective_id: prerequisite.objective_id, trigger: "proactive", parent_id: parent.episode.id });
+      setCheck(asCheck(parent.releaseId, episode, parent));
+    } catch (e) { setActionError(e); } finally { setActionBusy(false); }
+  }
+  function updateEpisode(current: Check, episode: DiagnosisEpisode) {
+    setCheck({ ...current, episode });
+    setRefresh(n => n + 1);
   }
 
   // The roadmap: this lecture's concepts (all concepts when the page is not opened from a lecture).
@@ -155,6 +181,26 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
     && (step.via ?? undefined) === (atVia ?? undefined) && step.phase === activePhase);
   const currentStep = steps[at] ?? null;
   const go = (offset: number) => { const step = steps[at + offset]; if (step) select(step.concept.concept_id, step.via, step.phase); };
+
+  // Phase 6: save where the learner is in this session (navigation only, never evidence), so Home,
+  // My Courses and the course page can offer Resume. A failed save never blocks learning.
+  const placeKey = lecture && currentStep && online ? JSON.stringify([lecture.key, currentStep.concept.concept_id, currentStep.via ?? null, currentStep.phase]) : null;
+  useEffect(() => {
+    if (!placeKey || !lecture || !currentStep) return;
+    api.saveLearningPosition(courseId, { lecture_key: lecture.key, concept_id: currentStep.concept.concept_id, via_concept_id: currentStep.via ?? null, step: currentStep.phase === "understanding-check" ? "understanding_check" : "explanation" }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- placeKey identifies the place
+  }, [placeKey, courseId]);
+  const summary = useRemote(showSummary && lecture ? `summary:${lecture.key}` : null, refresh, () => api.sessionSummary(courseId, lecture!.key));
+  function openSummary() {
+    setShowSummary(true); setPanel("learning"); setSettings(false);
+    const params = new URLSearchParams(search.toString()); params.set("view", "summary");
+    router.replace(`${pathname}?${params}`, { scroll: false });
+  }
+  function closeSummary() {
+    setShowSummary(false);
+    const params = new URLSearchParams(search.toString()); params.delete("view");
+    router.replace(params.size ? `${pathname}?${params}` : pathname, { scroll: false });
+  }
 
   const practiceConcept = check?.prerequisite ?? concept;
   // A foundation concept opened directly is a prerequisite taught elsewhere: point there instead of explaining it.
@@ -219,6 +265,7 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
             </button>
           </li>)}</ol>
         </details>}
+        {lecture && <div className={styles.actions}><button type="button" className={styles.summaryLink} aria-pressed={showSummary} onClick={openSummary} data-testid="open-session-summary">{t("Session summary", "ملخص الجلسة")}</button></div>}
                 {advice && gapTarget && <p className={styles.warning}>{t("Review the prerequisite", "راجع المتطلب السابق")}: <bdi dir="ltr">{gapTarget.label.en}</bdi></p>}
       </nav>
 
@@ -245,11 +292,12 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
               <option value="ar">العربية</option>
             </select>
           </label>
-          <button type="button" disabled={style === "default" && detail === "standard" && !explanationLanguage} onClick={() => { setStyle("default"); setDetail("standard"); setExplanationLanguage(""); }}>{t("Return to default", "العودة إلى الافتراضي")}</button>
+          <button type="button" disabled={style === "default" && detailOverride === null && languageOverride === null} onClick={() => { setStyle("default"); setDetail(null); setExplanationLanguage(null); }}>{t("Return to default", "العودة إلى الافتراضي")}</button>
           <button type="button" onClick={() => setSettings(false)}>{t("Close", "إغلاق")}</button>
         </div>}
         <div className={styles.lesson}>
-          {!concept ? <>
+          {showSummary && lecture ? <SessionSummaryPanel summary={summary} t={t} text={text} onClose={closeSummary}
+            onOpen={(id, phase) => select(id, undefined, phase)} /> : !concept ? <>
             <h1>{lectureTitle}</h1>
             <PanelStatus loading={structure.loading || courseNext.loading} error={structure.error ?? courseNext.error} onRetry={structure.error ? structure.retry : courseNext.retry} empty={!!structure.data}
               emptyText={index.size ? tp(UI.chooseConcept) : t("No learning concepts are available here yet.", "لا توجد مفاهيم تعلم متاحة هنا بعد.")} />
@@ -267,11 +315,11 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
               {reasonText(readiness.data.reason_code, readiness.data.reason, language)}
               <div className={styles.actions}><button type="button" disabled={actionBusy || !online} onClick={() => { void reviewPrerequisite(readiness.data!, gapTarget); }}>{t("Review prerequisite", "راجع المتطلب السابق")}</button></div>
             </div>}
-            {check && <div className={styles.warning} role="status" data-testid="prerequisite-check">
-              <strong>{check.remediation ? t("Prerequisites to review", "متطلبات تحتاج مراجعة") : tp(UI.checkingFor)}: <bdi dir="ltr">{check.prerequisite.label.en}</bdi></strong>
-              <div>{tp(UI.originalGoal)}: <bdi dir="ltr">{check.target.label.en}</bdi></div>
-              <div className={styles.actions}><button type="button" onClick={() => setCheck(null)}>{tp(UI.backToGoal)}</button></div>
-            </div>}
+            {check && <DiagnosisPanel courseId={courseId} episode={check.episode} disabled={!online || actionBusy}
+              onEpisode={episode => updateEpisode(check, episode)}
+              onReturn={() => { setCheck(check.parent ?? null); setRefresh(n => n + 1); }}
+              onNested={prerequisite => { void nestedCheck(check, prerequisite); }}
+              onPractise={() => setActivePhase("understanding-check")} />}
 
             {foundation ? <div className={styles.notice} role="note" data-testid="foundation-concept">
               <p>{foundation.taught_in
@@ -284,14 +332,18 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
             </div>
             <section hidden={activePhase !== "understanding-check"} className={styles.check} aria-labelledby="practice-title" data-testid="learning-understanding-check">
               <h2 id="practice-title">{t("Understanding check", "اختبار الفهم")}{check && <> · <bdi dir="ltr">{check.prerequisite.label.en}</bdi></>}</h2>
-              {practiceConcept && <PracticeCard key={`practice:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} objectiveId={practiceConcept.objective_id} disabled={!online} onAnswered={() => setRefresh(n => n + 1)} />}
+              {practiceConcept && (check && check.episode.stage !== "closed"
+                ? <PracticeCard key={`episode:${check.episode.id}:${check.episode.stage}`} courseId={courseId} objectiveId={practiceConcept.objective_id} disabled={!online} episodeId={check.episode.id} onAnswered={() => setRefresh(n => n + 1)} />
+                : <PracticeCard key={`practice:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} objectiveId={practiceConcept.objective_id} disabled={!online} onAnswered={() => setRefresh(n => n + 1)} />)}
             </section>
             </>}
 
             <div className={styles.bottomNav}>
               <button type="button" disabled={at <= 0} onClick={() => go(-1)}>{t("← Previous", "→ السابق")}</button>
               <span>{activePhase === "explanation" ? t("Explanation", "الشرح") : t("Understanding check", "اختبار الفهم")}</span>
-              <button type="button" disabled={at < 0 || at >= steps.length - 1} onClick={() => go(1)}>{t("Continue →", "متابعة ←")}</button>
+              {lecture && at >= 0 && at === steps.length - 1
+                ? <button type="button" onClick={openSummary}>{t("Session summary →", "ملخص الجلسة ←")}</button>
+                : <button type="button" disabled={at < 0 || at >= steps.length - 1} onClick={() => go(1)}>{t("Continue →", "متابعة ←")}</button>}
             </div>
           </>}
         </div>

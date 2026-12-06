@@ -19,7 +19,7 @@ export function demoAnalytics(courseId: string, weeks: number, student: Paramete
     const groups = [c.concepts.slice(0, half), c.concepts.slice(half)].filter(group => group.length);
     const developing = c.concepts.filter(k => bandOf(k.mastery) === "developing").sort((a, b) => a.mastery - b.mastery);
     return {
-      course_id: c.id, title: bilingual(c.title), published: true, release_id: `demo:${c.id}`,
+      course_id: c.id, title: bilingual(c.title), published: true, release_id: `demo:${c.id}`, gaps: [],
       bands: count(c.concepts.map(k => k.mastery)), total: c.concepts.length,
       lectures: groups.map((group, i) => ({
         key: c.lectures[i]?.id ?? `part-${i}`, title: c.lectures[i]?.title[0] ?? `Part ${i + 1}`, session_type: "lecture",

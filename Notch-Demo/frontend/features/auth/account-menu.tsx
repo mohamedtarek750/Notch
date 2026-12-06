@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { DropdownMenu } from "radix-ui";
-import { ChevronDown, LogOut, UserRound } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, LogOut, SlidersHorizontal, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useShellCopy } from "@/components/layout/shell-copy";
 import { useLiveSession } from "@/features/student/live/workspace";
@@ -17,7 +18,11 @@ export function PortalAccountMenu() {
   return <AccountMenu name={me.name[language]} language={language} signOut={async () => {
     await api.logout();
     window.location.replace("/login");
-  }} />;
+  }}>
+    {me.role === "student" && <DropdownMenu.Item asChild className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm outline-none data-[highlighted]:bg-secondary data-[highlighted]:text-primary">
+      <Link href="/student/st18"><SlidersHorizontal className="size-4" aria-hidden="true" />{language === "ar" ? "تفضيلات التعلّم" : "Learning preferences"}</Link>
+    </DropdownMenu.Item>}
+  </AccountMenu>;
 }
 
 export function AccountMenu({ name, language, signOut, children }: { name: string; language: Language; signOut: () => Promise<void>; children?: React.ReactNode }) {

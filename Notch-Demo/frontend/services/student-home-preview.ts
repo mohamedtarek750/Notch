@@ -29,7 +29,7 @@ const overview: LearningOverview = { summary: {
 }, courses: [{
   course_id: course.id, title: course.title, published: true, release_id: "preview-release",
   bands: { mastered: 2, developing: 1, insufficient_evidence: 0, not_assessed: 1 }, total: 4,
-  lectures: previewStructure.lectures.map(s => { const nodes = [...new Map(s.concepts.flatMap(c => [c, ...c.sub_concepts]).map(c => [c.concept_id, c])).values()]; return { key: s.key, title: s.title, session_type: s.session_type ?? null, total: nodes.length, bands: { mastered: nodes.filter(c => c.evidence_band === "mastered").length, developing: nodes.filter(c => c.evidence_band === "developing").length, insufficient_evidence: 0, not_assessed: nodes.filter(c => c.evidence_band === "not_assessed").length } }; }), focus: [{ concept_id: "functions", objective_id: "functions", label: title("Functions: core concepts", "الدوال: المفاهيم الأساسية"), evidence_band: "developing", n_evidence: 3 }],
+  lectures: previewStructure.lectures.map(s => { const nodes = [...new Map(s.concepts.flatMap(c => [c, ...c.sub_concepts]).map(c => [c.concept_id, c])).values()]; return { key: s.key, title: s.title, session_type: s.session_type ?? null, total: nodes.length, bands: { mastered: nodes.filter(c => c.evidence_band === "mastered").length, developing: nodes.filter(c => c.evidence_band === "developing").length, insufficient_evidence: 0, not_assessed: nodes.filter(c => c.evidence_band === "not_assessed").length } }; }), focus: [{ concept_id: "functions", objective_id: "functions", label: title("Functions: core concepts", "الدوال: المفاهيم الأساسية"), evidence_band: "developing", n_evidence: 3 }], gaps: [],
 }] };
 const insufficientEvidenceOverview: LearningOverview = {
   summary: {

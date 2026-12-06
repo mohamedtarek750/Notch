@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useStudent } from "./context";
 import { PageTitle } from "./ui";
 import { sortCourses, type CourseSort, type StudentCourseList } from "./course-data";
+import { ResumeAction } from "./resume-action";
 
 export function CurrentCourses() {
   const { t, language, date } = useStudent();
@@ -38,7 +39,8 @@ export function CurrentCourses() {
         <div className="my-4 min-h-10 border-t pt-3 text-xs text-muted-foreground">
           {c.recent_session ? <><span>{t("Recent learning", "آخر تعلم")}: </span><bdi dir="ltr">{c.recent_session.title}</bdi><span className="ms-2">{date(c.recent_session.at, { day: "numeric", month: "short" })}</span></> : t("No recorded recent learning activity.", "لا يوجد نشاط تعلم حديث مسجل.")}
         </div>
-        <Button asChild className="mt-auto w-full"><Link href={`/student/courses/${encodeURIComponent(c.id)}`}>{t("View course", "عرض المقرر")}</Link></Button>
+        {c.resume && <ResumeAction compact resume={c.resume} t={t} text={value => value[language]} className="mb-3" />}
+        <Button asChild variant={c.resume?.status === "available" ? "outline" : "default"} className="mt-auto w-full"><Link href={`/student/courses/${encodeURIComponent(c.id)}`}>{t("View course", "عرض المقرر")}</Link></Button>
       </article>;
     })}</div>}
   </div>;

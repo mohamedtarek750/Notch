@@ -1,12 +1,12 @@
-import type { AcademicTerm, Bilingual, LearningOverview, PlannerItem, LearningStructure } from "@/services/api-types";
+import type { AcademicTerm, Bilingual, LearningOverview, PlannerItem, LearningStructure, ResumeDestination } from "@/services/api-types";
 
 export type StudentCourseCard = {
   id: string; code: string; title: Bilingual; term: AcademicTerm;
   instructors: Bilingual[]; published_sessions: number;
   summary: LearningOverview["summary"];
   recent_session: { key: string; title: string; at: string } | null;
-  // No durable academic-session cursor exists yet. Never infer one from recent practice.
-  resume: null;
+  /** Phase 6: the saved learning place, validated by the server; never inferred from recent practice. */
+  resume: ResumeDestination | null;
 };
 export type StudentCourseList = { term: AcademicTerm | null; items: StudentCourseCard[] };
 export type StudentAssessment = Omit<PlannerItem, "course" | "actionable" | "due_at" | "closes_at"> & {

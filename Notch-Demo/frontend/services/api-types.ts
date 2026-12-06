@@ -291,6 +291,28 @@ export type NextActivity = {
 export type WarningDecision = "shown" | "diagnostic_started" | "overridden";
 export type PrerequisiteWarningRequest = { target_objective_id: string; prerequisite_objective_id: string; decision: WarningDecision; client_sequence: number };
 export type PrerequisiteWarningResult = { event_id: string; warning_level: WarningLevel; duplicate: boolean };
+/** Phase 5: a durable prerequisite check (diagnosis, remediation, reassessment) for one original target. */
+export type DiagnosisStage = "diagnosing" | "remediating" | "reassessing" | "closed";
+export type DiagnosisEpisode = {
+  id: string;
+  target: ConceptState;
+  prerequisite: ConceptState;
+  parent_id: string | null;
+  depth: 1 | 2;
+  trigger: "proactive" | "reactive";
+  stage: DiagnosisStage;
+  outcome: "confirmed" | "cleared" | "inconclusive" | null;
+  reassessment: "cleared" | "not_cleared" | "inconclusive" | null;
+  exit_reason: "learner_exit" | "release_changed" | null;
+  answers: Record<Exclude<DiagnosisStage, "closed">, number>;
+  nested_candidates: ConceptState[];
+  policy_version: string;
+  created_at: string;
+  closed_at: string | null;
+};
+export type DiagnosisList = { active: DiagnosisEpisode | null; episodes: DiagnosisEpisode[] };
+export type DiagnosisStart = { target_objective_id: string; prerequisite_objective_id: string; trigger?: "proactive" | "reactive"; parent_id?: string };
+export type DiagnosisAction = "evaluate" | "reassess" | "exit";
 export type ExplanationShownRequest = { job_id: string; objective_id: string; style: TutorStyle; regenerated?: boolean; client_sequence: number };
 export type ExplanationShownResult = { event_id: string; duplicate: boolean };
 
@@ -349,6 +371,36 @@ export type LearningOverviewCourse = DashboardCourse & {
   total: number;
   lectures: { key: string | null; title: string | null; session_type: string | null; bands: BandCounts; total: number }[];
   focus: { concept_id: string; objective_id: string; label: Bilingual; evidence_band: EvidenceBand; n_evidence: number }[];
+  /** Phase 6: prerequisite gaps from diagnosis episodes only; unassessed concepts never appear. */
+  gaps: PrerequisiteGap[];
+};
+type GapConcept = { concept_id: string; objective_id: string; label: Bilingual; evidence_band: EvidenceBand };
+export type PrerequisiteGap = {
+  episode_id: string; status: "suspected" | "confirmed" | "pending_reassessment"; stage: DiagnosisStage; open: boolean;
+  target: GapConcept; prerequisite: GapConcept; updated_at: string; href: string;
+};
+/** Phase 6: a saved learning place, validated by the server against the current published release. */
+export type LearningStepName = "explanation" | "understanding_check";
+type SavedPlace = { lecture_key: string; concept_id: string; step: LearningStepName; updated_at: string };
+export type ResumeDestination = (SavedPlace & {
+  status: "available"; lecture_title: string; href: string; release_changed: boolean;
+  concept: { concept_id: string; objective_id: string; label: Bilingual };
+  intervention: { episode_id: string; stage: DiagnosisStage; prerequisite: Bilingual | null } | null;
+}) | (SavedPlace & {
+  status: "unavailable"; reason: "not_published" | "session_unavailable" | "concept_unavailable"; lecture_title?: string; fallback_href: string;
+});
+export type LearningPositions = { resume: ResumeDestination | null; sessions: Record<string, ResumeDestination> };
+export type SavePosition = { lecture_key: string; concept_id: string; via_concept_id?: string | null; step?: LearningStepName };
+type SummaryConcept = ConceptState;
+export type SessionSummary = {
+  lecture: { key: string; title: string; session_type: string };
+  release_id: string; total: number;
+  covered: SummaryConcept[]; assessed: SummaryConcept[]; mastered: SummaryConcept[]; not_assessed: SummaryConcept[];
+  unresolved_gaps: { episode_id: string; target: SummaryConcept; prerequisite: SummaryConcept; stage: DiagnosisStage; open: boolean; pending_reassessment: boolean; href: string }[];
+  pending_reassessment: SessionSummary["unresolved_gaps"];
+  recommended_actions: { kind: "continue_check" | "review_prerequisite" | "practice" | "check_understanding"; concept: SummaryConcept; prerequisite: SummaryConcept | null; href: string }[];
+  /** No approved activity-completion policy exists: a session is never reported complete. */
+  completion: { status: "not_recorded"; policy: null };
 };
 export type LearningOverview = {
   summary: {

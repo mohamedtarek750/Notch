@@ -212,6 +212,43 @@ def choice_aliases(item):
     return {choice: f"option_{index}" for index, choice in enumerate(ids, 1) if choice not in steps} | dict(zip(steps, steps))
 
 
+def deliver_practice(learner, course_id, repo, objective_id=None, kind=None):
+    """Issue the next unseen approved practice item (D22 one family per first attempt) as a Delivery."""
+    bank = practice_items(repo, course_id)
+    route, _, states = path_data(repo, course_id, learner, items=bank)
+    objective = objective_id or (route["next"] or {}).get("objective_id")
+    difficulty = target_difficulty(states.get(objective))
+    seen = seen_families(learner, course_id)
+    eligible = [item for item in bank if (not objective_id or item.data.objectiveId == objective)
+                and (not kind or item.data.kind == kind)]
+    if not eligible:
+        raise NoPracticeQuestions()
+    fresh = [item for item in eligible if (item.data.familyId or item.id) not in seen]
+    items = [item for item in fresh if not objective or item.data.objectiveId == objective]
+    if not items and not objective_id:
+        items = fresh
+    levels = {"easy": 0, "medium": 1, "hard": 2}
+    items.sort(key=lambda item: (abs(levels[item.data.difficulty] - levels[difficulty]), item.id))
+    if not items:
+        raise PracticeExhausted()
+    item = items[0]
+    digest = item_digest(item)
+    choices = choice_aliases(item)
+    if item.data.key not in choices:
+        raise ContentUnavailable()
+    delivery = Delivery.objects.create(learner=learner, item_id=item.id, item_digest=digest, key_ref=choices[item.data.key], choice_ids=list(choices.values()), family_id=item.data.familyId or item.id, objective_id=item.data.objectiveId, difficulty=item.data.difficulty, context="practice")
+    result = exam_item(item, delivery)
+    result["hints_available"] = len(item.data.hints)
+    return result, delivery
+
+
+def has_unseen_practice(learner, course_id, repo, objective_id):
+    """Whether an approved, not-yet-seen practice family remains for the objective."""
+    seen = seen_families(learner, course_id)
+    return any(item.data.objectiveId == objective_id and (item.data.familyId or item.id) not in seen
+               for item in practice_items(repo, course_id))
+
+
 class PracticeView(AccountAPIView):
     permission_classes = [IsCourseStudent]
 
@@ -221,32 +258,7 @@ class PracticeView(AccountAPIView):
         require_active_consent(request.user, course_id)
         learner = own_learner(request.user, course_id)
         with tenant_context():
-            repo = RecordRepository()
-            bank = practice_items(repo, course_id)
-            route, _, states = path_data(repo, course_id, learner, items=bank)
-            objective = data.get("objective_id") or (route["next"] or {}).get("objective_id")
-            difficulty = target_difficulty(states.get(objective))
-            seen = seen_families(learner, course_id)
-            eligible = [item for item in bank if (not data.get("objective_id") or item.data.objectiveId == objective)
-                        and (not data.get("kind") or item.data.kind == data["kind"])]
-            if not eligible:
-                raise NoPracticeQuestions()
-            fresh = [item for item in eligible if (item.data.familyId or item.id) not in seen]
-            items = [item for item in fresh if not objective or item.data.objectiveId == objective]
-            if not items and not data.get("objective_id"):
-                items = fresh
-            levels = {"easy": 0, "medium": 1, "hard": 2}
-            items.sort(key=lambda item: (abs(levels[item.data.difficulty] - levels[difficulty]), item.id))
-            if not items:
-                raise PracticeExhausted()
-            item = items[0]
-            digest = item_digest(item)
-            choices = choice_aliases(item)
-            if item.data.key not in choices:
-                raise ContentUnavailable()
-            delivery = Delivery.objects.create(learner=learner, item_id=item.id, item_digest=digest, key_ref=choices[item.data.key], choice_ids=list(choices.values()), family_id=item.data.familyId or item.id, objective_id=item.data.objectiveId, difficulty=item.data.difficulty, context="practice")
-            result = exam_item(item, delivery)
-            result["hints_available"] = len(item.data.hints)
+            result, _ = deliver_practice(learner, course_id, RecordRepository(), data.get("objective_id"), data.get("kind"))
             return Response(result)
 
 

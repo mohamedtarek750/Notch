@@ -83,3 +83,12 @@
   .topline{gap:9px}.lesson{padding:22px 16px}
   .popover{position:fixed;top:auto;bottom:10px;inset-inline-end:10px;max-height:75dvh;overflow:auto}
 }
+.summaryGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 18px}
+.summaryGrid>div{border:1px solid var(--notch-line);border-radius:10px;padding:10px 12px}
+.summaryGrid dt{font-size:13px;color:var(--notch-muted)}.summaryGrid dd{margin:4px 0;font-size:15px}.summaryGrid strong{font-size:22px}
+.summaryGrid p{margin:0;font-size:12px;color:var(--notch-muted)}
+.summaryList{list-style:none;padding:0;margin:8px 0 16px;display:grid;gap:8px}
+.summaryList li{border:1px solid var(--notch-line);border-radius:9px;padding:9px 12px;font-size:14px}
+.summaryList button,.summaryList a{border:0;background:none;padding:0;color:var(--notch-accent-text);font:inherit;text-decoration:underline;cursor:pointer;text-align:start}
+.summaryTag{display:inline-block;margin-inline-start:8px;border-radius:999px;padding:1px 8px;font-size:12px;background:var(--notch-warning-soft)}
+.summaryLink{margin-top:12px;width:100%}

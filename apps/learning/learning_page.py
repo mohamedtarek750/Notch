@@ -146,20 +146,20 @@ def load_course(course_id, learner):
 
 
 def diagnosed_prerequisites(learner, course_id, target_objective, prerequisite_of):
-    """Prerequisite concepts with a `diagnostic_started` warning for the target, and those answered since."""
-    started = InteractionEvent.objects.filter(
-        learner=learner, course_id=course_id, event_type="prerequisite_warning", objective_id=target_objective,
-        payload__decision="diagnostic_started", payload__prerequisite_objective_id__in=list(prerequisite_of),
-    ).values_list("payload__prerequisite_objective_id", "received_at")
-    diagnosed, confirmed = set(), set()
-    for objective, received_at in started:
-        diagnosed.add(prerequisite_of[objective])
-        answered = InteractionEvent.objects.filter(
-            learner=learner, course_id=course_id, event_type="answer_submitted", objective_id=objective, received_at__gt=received_at,
-        ).exclude(payload__context="posttest").exists()
-        if answered:
-            confirmed.add(prerequisite_of[objective])
-    return diagnosed, confirmed
+    """Phase 5: (diagnosed, confirmed) prerequisite concepts from durable diagnosis episodes for the target.
+
+    Only an episode outcome counts. A generic later answer, or a `diagnostic_started` warning event
+    alone, never confirms or clears a gap (APPROVED_DECISIONS §1).
+    """
+    from apps.learning.domain.diagnosis import gap_sets
+    from apps.learning.models import DiagnosisEpisode
+
+    episodes = DiagnosisEpisode.objects.filter(
+        learner=learner, course_id=course_id, target_objective_id=target_objective,
+        prerequisite_objective_id__in=list(prerequisite_of),
+    ).order_by("created_at", "id").values("prerequisite_objective_id", "outcome", "reassessment")
+    return gap_sets({"prerequisite": prerequisite_of[e["prerequisite_objective_id"]], "outcome": e["outcome"],
+                     "reassessment": e["reassessment"]} for e in episodes)
 
 
 def assess(course, learner, course_id, target):

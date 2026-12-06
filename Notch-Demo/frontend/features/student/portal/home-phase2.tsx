@@ -12,6 +12,9 @@ import { useStudent } from "./context";
 import { useStudentCourses } from "./live-data";
 import { weekOf } from "@/features/student/dashboard/planner-model";
 import { studentHomePreviewEnabled } from "@/services/student-home-preview";
+import type { StudentCourseList } from "./course-data";
+import { latestResume } from "./resume";
+import { ResumeAction } from "./resume-action";
 
 const reasons: Record<string, readonly [string, string]> = {
   continue: ["Continue where you left off", "تابع من حيث توقفت"],
@@ -37,7 +40,7 @@ export function Phase2StudentHome() {
   const { me } = useLiveSession();
   const params = useSearchParams();
   const { items, error: coursesError } = useStudentCourses();
-  const [data, setData] = useState<{ overview?: LearningOverview; activity?: LearningActivity; planner?: Planner; errors: string[] }>({ errors: [] });
+  const [data, setData] = useState<{ overview?: LearningOverview; activity?: LearningActivity; planner?: Planner; current?: StudentCourseList; errors: string[] }>({ errors: [] });
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const lang = language === "ar" ? "ar" : "en";
@@ -46,11 +49,11 @@ export function Phase2StudentHome() {
   useEffect(() => {
     let active = true;
     const from = cairoDay();
-    Promise.allSettled([api.learningOverview(), api.learningActivity({ weeks: 8 }), api.planner({ from, to: weekOf(from).end })])
-      .then(([overview, activity, planner]) => {
+    Promise.allSettled([api.learningOverview(), api.learningActivity({ weeks: 8 }), api.planner({ from, to: weekOf(from).end }), api.request<StudentCourseList>("/me/courses")])
+      .then(([overview, activity, planner, current]) => {
         if (!active) return;
-        const errors = [overview, activity, planner].map((result, index) => result.status === "rejected" ? ["overview", "activity", "planner"][index] : null).filter((value): value is string => !!value);
-        setData({ overview: overview.status === "fulfilled" ? overview.value : undefined, activity: activity.status === "fulfilled" ? activity.value : undefined, planner: planner.status === "fulfilled" ? planner.value : undefined, errors });
+        const errors = [overview, activity, planner, current].map((result, index) => result.status === "rejected" ? ["overview", "activity", "planner", "courses"][index] : null).filter((value): value is string => !!value);
+        setData({ overview: overview.status === "fulfilled" ? overview.value : undefined, activity: activity.status === "fulfilled" ? activity.value : undefined, planner: planner.status === "fulfilled" ? planner.value : undefined, current: current.status === "fulfilled" ? current.value : undefined, errors });
         setLoading(false);
       });
     return () => { active = false; };
@@ -67,6 +70,8 @@ export function Phase2StudentHome() {
   }), { mastered: 0, developing: 0, insufficient: 0, unassessed: 0 });
   const adaptivePlan = data.planner?.adaptive_items ?? [];
   const recommended = adaptivePlan.find(item => item.status === "active");
+  // Resume Learning: only a saved, server-validated place (Phase 6); never the last course visited.
+  const resume = latestResume(data.current?.items ?? []);
   const streak = data.activity?.streak.current_days ?? null;
   const activeDates = new Set(data.activity?.streak.qualifying_dates ?? []);
   const today = cairoDay();
@@ -134,6 +139,7 @@ export function Phase2StudentHome() {
       <section id="next-step" aria-labelledby="home-next" className="notch-home-recommendation relative isolate overflow-hidden rounded-2xl border p-5 text-white sm:p-6">
         <WaveArtwork className="absolute inset-y-0 end-0 -z-10 h-full w-3/4 opacity-35" />
         <h2 id="home-next" className="flex items-center gap-2 text-xl font-semibold text-[var(--notch-brand-soft-lavender)]"><Sparkles className="size-6" aria-hidden="true" />{t("Next recommended activity", "النشاط التالي المقترح")}</h2>
+        {resume?.resume && <div className="mt-4 text-foreground"><p className="mb-1 text-xs font-medium uppercase tracking-wide text-[var(--notch-brand-fog)]"><bdi dir="ltr">{resume.code}</bdi> · {localized(resume.title)}</p><ResumeAction compact resume={resume.resume} t={t} text={localized} className="bg-card" /></div>}
         {!items ? <div className="mt-6 h-40 animate-pulse rounded-xl bg-white/10" aria-busy="true" /> : recommended ? <div className="mt-5 grid gap-4 sm:grid-cols-[80px_1fr] sm:items-center">
           <div className="grid size-20 place-items-center rounded-2xl bg-primary/20 text-[var(--notch-brand-soft-lavender)]"><CirclePlay className="size-12" aria-hidden="true" /></div>
           <div><p className="text-xs font-medium uppercase tracking-wide text-[var(--notch-brand-fog)]">{localized(recommended.course.title ?? { en: recommended.course_id, ar: recommended.course_id })}</p><h3 className="mt-1 text-xl font-semibold sm:text-2xl">{localized(recommended.title)}</h3><p className="mt-2 max-w-md text-sm leading-6 text-[var(--notch-brand-fog)]">{t(...(reasons[recommended.reason_code] ?? reasons.continue))}</p></div>
