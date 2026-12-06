@@ -3,15 +3,17 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ApiError } from "@/services/api-client";
+import { api, ApiError } from "@/services/api-client";
+import { episodeClient } from "./diagnosis-state";
 import { createPracticeSession, itemChoices, separateWorkedSteps } from "@/services/practice-session";
 import type { AttemptResult, HintResult, Item } from "@/services/api-types";
 import { ApiFeedback, useLearningSession as useLiveSession } from "./session";
 
-/** Practice for one objective. Keyed by objective by the caller; switching language keeps its state. */
-export function PracticeCard({ courseId, objectiveId, onAnswered, disabled }: { courseId: string; objectiveId: string; onAnswered?: () => void; disabled?: boolean }) {
+/** Practice for one objective. Keyed by objective by the caller; switching language keeps its state.
+ * With `episodeId`, items are issued through the diagnosis episode, so they are bound to its current stage. */
+export function PracticeCard({ courseId, objectiveId, onAnswered, disabled, episodeId }: { courseId: string; objectiveId: string; onAnswered?: () => void; disabled?: boolean; episodeId?: string }) {
   const { t, text } = useLiveSession();
-  const [session] = useState(() => createPracticeSession(courseId));
+  const [session] = useState(() => createPracticeSession(courseId, episodeId ? episodeClient(episodeId) : api));
   const [item, setItem] = useState<Item | null>(null);
   const [selected, setSelected] = useState("");
   const [hint, setHint] = useState<HintResult | null>(null);

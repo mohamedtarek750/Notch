@@ -6,7 +6,8 @@ import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "rea
 import { selectAppearance, useAppearance } from "@/components/layout/appearance";
 import { api } from "@/services/api-client";
 import { nextClientSequence } from "@/services/practice-session";
-import type { ConceptState, LearningReadiness, StructureNode, SubConcept, TutorDetail, TutorStyle, WarningDecision } from "@/services/api-types";
+import type { ConceptState, DiagnosisEpisode, LearningReadiness, StructureNode, SubConcept, TutorDetail, TutorStyle, WarningDecision } from "@/services/api-types";
+import { DiagnosisPanel } from "./diagnosis-panel";
 import type { Remote } from "./assist-panel";
 import { useOnline } from "./browser-state";
 import { ConceptExplanation, preferredStyle } from "./explanation";
@@ -39,8 +40,9 @@ function useRemote<T>(key: string | null, version: number, load: () => Promise<T
 
 /** One occurrence of a concept: a shared sub-concept has one entry per top-level `parent`, all for the same concept. */
 type Entry = { node: StructureNode | SubConcept; parent?: StructureNode; lecture?: string };
-/** A prerequisite check or remediation the learner started for `target` (the original goal). */
-type Check = { releaseId: string; target: ConceptState; prerequisite: ConceptState; remediation: boolean };
+/** A durable prerequisite check (Phase 5 episode) for `target`, the original goal; `parent` for a second-level check. */
+type Check = { releaseId: string; target: ConceptState; prerequisite: ConceptState; episode: DiagnosisEpisode; parent?: Check };
+const asCheck = (releaseId: string, episode: DiagnosisEpisode, parent?: Check): Check => ({ releaseId, target: episode.target, prerequisite: episode.prerequisite, episode, parent });
 
 export type LectureRef = { key: string; title: string; session_type?: string };
 
@@ -108,8 +110,11 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
 
   const objective = concept?.objective_id ?? null;
   const releaseId = structure.data?.release_id;
-  const check = activeCheck?.releaseId === releaseId && activeCheck?.target.objective_id === objective ? activeCheck : null;
   const objectiveKey = objective ? JSON.stringify([releaseId, objective]) : null;
+  // Resume: an episode still open on the server for this goal is shown again after reload or navigation.
+  const diagnosis = useRemote(objectiveKey ? `diagnosis:${objectiveKey}` : null, refresh, () => api.diagnosis(courseId, objective!));
+  const resumed = releaseId && diagnosis.data?.active?.target.objective_id === objective ? asCheck(releaseId, diagnosis.data.active) : null;
+  const check = (activeCheck?.releaseId === releaseId && activeCheck?.target.objective_id === objective ? activeCheck : null) ?? resumed;
   const readiness = useRemote(objectiveKey, refresh, () => api.learningReadiness(courseId, objective!));
   const gaps = readiness.data?.prerequisites.filter(p => p.warning_level) ?? [];
   const gapTarget = readiness.data?.remediation_target ?? gaps[0];
@@ -140,9 +145,22 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
     setActionBusy(true); setActionError(null);
     try {
       if (!remediation) await record("diagnostic_started", data.target, [prerequisite]);
-      setCheck({ releaseId, target: data.target, prerequisite, remediation });
+      // The server returns the open episode for this prerequisite if there is one (resume), else starts it.
+      const episode = await api.startDiagnosis(courseId, { target_objective_id: data.target.objective_id, prerequisite_objective_id: prerequisite.objective_id, trigger: "proactive" });
+      setCheck(asCheck(releaseId, episode));
       setPanel("learning");
     } catch (e) { setActionError(e); } finally { setActionBusy(false); }
+  }
+  async function nestedCheck(parent: Check, prerequisite: ConceptState) {
+    setActionBusy(true); setActionError(null);
+    try {
+      const episode = await api.startDiagnosis(courseId, { target_objective_id: parent.target.objective_id, prerequisite_objective_id: prerequisite.objective_id, trigger: "proactive", parent_id: parent.episode.id });
+      setCheck(asCheck(parent.releaseId, episode, parent));
+    } catch (e) { setActionError(e); } finally { setActionBusy(false); }
+  }
+  function updateEpisode(current: Check, episode: DiagnosisEpisode) {
+    setCheck({ ...current, episode });
+    setRefresh(n => n + 1);
   }
 
   // The roadmap: this lecture's concepts (all concepts when the page is not opened from a lecture).
@@ -267,11 +285,11 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
               {reasonText(readiness.data.reason_code, readiness.data.reason, language)}
               <div className={styles.actions}><button type="button" disabled={actionBusy || !online} onClick={() => { void reviewPrerequisite(readiness.data!, gapTarget); }}>{t("Review prerequisite", "راجع المتطلب السابق")}</button></div>
             </div>}
-            {check && <div className={styles.warning} role="status" data-testid="prerequisite-check">
-              <strong>{check.remediation ? t("Prerequisites to review", "متطلبات تحتاج مراجعة") : tp(UI.checkingFor)}: <bdi dir="ltr">{check.prerequisite.label.en}</bdi></strong>
-              <div>{tp(UI.originalGoal)}: <bdi dir="ltr">{check.target.label.en}</bdi></div>
-              <div className={styles.actions}><button type="button" onClick={() => setCheck(null)}>{tp(UI.backToGoal)}</button></div>
-            </div>}
+            {check && <DiagnosisPanel courseId={courseId} episode={check.episode} disabled={!online || actionBusy}
+              onEpisode={episode => updateEpisode(check, episode)}
+              onReturn={() => { setCheck(check.parent ?? null); setRefresh(n => n + 1); }}
+              onNested={prerequisite => { void nestedCheck(check, prerequisite); }}
+              onPractise={() => setActivePhase("understanding-check")} />}
 
             {foundation ? <div className={styles.notice} role="note" data-testid="foundation-concept">
               <p>{foundation.taught_in
@@ -284,7 +302,9 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
             </div>
             <section hidden={activePhase !== "understanding-check"} className={styles.check} aria-labelledby="practice-title" data-testid="learning-understanding-check">
               <h2 id="practice-title">{t("Understanding check", "اختبار الفهم")}{check && <> · <bdi dir="ltr">{check.prerequisite.label.en}</bdi></>}</h2>
-              {practiceConcept && <PracticeCard key={`practice:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} objectiveId={practiceConcept.objective_id} disabled={!online} onAnswered={() => setRefresh(n => n + 1)} />}
+              {practiceConcept && (check && check.episode.stage !== "closed"
+                ? <PracticeCard key={`episode:${check.episode.id}:${check.episode.stage}`} courseId={courseId} objectiveId={practiceConcept.objective_id} disabled={!online} episodeId={check.episode.id} onAnswered={() => setRefresh(n => n + 1)} />
+                : <PracticeCard key={`practice:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} objectiveId={practiceConcept.objective_id} disabled={!online} onAnswered={() => setRefresh(n => n + 1)} />)}
             </section>
             </>}
 

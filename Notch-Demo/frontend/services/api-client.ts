@@ -4,6 +4,7 @@ import { studentHomePreviewResponse } from "./student-home-preview";
 import type { BankDashboard, BankItem, BankOptions, BankRun, BankSection, DraftMix, SavedExamStyle } from "./api-types";
 import type { LearningActivity, LearningHistory, LearningOverview, LearningQuery, Planner, PlannerQuery, Roadmap } from "./api-types";
 import type { OnboardingDraft, OnboardingState } from "./api-types";
+import type { DiagnosisAction, DiagnosisEpisode, DiagnosisList, DiagnosisStart } from "./api-types";
 import type { ExplanationShownRequest, ExplanationShownResult, LearningReadiness, LearningStructure, NextActivity, PrerequisiteWarningRequest, PrerequisiteWarningResult, AdvisorStudentView, ExamPlan, Readiness, SurveyAnswers, GraphProposal, Dashboard, ConceptDetailData, Announcement, BankDraft, BankReview, BuildAction, BuildCreate, BuildHistory, ConfidenceOverview, ConfidenceState, EdgeReview, GraphRelease, Job, TutorAnswer, TutorRequest, AttemptRequest, AttemptResult, Caseload, Course, CourseSettings, Faculty, HintRequest, HintResult, Item, LectureMaterial, Material, Me, Page, PageReview, Path, PracticeRequest, StudyMap } from "./api-types";
 
 /** `?from=&to=&course_id=&view=&limit=` for GET /me/planner; omitted values use the server defaults. */
@@ -169,6 +170,13 @@ export function createApiClient(options: ClientOptions = {}) {
     explanationShown: (courseId: string, input: ExplanationShownRequest) => request<ExplanationShownResult>(`${coursePath(courseId)}/learning/explanations`, "POST", {
       job_id: input.job_id, objective_id: input.objective_id, style: input.style, regenerated: input.regenerated ?? false, client_sequence: input.client_sequence,
     }),
+    /** Phase 5 diagnosis episodes. Items come from the approved bank and are graded by `attempt`. */
+    diagnosis: (courseId: string, targetObjectiveId: string) => request<DiagnosisList>(`${coursePath(courseId)}/learning/diagnosis?${new URLSearchParams({ target_objective_id: targetObjectiveId })}`),
+    startDiagnosis: (courseId: string, input: DiagnosisStart) => request<DiagnosisEpisode>(`${coursePath(courseId)}/learning/diagnosis`, "POST", {
+      target_objective_id: input.target_objective_id, prerequisite_objective_id: input.prerequisite_objective_id, trigger: input.trigger ?? "proactive", ...(input.parent_id ? { parent_id: input.parent_id } : {}),
+    }),
+    diagnosisAction: (courseId: string, episodeId: string, action: DiagnosisAction) => request<DiagnosisEpisode>(`${coursePath(courseId)}/learning/diagnosis/${encodeURIComponent(episodeId)}/${action}`, "POST"),
+    diagnosisPractice: (courseId: string, episodeId: string) => request<Item>(`${coursePath(courseId)}/learning/diagnosis/${encodeURIComponent(episodeId)}/practice`, "POST"),
     hint: (courseId: string, input: HintRequest) => request<HintResult>(`${coursePath(courseId)}/hints`, "POST", { delivery_id: input.delivery_id, client_sequence: input.client_sequence }),
   };
 }

@@ -195,6 +195,23 @@ test("tutor sends structured and detail only for a structured explanation reques
   ]);
 });
 
+test("diagnosis episodes use the learning diagnosis endpoints with bodies only where accepted", async () => {
+  const calls: { path: string; method?: string; body?: unknown }[] = [];
+  const api = createApiClient({ readCookie: () => "csrftoken=token", fetch: async (path, init) => { calls.push({ path: String(path), method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : undefined }); return json({}); } });
+  await api.diagnosis("CET351", "c:recall");
+  await api.startDiagnosis("CET351", { target_objective_id: "c:recall", prerequisite_objective_id: "c:matrix" });
+  await api.startDiagnosis("CET351", { target_objective_id: "c:recall", prerequisite_objective_id: "c:tp", parent_id: "e1", trigger: "reactive" });
+  await api.diagnosisPractice("CET351", "e1");
+  await api.diagnosisAction("CET351", "e1", "evaluate");
+  assert.deepEqual(calls, [
+    { path: "/api/v1/courses/CET351/learning/diagnosis?target_objective_id=c%3Arecall", method: "GET", body: undefined },
+    { path: "/api/v1/courses/CET351/learning/diagnosis", method: "POST", body: { target_objective_id: "c:recall", prerequisite_objective_id: "c:matrix", trigger: "proactive" } },
+    { path: "/api/v1/courses/CET351/learning/diagnosis", method: "POST", body: { target_objective_id: "c:recall", prerequisite_objective_id: "c:tp", trigger: "reactive", parent_id: "e1" } },
+    { path: "/api/v1/courses/CET351/learning/diagnosis/e1/practice", method: "POST", body: undefined },
+    { path: "/api/v1/courses/CET351/learning/diagnosis/e1/evaluate", method: "POST", body: undefined },
+  ]);
+});
+
 test("onboarding draft and completion use the authenticated account endpoints", async () => {
   const calls: { path: string; method?: string; body?: unknown; csrf: string | null }[] = [];
   const api = createApiClient({ readCookie: () => "csrftoken=token", fetch: async (path, init) => {

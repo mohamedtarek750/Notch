@@ -291,6 +291,28 @@ export type NextActivity = {
 export type WarningDecision = "shown" | "diagnostic_started" | "overridden";
 export type PrerequisiteWarningRequest = { target_objective_id: string; prerequisite_objective_id: string; decision: WarningDecision; client_sequence: number };
 export type PrerequisiteWarningResult = { event_id: string; warning_level: WarningLevel; duplicate: boolean };
+/** Phase 5: a durable prerequisite check (diagnosis, remediation, reassessment) for one original target. */
+export type DiagnosisStage = "diagnosing" | "remediating" | "reassessing" | "closed";
+export type DiagnosisEpisode = {
+  id: string;
+  target: ConceptState;
+  prerequisite: ConceptState;
+  parent_id: string | null;
+  depth: 1 | 2;
+  trigger: "proactive" | "reactive";
+  stage: DiagnosisStage;
+  outcome: "confirmed" | "cleared" | "inconclusive" | null;
+  reassessment: "cleared" | "not_cleared" | "inconclusive" | null;
+  exit_reason: "learner_exit" | "release_changed" | null;
+  answers: Record<Exclude<DiagnosisStage, "closed">, number>;
+  nested_candidates: ConceptState[];
+  policy_version: string;
+  created_at: string;
+  closed_at: string | null;
+};
+export type DiagnosisList = { active: DiagnosisEpisode | null; episodes: DiagnosisEpisode[] };
+export type DiagnosisStart = { target_objective_id: string; prerequisite_objective_id: string; trigger?: "proactive" | "reactive"; parent_id?: string };
+export type DiagnosisAction = "evaluate" | "reassess" | "exit";
 export type ExplanationShownRequest = { job_id: string; objective_id: string; style: TutorStyle; regenerated?: boolean; client_sequence: number };
 export type ExplanationShownResult = { event_id: string; duplicate: boolean };
 

@@ -126,7 +126,13 @@ def test_confirmed_gap_remediates_weakest_prerequisite_within_depth_two(student)
     assert step["original_target"]["objective_id"] == TARGET
     assert warn(student, "B", "diagnostic_started", 1).status_code == 201
     assert readiness(student)["recommended_action"] == "diagnostic_first"  # not answered yet
+    # Phase 5: only a durable episode outcome confirms a gap; a generic later answer does not.
     answer_live(student, "B", 2, option="b")
+    assert readiness(student)["recommended_action"] == "diagnostic_first"
+    episode = student.post(ROOT + "diagnosis", {"target_objective_id": TARGET, "prerequisite_objective_id": "c:B"}, format="json").data
+    item = student.post(f"{ROOT}diagnosis/{episode['id']}/practice", {}, format="json").data
+    assert student.post(f"/api/v1/courses/{COURSE}/attempts", {"delivery_id": item["delivery_id"], "client_sequence": 3, "selected_option_id": "b"}, format="json").status_code == 200
+    assert student.post(f"{ROOT}diagnosis/{episode['id']}/evaluate", {}, format="json").data["outcome"] == "confirmed"
     data = readiness(student)
     assert (data["recommended_action"], data["reason_code"], data["remediation_target"]["concept_id"]) == ("remediate", "confirmed_gap", "B")
     step = next_activity(student)
@@ -185,8 +191,12 @@ def test_struggle_without_prerequisite_gap_offers_explanation(student):
 def test_gap_resolved_returns_to_target(student):
     history(student, A="111", B="000", D="111")
     warn(student, "B", "diagnostic_started", 1)
-    answer_live(student, "B", 2)
-    answer_live(student, "B", 3)
+    # Phase 5: the two correct answers are bound to a durable episode, whose outcome clears the gap.
+    episode = student.post(ROOT + "diagnosis", {"target_objective_id": TARGET, "prerequisite_objective_id": "c:B"}, format="json").data
+    for sequence in (2, 3):
+        item = student.post(f"{ROOT}diagnosis/{episode['id']}/practice", {}, format="json").data
+        assert student.post(f"/api/v1/courses/{COURSE}/attempts", {"delivery_id": item["delivery_id"], "client_sequence": sequence, "selected_option_id": "a"}, format="json").status_code == 200
+    assert student.post(f"{ROOT}diagnosis/{episode['id']}/evaluate", {}, format="json").data["outcome"] == "cleared"
     data = readiness(student)
     assert (data["recommended_action"], data["reason_code"], data["warning_level"]) == ("proceed", "gap_resolved", None)
     step = next_activity(student)

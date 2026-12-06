@@ -142,6 +142,55 @@ class AdaptivePlanItem(models.Model):
         ]
 
 
+DIAGNOSIS_STAGES = ("diagnosing", "remediating", "reassessing", "closed")
+DIAGNOSIS_OUTCOMES = ("confirmed", "cleared", "inconclusive")
+DIAGNOSIS_REASSESSMENTS = ("cleared", "not_cleared", "inconclusive")
+DIAGNOSIS_EXITS = ("learner_exit", "release_changed")
+
+
+class DiagnosisEpisode(models.Model):
+    """Phase 5: a durable prerequisite check for one original target (APPROVED_DECISIONS §1).
+
+    Bound to the learner, release, original target, prerequisite and depth (1 or 2). Only deliveries
+    listed in `deliveries` (server-issued, with their stage) can drive an outcome. A learner exit or a
+    release change closes the episode without inventing an outcome.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    learner = models.ForeignKey("accounts.Learner", on_delete=models.PROTECT, related_name="diagnosis_episodes")
+    course_id = models.CharField(max_length=160)
+    release_id = models.CharField(max_length=160)
+    target_objective_id = models.CharField(max_length=160)
+    prerequisite_objective_id = models.CharField(max_length=160)
+    parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="children")
+    depth = models.PositiveSmallIntegerField()
+    trigger = models.CharField(max_length=16, choices=[("proactive", "proactive"), ("reactive", "reactive")])
+    stage = models.CharField(max_length=16, default="diagnosing", choices=[(v, v) for v in DIAGNOSIS_STAGES])
+    outcome = models.CharField(max_length=16, null=True, blank=True, choices=[(v, v) for v in DIAGNOSIS_OUTCOMES])
+    reassessment = models.CharField(max_length=16, null=True, blank=True, choices=[(v, v) for v in DIAGNOSIS_REASSESSMENTS])
+    exit_reason = models.CharField(max_length=16, null=True, blank=True, choices=[(v, v) for v in DIAGNOSIS_EXITS])
+    policy_version = models.CharField(max_length=64)
+    deliveries = models.JSONField(default=list)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "nb_diagnosis_episode"
+        indexes = [models.Index(fields=["learner", "target_objective_id"], name="nb_diag_learner_target")]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(depth__gte=1, depth__lte=2), name="nb_diag_depth"),
+            models.CheckConstraint(condition=models.Q(stage__in=DIAGNOSIS_STAGES), name="nb_diag_stage"),
+            models.CheckConstraint(condition=models.Q(outcome__isnull=True) | models.Q(outcome__in=DIAGNOSIS_OUTCOMES), name="nb_diag_outcome"),
+            models.CheckConstraint(condition=models.Q(stage="closed", closed_at__isnull=False) | (~models.Q(stage="closed") & models.Q(closed_at__isnull=True)), name="nb_diag_closed_at"),
+            models.CheckConstraint(condition=~models.Q(target_objective_id=models.F("prerequisite_objective_id")), name="nb_diag_not_self"),
+            models.UniqueConstraint(
+                fields=["learner", "target_objective_id", "prerequisite_objective_id"],
+                condition=~models.Q(stage="closed"), name="nb_diag_one_active",
+            ),
+        ]
+
+
 class RoutingDecision(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     learner = models.ForeignKey("accounts.Learner", on_delete=models.PROTECT)
