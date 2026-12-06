@@ -7,7 +7,8 @@ import { Card } from "@/components/ui/card";
 import { api, ApiError } from "@/services/api-client";
 import { pollJob } from "@/services/job-poll";
 import { nextClientSequence } from "@/services/practice-session";
-import type { ConceptState, Me, TutorAnswer, TutorStyle } from "@/services/api-types";
+import type { ConceptState, Me, TutorAnswer, TutorDetail, TutorStyle } from "@/services/api-types";
+import { SECTION_TITLES, sectionGroups, type SectionGroup } from "./explanation-sections";
 import { TUTOR_REFUSAL, UI } from "./strings";
 import { StylePicker, tutorBudget, tutorConsent, tutorFailure } from "./tutor-shared";
 import { useLearningSession as useLiveSession } from "./session";
@@ -24,10 +25,12 @@ export const preferredStyle: Record<NonNullable<NonNullable<Me["preferences"]>["
  * (POST learning/explanations); later ones for the same objective are marked `regenerated`.
  * Answers live in component memory only (D13).
  */
-export function ConceptExplanation({ courseId, concept, disabled, contextual = false, style: chosenStyle }: {
+export function ConceptExplanation({ courseId, concept, disabled, contextual = false, style: chosenStyle, detail = "standard", explanationLanguage }: {
   courseId: string; concept: ConceptState; disabled?: boolean; contextual?: boolean;
   /** Set by the page (its Personalize menu): the style picker is then not shown here. */
   style?: TutorStyle;
+  /** Phase 4 Personalize overrides: level of detail and explanation language (default: the interface language). */
+  detail?: TutorDetail; explanationLanguage?: "ar" | "en";
 }) {
   const { me, t, tp, text, language } = useLiveSession();
   const id = useId();
@@ -42,15 +45,27 @@ export function ConceptExplanation({ courseId, concept, disabled, contextual = f
   const [error, setError] = useState("");
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
+  const locale = explanationLanguage ?? language;
+  // Stale-response safety: a new style, detail or language cancels the request in flight and clears
+  // the answer, so an explanation is never shown under settings it was not generated for.
+  const settings = `${style}|${detail}|${locale}`;
+  const lastSettings = useRef(settings);
+  useEffect(() => {
+    if (lastSettings.current === settings) return;
+    lastSettings.current = settings;
+    abort.current?.abort();
+    setBusy(false); setAnswer(null); setError("");
+  }, [settings]);
 
   async function explain() {
     const prompt = contextual ? question.trim() : text(concept.label);
     if (busy || disabled || !prompt) return;
     setBusy(true); setError("");
+    abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
     try {
-      const started = await api.tutor(courseId, { purpose: "official", question: prompt, locale: language, style, objective_id: concept.objective_id });
+      const started = await api.tutor(courseId, { purpose: "official", question: prompt, locale, style, objective_id: concept.objective_id, ...(contextual ? {} : { structured: true, detail }) });
       if (controller.signal.aborted) return;
       if ("answer" in started) { setAnswer(started.answer); return; }
       const job = await pollJob(api.job, started.job, { signal: controller.signal });
@@ -80,6 +95,7 @@ export function ConceptExplanation({ courseId, concept, disabled, contextual = f
     }
   }
 
+  const groups = sectionGroups(answer);
   return <Card as="section" aria-labelledby={headingId} className="space-y-4 p-4 sm:p-5">
     <h2 id={headingId} className="text-xl font-semibold">{contextual ? t("Tutor", "المدرّس الذكي") : tp(UI.explanation)}</h2>
     {contextual && <div className="space-y-2">
@@ -99,7 +115,20 @@ export function ConceptExplanation({ courseId, concept, disabled, contextual = f
     {busy && <p role="status" className="text-base text-muted-foreground">{t("The tutor is thinking…", "المدرّس يفكر…")}</p>}
     {error && <p role="alert" className="text-danger-ink">{error}</p>}
     {answer?.refused && <p role="status">{t(...(TUTOR_REFUSAL[answer.refused.reason] ?? TUTOR_REFUSAL.out_of_scope))}</p>}
-    {answer?.answer?.text && <p className="whitespace-pre-line" dir={answer.answer.locale === "ar" ? "rtl" : "ltr"}>{answer.answer.text}</p>}
+    {groups.length ? <ExplanationSections groups={groups} locale={answer?.answer?.locale === "ar" ? "ar" : "en"} t={t} />
+      : answer?.answer?.text && <p className="whitespace-pre-line" dir={answer.answer.locale === "ar" ? "rtl" : "ltr"}>{answer.answer.text}</p>}
     {!!answer?.citations?.length && <p className="text-base text-muted-foreground">{t("Sources", "المصادر")}: {answer.citations.join(", ")}</p>}
   </Card>;
+}
+
+/** Text-only rendering: React escapes every string; no HTML, script or markup from the model runs. */
+export function ExplanationSections({ groups, locale, t }: { groups: SectionGroup[]; locale: "ar" | "en"; t: (en: string, ar: string) => string }) {
+  return <div className="space-y-3" data-testid="explanation-sections" dir={locale === "ar" ? "rtl" : "ltr"}>
+    {groups.map((group, index) => <section key={`${group.kind}:${index}`} data-kind={group.kind} className="space-y-1">
+      <h3 className="text-base font-semibold">{t(...SECTION_TITLES[group.kind])}</h3>
+      {group.kind === "step"
+        ? <ol className="list-decimal space-y-1 ps-5">{group.items.map((item, i) => <li key={i} className="whitespace-pre-line">{item.text}</li>)}</ol>
+        : <p className="whitespace-pre-line">{group.items[0].text}</p>}
+    </section>)}
+  </div>;
 }

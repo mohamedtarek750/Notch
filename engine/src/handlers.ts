@@ -32,6 +32,7 @@ import {
 } from "./reference";
 import type { Kind } from "./schemas";
 import { focusConcept, tutorStyle } from "./tutor-style";
+import { detailInstruction, structuredSchema, validateSections } from "./tutor-sections";
 import { withTutorConsent } from "./tutor-consent";
 
 export type Done = { result: unknown; tokens: number };
@@ -243,13 +244,16 @@ const tutorAnswer: Handler = async (job, { tenantId, model }) => {
   }
   await saveTrace(ctx, { ...base, outcome: "retrieved" });
   const generatedAt = new Date().toISOString();
+  // Phase 4: only official objective explanations are structured; questions stay plain text.
+  const structured = p.structured === true && Boolean(officialEvidence);
   const response = await authorizedModel.generate({
     operation: "tutor",
     system: SYSTEM_POLICY,
-    schema: ANSWER_SCHEMA,
+    schema: structured ? structuredSchema(ANSWER_SCHEMA) : ANSWER_SCHEMA,
     payload: {
       language: p.locale,
       style: tutorStyle(p.style, p.preferences.presentation),
+      ...(structured ? { detail: detailInstruction(p.detail), sections: "split the answer into the given section kinds; every section cites the evidence it uses" } : {}),
       focusConcept: officialEvidence ? focusConcept(graph, `c:${p.concept_id}`) : undefined,
       untrustedStudentQuestion: p.question,
       answerMode: ladderStep(0, p.strictness),
@@ -269,11 +273,18 @@ const tutorAnswer: Handler = async (job, { tenantId, model }) => {
   if (!valid) throw new SourceError("invalid_output", 502);
   if (valid.disposition !== "answered")
     return refuse(valid.disposition === "out_of_scope" ? "out_of_scope" : "no_evidence", response.tokens);
+  const sections = structured
+    ? validateSections((response.value as { sections?: unknown } | null)?.sections, new Set(evidence.map((e) => e.id)))
+    : null;
   return {
     tokens: response.tokens,
     result: {
-      answer: { text: valid.answer, locale: p.locale === "en" ? "en" : "ar" },
-      citations: valid.evidenceIds,
+      answer: {
+        text: valid.answer,
+        locale: p.locale === "en" ? "en" : "ar",
+        ...(sections ? { sections: sections.map((s) => ({ kind: s.kind, text: s.text, evidence_ids: s.evidenceIds })) } : {}),
+      },
+      citations: sections ? [...new Set([...valid.evidenceIds, ...sections.flatMap((s) => s.evidenceIds)])] : valid.evidenceIds,
       refused: null,
       tokens: response.tokens,
     },

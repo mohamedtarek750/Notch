@@ -115,7 +115,7 @@ export function createApiClient(options: ClientOptions = {}) {
     reviewPage: (courseId: string, materialId: string, pageId: string, input: PageReview) => request<void>(`${coursePath(courseId)}/materials/${encodeURIComponent(materialId)}/pages/${encodeURIComponent(pageId)}/review`, "POST", { status: input.status, ...(input.note ? { note: input.note } : {}) }),
     /** 200 carries the answer; 202 carries a job to poll with job(). The question is never stored by the client. */
     tutor: async (courseId: string, input: TutorRequest): Promise<{ answer: TutorAnswer } | { job: Job }> => {
-      const { status, data } = await exchange<TutorAnswer | Job>(`${coursePath(courseId)}/tutor`, "POST", { question: input.question, ...(input.locale ? { locale: input.locale } : {}), ...(input.style ? { style: input.style } : {}), ...(input.purpose ? { purpose: input.purpose } : {}), ...(input.objective_id ? { objective_id: input.objective_id } : {}) }, idempotencyKey());
+      const { status, data } = await exchange<TutorAnswer | Job>(`${coursePath(courseId)}/tutor`, "POST", { question: input.question, ...(input.locale ? { locale: input.locale } : {}), ...(input.style ? { style: input.style } : {}), ...(input.purpose ? { purpose: input.purpose } : {}), ...(input.objective_id ? { objective_id: input.objective_id } : {}), ...(input.structured ? { structured: true, detail: input.detail ?? "standard" } : {}) }, idempotencyKey());
       return status === 202 ? { job: data as Job } : { answer: data as TutorAnswer };
     },
     job: (jobId: string) => request<Job>(`/jobs/${encodeURIComponent(jobId)}`),
