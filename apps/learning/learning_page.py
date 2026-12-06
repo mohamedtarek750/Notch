@@ -203,6 +203,32 @@ def structure_node(course, cid, children):
     }
 
 
+def taught_elsewhere(user, course_id, course):
+    """{concept_id: {course_id, title}} for foundation concepts taught in another course the student takes.
+
+    A foundation concept is a prerequisite this course assumes; the graph names the course that
+    teaches it. That course is only linked when the student is enrolled in it.
+    """
+    teaching = {
+        cid: concept.extra["importedFrom"]
+        for cid, concept in course.concepts.items()
+        if concept.scope == "foundation" and isinstance(concept.extra.get("importedFrom"), str)
+        and concept.extra["importedFrom"] != course_id
+    }
+    if not teaching:
+        return {}
+    from apps.learning.dashboard import enrolled_learners
+
+    enrolled = {learner.course_id for learner in enrolled_learners(user)} & set(teaching.values())
+    with tenant_context():
+        repo = RecordRepository()
+        titles = {}
+        for other in enrolled:
+            record = repo.get_course(other)
+            titles[other] = bilingual(record.data.title) if record else {"ar": other, "en": other}
+    return {cid: {"course_id": other, "title": titles[other]} for cid, other in teaching.items() if other in titles}
+
+
 class StructureView(AccountAPIView):
     permission_classes = [IsCourseStudent]
 
@@ -213,6 +239,8 @@ class StructureView(AccountAPIView):
             pages = lecture_pages(course_id)
         nested = hierarchy(list(course.concepts), course.part_of)
         nodes = {cid: structure_node(course, cid, children) for cid, children in nested.items()}
+        for cid, title in taught_elsewhere(request.user, course_id, course).items():
+            nodes[cid]["taught_in"] = title
         from apps.learning.lectures import academic_order
         lectures = academic_order(course_id, lecture_concepts([course.concepts[cid] for cid in nested], pages))
         placed = {cid for lecture in lectures for cid in lecture["concept_ids"]}

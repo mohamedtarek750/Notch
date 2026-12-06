@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ApiError } from "@/services/api-client";
 import { createPracticeSession, itemChoices, separateWorkedSteps } from "@/services/practice-session";
 import type { AttemptResult, HintResult, Item } from "@/services/api-types";
 import { ApiFeedback, useLearningSession as useLiveSession } from "./session";
@@ -32,10 +33,14 @@ export function PracticeCard({ courseId, objectiveId, onAnswered, disabled }: { 
   const pendingAnswer = session.hasPendingAttempt();
   const pendingHint = session.hasPendingHint();
   const choices = item ? itemChoices(item) : [];
+  // Every published question for this concept was answered: information, not an error, and nothing to start.
+  const exhausted = error instanceof ApiError && error.code === "practice_exhausted";
   return <div className="space-y-4">
-    <ApiFeedback error={error} t={t} />
+    {exhausted
+      ? <p role="status" className="rounded-xl bg-info-soft p-4 text-info-ink" data-testid="practice-exhausted">{t("You’ve answered every question available for this concept. New questions will appear here when more are published. You can continue to the next step.", "أجبت عن كل الأسئلة المتاحة لهذا المفهوم. ستظهر هنا أسئلة جديدة عند نشر المزيد، ويمكنك المتابعة إلى الخطوة التالية.")}</p>
+      : <ApiFeedback error={error} t={t} />}
     {busy && <p role="status">{t("Please wait…", "يرجى الانتظار…")}</p>}
-    {!item ? <Button disabled={busy || disabled} onClick={next}>{t("Start practice", "بدء التدريب")}</Button> : <Card>
+    {!item ? !exhausted && <Button disabled={busy || disabled} onClick={next}>{t("Start practice", "بدء التدريب")}</Button> : <Card>
       <CardHeader><CardTitle>{text(item.prompt)}</CardTitle>{item.kind === "critique" && <p className="text-base text-muted-foreground">{t("Choose the first wrong step.", "اختر أول خطوة خاطئة.")}</p>}</CardHeader>
       <CardContent className="space-y-5">
         {separateWorkedSteps(item).length > 0 && <ol className="list-decimal space-y-1 ps-6">{separateWorkedSteps(item).map(step => <li key={step.id}>{text(step.text)}</li>)}</ol>}
