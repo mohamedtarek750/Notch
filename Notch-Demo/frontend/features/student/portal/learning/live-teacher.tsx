@@ -65,15 +65,17 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
     return () => { active = false; };
   }, [courseId, objectiveId, language]);
 
+  // Poll on a steady interval while a segment is being prepared. A poll that still reports "waiting"
+  // changes nothing the effect depends on, so a one-shot timer would stop polling after the first check.
   useEffect(() => {
     if (!session?.waiting) return;
-    const timer = setTimeout(() => {
+    const timer = setInterval(() => {
       void api.teachingSession(courseId, objectiveId).then(result => {
         if (result.session) { setSession(result.session); if (!result.session.waiting) setBusy(false); }
-      }).catch(() => { setBusy(false); setError(language === "ar" ? "تعذر على المدرّس إكمال هذا الجزء. حاول لاحقاً." : "The teacher could not finish this segment. Retry shortly."); });
+      }).catch(() => { clearInterval(timer); setBusy(false); setError(language === "ar" ? "تعذر على المدرّس إكمال هذا الجزء. حاول لاحقاً." : "The teacher could not finish this segment. Retry shortly."); });
     }, 1500);
-    return () => clearTimeout(timer);
-  }, [courseId, objectiveId, session?.waiting, session?.updated_at, language]);
+    return () => clearInterval(timer);
+  }, [courseId, objectiveId, session?.waiting, language]);
 
   async function start() {
     if (busy || disabled) return;
