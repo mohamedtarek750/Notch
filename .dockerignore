@@ -11,7 +11,9 @@ __pycache__
 .pytest_cache
 .ruff_cache
 Notch Demo
-Notch-Demo
+Notch-Demo/*
+# The engine imports the teaching canvas shared with the frontend.
+!Notch-Demo/shared
 knowledge-graph-enginex
 reference/tilwa/node_modules
 reference/tilwa/.next

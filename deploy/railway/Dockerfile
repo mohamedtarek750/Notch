@@ -21,6 +21,7 @@ COPY engine/schemas/ engine/schemas/
 COPY --from=engine /app/engine/node_modules engine/node_modules
 COPY engine/package.json engine/
 COPY engine/src/ engine/src/
+COPY Notch-Demo/shared/ Notch-Demo/shared/
 COPY reference/tilwa/package.json reference/tilwa/tsconfig.json reference/tilwa/
 COPY reference/tilwa/src/ reference/tilwa/src/
 COPY reference/tilwa/pilot/ reference/tilwa/pilot/
