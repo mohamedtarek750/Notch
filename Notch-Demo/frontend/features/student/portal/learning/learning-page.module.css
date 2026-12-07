@@ -92,3 +92,173 @@
 .summaryList button,.summaryList a{border:0;background:none;padding:0;color:var(--notch-accent-text);font:inherit;text-decoration:underline;cursor:pointer;text-align:start}
 .summaryTag{display:inline-block;margin-inline-start:8px;border-radius:999px;padding:1px 8px;font-size:12px;background:var(--notch-warning-soft)}
 .summaryLink{margin-top:12px;width:100%}
+
+/* Editorial Studio: quiet chrome, readable teaching, and persistent tools. */
+.shell {
+  --notch-canvas: light-dark(#faf9f6, #0d0c13);
+  --notch-surface: light-dark(#fff, #17161f);
+  --notch-raised: light-dark(#fff, #1e1c28);
+  --notch-subtle: light-dark(#f0eeeb, #1e1c28);
+  --notch-ink: light-dark(#241c35, #f5f3ff);
+  --notch-muted: light-dark(#696078, #aca3be);
+  --notch-line: light-dark(#ded7e8, #2a2832);
+  --notch-primary: light-dark(#6741b8, #c4b5fd);
+  --notch-accent-text: light-dark(#6238ab, #c4b5fd);
+  --notch-accent-soft: light-dark(#eee6fb, #2c2250);
+  --notch-on-primary: light-dark(#fff, #1c142c);
+  --background: var(--notch-canvas);
+  --foreground: var(--notch-ink);
+  --card: var(--notch-surface);
+  --card-foreground: var(--notch-ink);
+  --border: var(--notch-line);
+  --input: var(--notch-line);
+  --primary: var(--notch-primary);
+  --primary-foreground: var(--notch-on-primary);
+  --muted: var(--notch-subtle);
+  --muted-foreground: var(--notch-muted);
+  --ring: light-dark(#7955c6, #a78cfb);
+  height: auto;
+  min-height: calc(100dvh - 100px);
+  gap: 0;
+  padding: 0 16px 28px;
+  background: var(--notch-canvas);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.topline { height: auto; min-height: 40px; padding: 5px 20px; gap: 18px; border-bottom: 1px solid var(--notch-line); }
+.topline > span { font: 11px/1.6 ui-monospace, monospace; letter-spacing: .04em; }
+.columns {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: 24px;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.columns > * { overflow: visible; min-height: 0; }
+.roadmap, .support { padding: 22px 16px; background: transparent; }
+.roadmap { position: sticky; top: 80px; }
+.roadmap small, .eyebrow, .learningBar, .progress, .sources, .disclaimer,
+.shell [data-testid="live-teaching-canvas"] > div:first-child {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.roadmap small, .eyebrow { font-weight: 650; letter-spacing: .09em; }
+.roadmap h2 { font-size: 19px; line-height: 1.35; font-weight: 600; }
+.roadmap progress { height: 5px; border: 0; border-radius: 9px; overflow: hidden; accent-color: var(--notch-primary); }
+.roadmap progress::-webkit-progress-bar { background: var(--notch-line); }
+.roadmap progress::-webkit-progress-value, .roadmap progress::-moz-progress-bar { background: var(--notch-primary); border-radius: 9px; }
+.roadmap li button { border: 1px solid transparent; border-radius: 9px; font-size: 14px; line-height: 1.6; }
+.roadmap li button[aria-current=step] { border-color: light-dark(#c7b2e8, #665193); box-shadow: none; }
+.roadmap summary { font-size: 14px; line-height: 1.6; }
+.learning { min-height: calc(100vh - 140px); border-inline: 1px solid var(--notch-line); background: transparent; }
+.learningBar { position: relative; justify-content: flex-end; padding: 4px 24px 0; border: 0; background: transparent; font-size: 13px; }
+.lesson { max-width: 980px; padding: 8px clamp(24px, 3vw, 48px) 40px; }
+.lesson h1 { margin: 8px 0 10px; font: 400 clamp(34px, 3vw, 46px)/1.1 Georgia, "Times New Roman", serif; letter-spacing: -.04em; }
+.lesson h2, .popover h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.02em; }
+.lead { max-width: 62ch; margin-bottom: 10px; font-size: 15px; line-height: 1.55; }
+.card, .check, .shell [data-slot="card"] { border-color: var(--notch-line); border-radius: 15px; background: var(--notch-surface); box-shadow: none; }
+.shell [data-slot="card"] { background-image: none; }
+.shell [data-slot="card"] > div:first-child { border-color: var(--notch-line); }
+.shell [data-slot="card"] > div:first-child > p:first-child { color: var(--notch-accent-text); font: 600 10px/1.5 ui-monospace, monospace; letter-spacing: .09em; }
+.shell button { transition: background-color .15s, border-color .15s, color .15s; }
+.shell button:not(:disabled):hover { border-color: var(--ring); }
+.shell :is(button, a, input, textarea, select, summary):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.shell button:disabled { cursor: not-allowed; }
+.shell [data-slot="button"], .topline button, .learningBar button, .bottomNav button, .actions button, .popover button { border-radius: 9px; box-shadow: none; }
+.shell [data-slot="button"] { font-size: 13px; }
+.shell [data-slot="button"][class~="bg-primary"]:not(:disabled) { background: var(--notch-primary); color: var(--notch-on-primary); }
+.tabs { gap: 18px; padding: 0; border: 0; border-bottom: 1px solid var(--notch-line); border-radius: 0; background: transparent; }
+.tabs button { padding: 12px 2px; border-radius: 0; font-size: 13px; }
+.tabs button[aria-selected=true] { background: transparent; border-bottom: 2px solid var(--notch-primary); color: var(--notch-ink); box-shadow: none; }
+.support { position: sticky; top: 80px; max-height: calc(100dvh - 100px); margin-top: 10px; border: 0 !important; border-inline-start: 1px solid var(--notch-line) !important; padding: 14px 0 14px 20px; padding-inline: 20px 0; overflow: auto; }
+.chat { min-height: 480px; max-height: calc(100dvh - 190px); }
+.chatHistory { flex: 1; min-height: 130px; overflow: auto; }
+.chatHistory p { max-width: 100%; border: 0; border-radius: 12px; background: var(--notch-surface); padding: 13px; font-size: 14px; line-height: 1.75; }
+.chatHistory p[data-from=you] { background: var(--notch-accent-soft); }
+.chatBottom { margin-top: 18px; }
+.suggestions button { border: 1px solid var(--notch-line); background: transparent; color: var(--notch-ink); font-size: 13px; }
+.chatBottom form > div { padding: 8px; background: var(--notch-canvas); }
+.chatBottom form > div:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
+.shell :is(textarea, select) { border-color: var(--notch-line); border-radius: 9px; }
+.shell textarea { background: var(--notch-canvas); }
+.shell .teacher { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.teacher > div:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 0 0 4px; border: 0; }
+.teacher > div:first-child > p:first-child { flex: none; margin: 0; font-size: 11px; letter-spacing: .04em; }
+.teacher > div:first-child > p:last-child { flex-basis: 100%; max-width: none; margin: 2px 0 0; font-size: 12px; line-height: 1.5; }
+.teacher > div:nth-child(2) { display: flex; flex-direction: column; gap: 10px; }
+.teacher > div:nth-child(2) > * { margin-block: 0; }
+.teacherExplanation { padding: 2px 0 0; }
+.teacherExplanation > h3 { font-size: 14px; }
+.teacherExplanation > p[class~="text-sm"] { font-size: 15px; line-height: 1.65; }
+.teacherExplanation > p[class~="text-xs"] { font-size: 11px; line-height: 1.5; }
+.shell .teacher .teachingQuestion { padding: 6px 16px; border: 0; border-inline-start: 2px solid var(--notch-primary); border-radius: 0; background: transparent; font-size: 15px; line-height: 1.55; }
+.shell [data-testid="composable-teaching-canvas"] { display: grid; gap: 0; overflow: hidden; border: 1px solid var(--notch-line); border-radius: 12px; background: var(--notch-surface); }
+.shell [data-testid="composable-teaching-canvas"] > section { min-width: 0; padding: 10px 14px; border: 0; border-radius: 0; background: transparent; }
+.shell [data-testid="composable-teaching-canvas"] > section + section { border-top: 1px solid var(--notch-line); }
+.shell [data-testid="composable-teaching-canvas"] h3 { margin-bottom: 5px; font: 600 13px/1.6 system-ui, sans-serif; letter-spacing: 0; }
+.shell [data-testid="composable-teaching-canvas"] svg { max-height: 150px; background: radial-gradient(ellipse at center, light-dark(#f2edf8, #211c2b), transparent 75%); }
+.shell [data-testid="composable-teaching-canvas"] input { min-height: 32px; }
+.shell [data-testid="composable-teaching-canvas"] > section:has(input) > h3 { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.shell [class~="text-violet-400"], .shell [class~="text-violet-300"] { color: var(--notch-accent-text); }
+.shell [class~="fill-violet-400"] { fill: light-dark(#6741b8, #a78cfb); }
+.shell p[class~="text-amber-300"], .shell [data-testid="composable-teaching-canvas"] h3[class~="text-amber-300"] { color: var(--notch-warning); }
+.shell [data-testid="composable-teaching-canvas"] > section[class~="border-violet-400"] { border-color: var(--ring); }
+.notice, .warning { line-height: 1.65; border: 1px solid var(--notch-line); }
+.bottomNav { margin-top: 24px; padding-top: 18px; }
+.popover { border-radius: 15px; }
+.plot { min-width: 0; margin: 0; }
+.plot svg { width: 100%; overflow: visible; }
+.plot text { fill: var(--notch-muted); font: 11px ui-monospace, monospace; }
+.plotGrid { fill: none; stroke: var(--notch-line); stroke-dasharray: 3 5; }
+.plotAxis { fill: none; stroke: var(--notch-muted); stroke-width: 1; }
+.plotPoint { fill: var(--notch-primary); stroke: var(--notch-surface); stroke-width: 2; transition: r .15s; }
+.plotPoint:hover, .plotPoint:focus-visible { r: 7; outline: none; stroke: var(--notch-ink); }
+:global(main):has(.shell) > :global([data-testid="simulated-badge"]) { margin-bottom: 8px; padding-block: 6px; font-size: 12px; }
+@media (max-width: 1200px) and (min-width: 851px) {
+  .columns { grid-template-columns: 190px minmax(0, 1fr); }
+  .roadmap { grid-row: 1 / 3; }
+  .support { grid-column: 2; position: static; max-height: none; border-inline-start: 0 !important; border-top: 1px solid var(--notch-line) !important; padding: 24px; }
+}
+@media (max-width: 850px) {
+  .shell { padding: 0; }
+  .columns { display: block; min-height: calc(100dvh - 290px); }
+  .columns > * { display: none; overflow: visible; }
+  .columns[data-panel=roadmap] .roadmap, .columns[data-panel=learning] .learning { display: block; }
+  .columns[data-panel=support] .support { display: flex; min-height: 65dvh; }
+  .columns > * + * { border-inline-start: 0; }
+  .mobileNav { display: flex; gap: 5px; padding: 12px 8px; }
+  .mobileNav button { flex: 1; min-height: 40px; border: 1px solid var(--notch-line); border-radius: 8px; background: var(--notch-surface); color: var(--notch-ink); padding: 9px 3px; font: inherit; font-size: 12px; }
+  .mobileNav button[aria-current] { background: var(--notch-accent-soft); color: var(--notch-accent-text); }
+  .topline { flex-wrap: wrap; padding-inline: 8px; gap: 8px; }
+  .topline > span { flex-basis: 50%; }
+  .roadmap, .support { position: static; max-height: none; padding: 22px 16px; }
+  .learning { min-height: 0; border-inline: 0; }
+  .learningBar { padding: 8px 16px 0; }
+  .lesson { padding: 12px 16px 24px; }
+  .lesson h1 { font-size: 34px; }
+  .shell [data-testid="composable-teaching-canvas"] { grid-template-columns: 1fr; }
+  .chat { max-height: none; }
+  .shell .teacher form { padding: 16px; }
+  .popover { position: fixed; top: auto; bottom: 10px; inset-inline-end: 10px; max-height: 75dvh; overflow: auto; }
+}
+@media (min-width: 1100px) {
+  .shell [data-testid="composable-teaching-canvas"][data-composition=related] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+  .shell [data-testid="composable-teaching-canvas"][data-composition=related] > section:has(svg) { grid-column: 2; grid-row: 1 / 3; display: flex; flex-direction: column; justify-content: center; border-inline-start: 1px solid var(--notch-line); }
+  .shell [data-testid="composable-teaching-canvas"][data-composition=related] > section:has(svg) svg { flex: 1; min-height: 112px; max-height: 150px; }
+  .shell [data-testid="composable-teaching-canvas"][data-composition=related] > section:has(table) { grid-column: 1; }
+  .shell [data-testid="composable-teaching-canvas"][data-composition=related] > section:has(input) { grid-column: 1 / -1; padding-block: 10px; }
+  .shell [data-testid="composable-teaching-canvas"][data-composition=related] section > p { padding: 4px; font-size: 22px; }
+}
+@media (min-width: 1100px) and (max-height: 800px) {
+  .shell .lesson > h1 { font-size: 40px; }
+  .shell .lead { margin-bottom: 6px; }
+  .teacherExplanation > p[class~="text-sm"] { font-size: 14px; line-height: 1.55; }
+  .teacher > div:nth-child(2) { gap: 8px; }
+  .shell [data-testid="composable-teaching-canvas"][data-composition=related] > section:has(svg) svg { min-height: 112px; max-height: 126px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell button, .plotPoint { transition: none; }
+}
