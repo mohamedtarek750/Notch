@@ -2,7 +2,7 @@
 import type {
   ComposableTeachingCanvas as ConnectedTeachingCanvas,
   TeachingPrimitive as ConnectedTeachingPrimitive,
-} from "../../../engine/src/teaching-canvas";
+} from "./teaching-canvas-core";
 
 export type Bilingual = { ar: string; en: string };
 export type Role = "student" | "instructor" | "advisor";

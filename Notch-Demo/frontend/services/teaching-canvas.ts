@@ -1,4 +1,4 @@
-import { applyCanvasInteraction } from "../../../engine/src/teaching-canvas";
+import { applyCanvasInteraction } from "./teaching-canvas-core";
 import type { ComposableTeachingCanvas } from "./api-types";
 
 export function updateTeachingCanvas(
