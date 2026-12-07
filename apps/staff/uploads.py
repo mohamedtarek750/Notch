@@ -1,11 +1,12 @@
 """Material intake delegates all parsing to the D33 queue interface."""
 
 import re
+import os
 import uuid
 from collections import defaultdict
 
 from django.db import transaction
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, ValidationError
 
 from apps.accounts.services import audit
 from apps.learning.lectures import DEFAULT_SESSION_TYPE, session_type
@@ -79,6 +80,12 @@ def inherited_session_type(course_id, revision_of):
 @transaction.atomic
 def create_upload(account, course_id, data):
     require_course(account, course_id, review=True)
+    controlled_review = os.environ.get("NOTCH_REQUIRE_MATERIAL_REVIEW") == "1"
+    if controlled_review and (
+        data.get("rights_confirmed") is not True
+        or len((data.get("rights_reference") or "").strip()) < 5
+    ):
+        raise ValidationError({"rights_confirmed": "Explicit source-use confirmation and reference are required."})
     # D46 gap: the engine derives a new lecture's source_key, so the number
     # cannot be stored before the import completes; a revision keeps its own.
     if data.get("lecture_number") is not None and not data.get("revision_of"):
@@ -97,8 +104,8 @@ def create_upload(account, course_id, data):
         payload.update(
             upload_id=upload_id,
             course_id=course_id,
-            rights_confirmed=True,
-            rights_reference=AUTO_RIGHTS_REFERENCE,
+            rights_confirmed=data.get("rights_confirmed") is True if controlled_review else True,
+            rights_reference=data.get("rights_reference", "") if controlled_review else AUTO_RIGHTS_REFERENCE,
             file_name=upload.name,
             content_type=upload.content_type,
             sha256=digest,

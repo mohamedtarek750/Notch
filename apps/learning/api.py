@@ -715,6 +715,32 @@ def check_tutor_access(user, course_id):
             raise ExamProtected()
 
 
+def official_tutor_payload(user, course_id, objective_id, question, *, locale="en", style="default", detail="standard"):
+    """The existing official tutor boundary, shared by direct asks and teaching sessions."""
+    from apps.accounts.models import Preference
+    from apps.staff.models import CourseSetting
+
+    check_tutor_access(user, course_id)
+    learner = own_learner(user, course_id)
+    release_id, concept = official_target(course_id, objective_id)
+    latest = {}
+    snapshots = MasterySnapshot.objects.filter(learner=learner, course_id=course_id).order_by("-computed_at", "-id")
+    for snapshot in snapshots:
+        latest.setdefault(snapshot.objective_id, snapshot.mastery)
+    preference = Preference.objects.filter(account=user).first()
+    setting = CourseSetting.objects.filter(course_id=course_id).first()
+    return {
+        "question": question, "locale": locale,
+        "strictness": setting.tutor_strictness if setting else "hints-then-answer",
+        "course_ids": [course_id],
+        "mastery_context": [{"objective_id": objective, "band": tutor_band(value)} for objective, value in sorted(latest.items())],
+        "preferences": {"presentation": tutor_presentation(preference)},
+        "style": style, "objective_id": objective_id,
+        "purpose": "official", "release_id": release_id, "concept_id": concept.id,
+        "structured": True, "detail": detail,
+    }
+
+
 def check_tutor_result(user, job):
     from apps.reference.models import RefEvidenceChunk, RefMaterialVersion
 
@@ -730,6 +756,24 @@ def check_tutor_result(user, job):
     if sections and (payload.get("structured") is not True
                      or not {ref for section in sections for ref in section.get("evidence_ids", [])} <= citations):
         raise ContentConflict("The cited material is no longer available.")
+    teaching = ((job.result or {}).get("answer") or {}).get("teaching")
+    if teaching is not None:
+        if payload.get("teaching") is not True:
+            raise ContentConflict("Teaching output is not authorized for this tutor request.")
+        if not isinstance(teaching, dict):
+            raise ContentConflict("The teaching output is malformed.")
+        canvas = teaching.get("canvas")
+        if isinstance(canvas, dict):
+            primitives = canvas.get("primitives")
+            if isinstance(primitives, list):
+                refs = []
+                for primitive in primitives:
+                    if not isinstance(primitive, dict) or not isinstance(primitive.get("evidence_ids"), list):
+                        refs = []
+                        break
+                    refs.extend(primitive["evidence_ids"])
+                if refs and (not all(isinstance(ref, str) for ref in refs) or not set(refs) <= citations):
+                    raise ContentConflict("The teaching canvas cites material outside the checked answer.")
     if payload.get("purpose") == "official":
         try:
             release_id, concept = official_target(job.course_id, payload.get("objective_id"))

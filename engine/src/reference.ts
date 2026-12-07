@@ -8,6 +8,8 @@ export {
 } from "../../reference/tilwa/src/server/sources";
 export {
   GeminiGateway,
+  geminiGenerationAttempts,
+  geminiHttpOptions,
   SEMANTIC_IN_SCOPE,
   SYSTEM_POLICY,
   budgetLimits,

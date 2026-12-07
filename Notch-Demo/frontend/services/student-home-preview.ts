@@ -1,5 +1,6 @@
-import type { AcademicTerm, Course, LearningActivity, LearningOverview, Me, Page, Path, Planner } from "./api-types";
+import type { AcademicTerm, Course, LearningActivity, LearningOverview, Me, Page, Path, Planner, TeachingSession } from "./api-types";
 import { coursePreviewResponse, previewStructure, previewTerm } from "./student-course-preview";
+import { updateTeachingCanvas } from "./teaching-canvas";
 
 /** An opt-in, development-only API-shaped preview. No fixture is included in production responses. */
 export const studentHomePreviewEnabled = () =>
@@ -78,11 +79,133 @@ function planner(): Planner {
   }] };
 }
 
-export function studentHomePreviewResponse(pathname: string, method: string): Response | null {
+let teachingPreview: TeachingSession | null = null;
+const TEACHING_PREVIEW_KEY = "notch:interactive-teacher-preview:v1";
+
+function readTeachingPreview(): TeachingSession | null {
+  if (teachingPreview) return teachingPreview;
+  if (typeof window === "undefined") return null;
+  try {
+    const saved = window.sessionStorage.getItem(TEACHING_PREVIEW_KEY);
+    const parsed = saved ? JSON.parse(saved) as TeachingSession : null;
+    if (parsed?.course_id === course.id && parsed.release_id === "preview-release") teachingPreview = parsed;
+  } catch { /* Corrupt preview storage is ignored. */ }
+  return teachingPreview;
+}
+
+function saveTeachingPreview(value: TeachingSession) {
+  teachingPreview = value;
+  if (typeof window !== "undefined") {
+    try { window.sessionStorage.setItem(TEACHING_PREVIEW_KEY, JSON.stringify(value)); } catch { /* Preview can stay in memory. */ }
+  }
+}
+
+function teachingFixture(action: string, text?: string): TeachingSession {
+  const now = new Date();
+  const base: TeachingSession = readTeachingPreview() ?? {
+    id: "00000000-0000-4000-8000-000000000002", course_id: course.id, release_id: "preview-release",
+    concept_id: "functions", objective_id: "functions", plan: [], turns: [], canvas: {}, focus_index: 0,
+    strategy: "default", waiting: false,
+    updated_at: now.toISOString(), check_recommended: false,
+  };
+  const teacherText = action === "respond"
+    ? `Development preview · scripted response, not live AI. At the current input ${currentInput(base)}, the doubled output is ${currentOutput(base)}. What relationship do you notice?`
+    : action === "ask" ? "Development preview · scripted response, not live AI. The input goes into the function, then its instructions produce an output. Let's return to the objective."
+      : `Development preview · scripted response, not live AI. At input ${currentInput(base)}, the visualization shows output ${currentOutput(base)}. What changes if you adjust the input?`;
+  const canvas = base.canvas.kind === "composable" ? base.canvas : {
+    kind: "composable" as const, version: 2 as const, active: 0,
+    primitives: [
+      { id: "rule", title: "Function rule", kind: "expression" as const, expression: "f(x) = 2x", evidence_ids: ["preview-only"] },
+      { id: "mapping", title: "Inputs and outputs", kind: "table" as const, rows: [["x", "f(x)"], [3, 6]], evidence_ids: ["preview-only"] },
+      { id: "shape", title: "Graph of the rule", kind: "plot" as const, points: [[0, 0], [3, 6]] as [number, number][], evidence_ids: ["preview-only"] },
+      { id: "input", title: "Explore an input", kind: "slider" as const, min: 0, max: 10, step: 1, value: 3, variable_id: "x", evidence_ids: ["preview-only"] },
+    ],
+    variables: [
+      { id: "x", kind: "input" as const, value: 3 },
+      { id: "y", kind: "derived" as const, expression: [{ op: "variable" as const, id: "x" }, { op: "constant" as const, value: 2 }, { op: "multiply" as const }] },
+    ],
+    bindings: [
+      { component_id: "rule", target: "expression" as const, segments: [{ text: "f(" }, { variable: "x" }, { text: ") = " }, { variable: "y" }] },
+      { component_id: "mapping", target: "rows" as const, rows: [["x", "f(x)"], [{ expression: [{ op: "variable" as const, id: "x" }] }, { expression: [{ op: "variable" as const, id: "y" }] }]] },
+      { component_id: "shape", target: "points" as const, points: [
+        { x: [{ op: "constant" as const, value: 0 }], y: [{ op: "constant" as const, value: 0 }] },
+        { x: [{ op: "variable" as const, id: "x" }], y: [{ op: "variable" as const, id: "y" }] },
+      ] },
+      { component_id: "rule", target: "highlighted" as const, expression: [
+        { op: "variable" as const, id: "x" }, { op: "constant" as const, value: 3 }, { op: "greater_than" as const },
+      ] },
+    ],
+  };
+  const strategy = action === "respond" ? "step_by_step" : base.strategy === "default" ? "experiment" : base.strategy;
+  const next: TeachingSession = { ...base, updated_at: now.toISOString(), focus_index: 0,
+    strategy,
+    plan: canvas.primitives.map(part => ({ id: part.id, kind: part.kind })),
+    canvas,
+    turns: [...base.turns, ...(text ? [{ role: "student" as const, kind: action, text }] : []),
+      { role: "teacher" as const, kind: action, text: teacherText, citations: ["Development preview fixture · not a course source"],
+        strategy, next_action: action === "respond" ? "explain" : "investigate",
+        response_interpretation: action === "respond" ? "partially_understood" : "not_assessed" }],
+    pending_question: "What happens to the output when the input changes?",
+    check_recommended: true };
+  saveTeachingPreview(next);
+  return next;
+}
+
+function currentInput(session: TeachingSession) {
+  const canvas = session.canvas;
+  return canvas.kind === "composable" ? canvas.primitives.find(part => part.kind === "slider")?.value ?? 3 : 3;
+}
+
+function currentOutput(session: TeachingSession) {
+  const canvas = session.canvas;
+  if (canvas.kind !== "composable") return 6;
+  const table = canvas.primitives.find(part => part.kind === "table");
+  return table?.kind === "table" ? table.rows.at(-1)?.[1] ?? 6 : 6;
+}
+
+export function studentHomePreviewResponse(pathname: string, method: string, body?: unknown): Response | null {
   if (!studentHomePreviewEnabled()) return null;
+  const pathOnly = pathname.split("?")[0];
+  if (process.env.NEXT_PUBLIC_INTERACTIVE_TEACHER_PREVIEW === "1") {
+    const base = `/courses/${course.id}/learning/teaching`;
+    if (pathOnly === base && method === "GET") return Response.json({ session: readTeachingPreview() });
+    if (pathOnly === base && method === "POST") return Response.json({ session: teachingFixture("introduction") }, { status: 201 });
+    if (pathOnly === `${base}/${readTeachingPreview()?.id}/actions` && method === "POST") {
+      const input = body as { action?: string; text?: string; index?: number; component_id?: string; value?: number };
+      if (input?.action === "interact" && teachingPreview?.canvas.kind === "composable" && typeof input.component_id === "string" && typeof input.value === "number") {
+        const canvas = updateTeachingCanvas(teachingPreview.canvas, input.component_id, input.value);
+        if (!canvas) return Response.json({ error: { code: "invalid_interaction" } }, { status: 400 });
+        const next: TeachingSession = { ...teachingPreview, canvas,
+          turns: [...teachingPreview.turns, { role: "student", kind: "interact",
+            text: `${input.component_id} = ${input.value}; dependent visualizations updated locally.` }], updated_at: new Date().toISOString() };
+        saveTeachingPreview(next); return Response.json({ session: next });
+      }
+      if (input?.action === "focus" && typeof input.index === "number" && teachingPreview) {
+        const next = { ...teachingPreview, focus_index: input.index, updated_at: new Date().toISOString() };
+        saveTeachingPreview(next);
+        return Response.json({ session: next });
+      }
+      if (["ask", "respond", "continue", "return"].includes(input?.action ?? ""))
+        return Response.json({ session: teachingFixture(input.action!, input.text) }, { status: 202 });
+    }
+  }
+  // Scripted display fixture for the real learning route. It never claims to be an AI result
+  // and is unreachable in production. All other preview writes remain disabled.
+  if (process.env.NEXT_PUBLIC_INTERACTIVE_TEACHER_PREVIEW === "1" && method === "POST" && pathname.split("?")[0] === `/courses/${course.id}/tutor`) {
+    return Response.json({
+      answer: { locale: "en", text: "Development preview · scripted teaching content, not a live AI response.", sections: [
+        { kind: "key_idea", text: "Development preview: a function groups reusable instructions under a name.", evidence_ids: ["preview-only"] },
+        { kind: "step", text: "Name the function and decide what input it needs.", evidence_ids: ["preview-only"] },
+        { kind: "step", text: "Run the function with an input, then observe its output.", evidence_ids: ["preview-only"] },
+        { kind: "example", text: "Development preview: double(3) returns 6 when double multiplies its input by two.", evidence_ids: ["preview-only"] },
+        { kind: "common_mistake", text: "Defining a function does not run it; call it to see a result.", evidence_ids: ["preview-only"] },
+        { kind: "summary", text: "Development preview: input goes in, instructions run, output comes back.", evidence_ids: ["preview-only"] },
+      ] },
+      citations: ["Development preview fixture · not a course source"],
+    });
+  }
   const extended = coursePreviewResponse(pathname, method, course, overview, planner());
   if (extended) return extended;
-  const pathOnly = pathname.split("?")[0];
   if (method !== "GET") return null;
   const data: Me | Page<Course> | Path | LearningOverview | LearningActivity | Planner | { term: AcademicTerm | null } | null =
     pathOnly === "/me" ? me :

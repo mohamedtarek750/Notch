@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ApiError, createApiClient } from "@/services/api-client";
 import { isLiveMode } from "@/services/api-mode";
 import { studentHomePreviewResponse } from "@/services/student-home-preview";
+import { updateTeachingCanvas } from "@/services/teaching-canvas";
 
 const originalMode = process.env.NEXT_PUBLIC_API_MODE;
 beforeEach(() => { process.env.NEXT_PUBLIC_API_MODE = "live"; });
@@ -64,6 +65,107 @@ test("student Home preview follows read contracts only in development", async ()
     if (mode === undefined) delete environment.NODE_ENV; else environment.NODE_ENV = mode;
     if (preview === undefined) delete process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW; else process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW = preview;
     if (previewState === undefined) delete process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW_STATE; else process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW_STATE = previewState;
+  }
+});
+
+test("interactive teacher fixture requires its own development flag", async () => {
+  const environment = process.env as Record<string, string | undefined>;
+  const original = {
+    node: environment.NODE_ENV,
+    home: environment.NEXT_PUBLIC_STUDENT_HOME_PREVIEW,
+    teacher: environment.NEXT_PUBLIC_INTERACTIVE_TEACHER_PREVIEW,
+  };
+  try {
+    environment.NODE_ENV = "development";
+    environment.NEXT_PUBLIC_STUDENT_HOME_PREVIEW = "1";
+    environment.NEXT_PUBLIC_INTERACTIVE_TEACHER_PREVIEW = "1";
+    const client = createApiClient({ fetch: async () => { throw new Error("scripted preview must stay local"); } });
+    const response = await client.tutor("preview-functions", { purpose: "official", objective_id: "functions", question: "Functions", structured: true });
+    assert.ok("answer" in response);
+    if ("answer" in response) {
+      assert.match(response.answer.answer?.text ?? "", /scripted teaching content, not a live AI response/);
+      assert.ok(response.answer.answer?.sections?.every(section => section.evidence_ids.includes("preview-only")));
+    }
+    environment.NODE_ENV = "production";
+    assert.equal(studentHomePreviewResponse("/courses/preview-functions/tutor", "POST"), null);
+  } finally {
+    for (const [key, value] of Object.entries({ NODE_ENV: original.node, NEXT_PUBLIC_STUDENT_HOME_PREVIEW: original.home, NEXT_PUBLIC_INTERACTIVE_TEACHER_PREVIEW: original.teacher })) {
+      if (value === undefined) delete environment[key]; else environment[key] = value;
+    }
+  }
+});
+
+test("teaching session uses the real course route and the separate preview flag", async () => {
+  const environment = process.env as Record<string, string | undefined>;
+  const old = { node: environment.NODE_ENV, home: environment.NEXT_PUBLIC_STUDENT_HOME_PREVIEW,
+    teacher: environment.NEXT_PUBLIC_INTERACTIVE_TEACHER_PREVIEW };
+  try {
+    environment.NODE_ENV = "development";
+    environment.NEXT_PUBLIC_STUDENT_HOME_PREVIEW = "1";
+    delete environment.NEXT_PUBLIC_INTERACTIVE_TEACHER_PREVIEW;
+    assert.equal(studentHomePreviewResponse("/courses/preview-functions/learning/teaching?objective_id=functions", "GET")?.status, 503);
+    environment.NEXT_PUBLIC_INTERACTIVE_TEACHER_PREVIEW = "1";
+    const client = createApiClient({ fetch: async () => { throw new Error("preview teaching must not reach a backend"); } });
+    const first = await client.teachingSession("preview-functions", "functions");
+    assert.equal(first.session, null);
+    const started = await client.startTeaching("preview-functions", { objective_id: "functions" });
+    assert.equal(started.session.canvas.kind, "composable");
+    assert.match(started.session.turns[0].text, /not live AI/);
+    if (started.session.canvas.kind === "composable") {
+      const updated = updateTeachingCanvas(started.session.canvas, "input", 5);
+      assert.ok(updated);
+      const plot = updated.primitives.find(part => part.kind === "plot");
+      const table = updated.primitives.find(part => part.kind === "table");
+      assert.deepEqual(plot?.kind === "plot" ? plot.points.at(-1) : null, [5, 10]);
+      assert.deepEqual(table?.kind === "table" ? table.rows.at(-1) : null, [5, 10]);
+      assert.equal(started.session.canvas.primitives.find(part => part.kind === "slider")?.value, 3);
+    }
+    const resumed = await client.teachingSession("preview-functions", "functions");
+    assert.equal(resumed.session?.id, started.session.id);
+    const interacted = await client.teachingAction("preview-functions", started.session.id,
+      { action: "interact", component_id: "input", value: 5 });
+    assert.equal(interacted.session.waiting, false);
+    if (interacted.session.canvas.kind === "composable") {
+      const plot = interacted.session.canvas.primitives.find(part => part.kind === "plot");
+      assert.deepEqual(plot?.kind === "plot" ? plot.points.at(-1) : null, [5, 10]);
+      const table = interacted.session.canvas.primitives.find(part => part.kind === "table");
+      assert.deepEqual(table?.kind === "table" ? table.rows.at(-1) : null, [5, 10]);
+    }
+    const focused = await client.teachingAction("preview-functions", started.session.id, { action: "focus", index: 1 });
+    assert.equal(focused.session.focus_index, 1);
+    const responded = await client.teachingAction("preview-functions", started.session.id, { action: "respond", text: "An incorrect preview answer" });
+    assert.equal(responded.session.strategy, "step_by_step");
+    assert.equal(responded.session.turns.at(-2)?.role, "student");
+    environment.NODE_ENV = "production";
+    assert.equal(studentHomePreviewResponse("/courses/preview-functions/learning/teaching", "POST"), null);
+  } finally {
+    for (const [key, value] of Object.entries({ NODE_ENV: old.node, NEXT_PUBLIC_STUDENT_HOME_PREVIEW: old.home,
+      NEXT_PUBLIC_INTERACTIVE_TEACHER_PREVIEW: old.teacher })) {
+      if (value === undefined) delete environment[key]; else environment[key] = value;
+    }
+  }
+});
+
+test("live teaching requests preserve course scope, objective and bounded action keys", async () => {
+  const previous = process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW;
+  delete process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW;
+  const calls: { url: string; method: string; body: unknown }[] = [];
+  const client = createApiClient({ readCookie: () => "csrftoken=local-test", fetch: async (url, init) => {
+    calls.push({ url: String(url), method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : null });
+    return json({ session: null });
+  } });
+  try {
+    await client.teachingSession("C 1", "obj:1");
+    await client.startTeaching("C 1", { objective_id: "obj:1", style: "step_by_step" });
+    await client.teachingAction("C 1", "session-id", { action: "focus", index: 2 });
+    assert.deepEqual(calls.map(call => [call.url, call.method, call.body]), [
+      ["/api/v1/courses/C%201/learning/teaching?objective_id=obj%3A1", "GET", null],
+      ["/api/v1/courses/C%201/learning/teaching", "POST", { objective_id: "obj:1", style: "step_by_step" }],
+      ["/api/v1/courses/C%201/learning/teaching/session-id/actions", "POST", { action: "focus", index: 2 }],
+    ]);
+  } finally {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW;
+    else process.env.NEXT_PUBLIC_STUDENT_HOME_PREVIEW = previous;
   }
 });
 

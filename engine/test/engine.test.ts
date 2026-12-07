@@ -3,8 +3,9 @@ import { test } from "node:test";
 import { failure } from "../src/errors";
 import { FakeModel, createModelClient, useEverywhere } from "../src/model";
 import { OpenAIGateway } from "../src/openai";
-import { AppError, GeminiGateway, SourceError } from "../src/reference";
+import { AppError, GeminiGateway, SourceError, geminiGenerationAttempts, geminiHttpOptions } from "../src/reference";
 import { KINDS, errors, load } from "../src/schemas";
+import { shouldRetryJob } from "../src/worker";
 
 test("every kind has payload and result schemas", () => {
   for (const kind of KINDS)
@@ -45,6 +46,50 @@ test("LLM_PROVIDER picks the adapter and the fake reaches every reference call s
   });
   assert.equal((answer.value as any).concepts[0].evidenceIds[0], "ev-1");
   await assert.rejects(fake.generate({ operation: "tutor", system: "", schema: {}, payload: {} }), /provider_unconfigured/);
+});
+
+test("controlled Gemini mode allows one request and no model fallback", () => {
+  const previous = process.env.NOTCH_GEMINI_SINGLE_ATTEMPT;
+  try {
+    process.env.NOTCH_GEMINI_SINGLE_ATTEMPT = "1";
+    assert.deepEqual(geminiHttpOptions(45000), { timeout: 45000, retryOptions: { attempts: 1 } });
+    for (const operation of ["tutor", "propose", "generate"] as const)
+      for (const thorough of [false, true]) {
+        const request = { operation, system: "", schema: {}, payload: {}, thorough };
+        const guarded = geminiGenerationAttempts(request, "gemini-3.5-flash-lite", "gemini-3.5-flash");
+        assert.equal(guarded.plan.length, 1);
+        assert.equal(guarded.plan[0].wait, 0);
+        assert.equal(guarded.fallbackModel, undefined);
+      }
+    delete process.env.NOTCH_GEMINI_SINGLE_ATTEMPT;
+    assert.deepEqual(geminiHttpOptions(45000), { timeout: 45000 });
+    const ordinary = geminiGenerationAttempts(
+      { operation: "generate", system: "", schema: {}, payload: {} },
+      "gemini-3.5-flash-lite", "gemini-3.5-flash",
+    );
+    assert.ok(ordinary.plan.length > 1);
+    assert.equal(ordinary.fallbackModel, "gemini-3.5-flash-lite");
+  } finally {
+    if (previous === undefined) delete process.env.NOTCH_GEMINI_SINGLE_ATTEMPT;
+    else process.env.NOTCH_GEMINI_SINGLE_ATTEMPT = previous;
+  }
+});
+
+test("controlled Gemini jobs do not requeue after provider failure", () => {
+  const provider = process.env.LLM_PROVIDER;
+  const guard = process.env.NOTCH_GEMINI_SINGLE_ATTEMPT;
+  try {
+    process.env.LLM_PROVIDER = "gemini";
+    process.env.NOTCH_GEMINI_SINGLE_ATTEMPT = "1";
+    assert.equal(shouldRetryJob(true, false, 0), false);
+    delete process.env.NOTCH_GEMINI_SINGLE_ATTEMPT;
+    assert.equal(shouldRetryJob(true, false, 0), true);
+  } finally {
+    if (provider === undefined) delete process.env.LLM_PROVIDER;
+    else process.env.LLM_PROVIDER = provider;
+    if (guard === undefined) delete process.env.NOTCH_GEMINI_SINGLE_ATTEMPT;
+    else process.env.NOTCH_GEMINI_SINGLE_ATTEMPT = guard;
+  }
 });
 
 test("openai adapter: structured JSON request, tokens, error mapping; stubbed fetch only", async (t) => {

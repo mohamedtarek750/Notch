@@ -1,0 +1,177 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { errors, load } from "../src/schemas";
+import { structuredSchema } from "../src/tutor-sections";
+import {
+  ACTIONS, CANVAS_SCHEMA, STRATEGIES, applyCanvasInteraction, attachTeaching, teachingSchema, validateTeaching,
+} from "../src/teaching-canvas";
+
+const AUTHORIZED = new Set(["e1"]);
+const canvas = {
+  kind: "composable", version: 2, active: 0,
+  primitives: [
+    { id: "formula", title: "Function", kind: "expression", expression: "f(x) = 2x", evidence_ids: ["e1"] },
+    { id: "input", title: "Input", kind: "slider", min: 0, max: 10, step: 1, value: 3, evidence_ids: ["e1"] },
+  ],
+};
+const teaching = (over: Record<string, unknown> = {}) => ({
+  strategy: "experiment", nextAction: "investigate", informalQuestion: "What changes as x increases?",
+  responseInterpretation: "not_assessed",
+  canvas, ...over,
+});
+const baseSchema = {
+  type: "object", properties: { answer: { type: "string" } }, required: ["answer"],
+};
+
+test("teaching generation schema is versioned, bounded, and adds required output without mutation", () => {
+  const generated = teachingSchema(structuredSchema(baseSchema));
+  assert.deepEqual(generated.required, ["answer", "sections", "teaching"]);
+  assert.deepEqual(baseSchema.required, ["answer"]);
+  assert.deepEqual(errors({
+    answer: "Grounded explanation",
+    sections: [{ kind: "step", text: "A step", evidenceIds: ["e1"] }],
+    teaching: teaching(),
+  }, generated), []);
+  assert.deepEqual(errors({ kind: "composable", version: 2, active: 0, primitives: canvas.primitives }, CANVAS_SCHEMA), []);
+  assert.equal(STRATEGIES.length, 7);
+  assert.equal(ACTIONS.length, 4);
+});
+
+test("teaching output validates the strategy and only cited, bounded data primitives", () => {
+  assert.deepEqual(validateTeaching(teaching(), AUTHORIZED), {
+    strategy: "experiment", next_action: "investigate", informal_question: "What changes as x increases?", canvas,
+    response_interpretation: "not_assessed",
+  });
+  assert.deepEqual(attachTeaching({ text: "A cited explanation" }, teaching(), AUTHORIZED), {
+    answer: {
+      text: "A cited explanation",
+      teaching: {
+        strategy: "experiment", next_action: "investigate",
+        informal_question: "What changes as x increases?", response_interpretation: "not_assessed", canvas,
+      },
+    },
+    citations: ["e1"],
+  });
+  for (const strategy of STRATEGIES)
+    assert.ok(validateTeaching(teaching({ strategy }), AUTHORIZED));
+  for (const invalid of [
+    teaching({ strategy: "fixed_sequence" }),
+    teaching({ nextAction: "grade" }),
+    teaching({ informalQuestion: "?".repeat(501) }),
+    teaching({ canvas: { ...canvas, version: 1 } }),
+    teaching({ canvas: { ...canvas, primitives: [{ ...canvas.primitives[0], evidence_ids: ["foreign"] }] } }),
+    teaching({ canvas: { ...canvas, primitives: [{ ...canvas.primitives[0], code: "run()" }] } }),
+    teaching({ canvas: { ...canvas, active: 2 } }),
+    teaching({ canvas: { ...canvas, primitives: [canvas.primitives[0], canvas.primitives[0]] } }),
+    teaching({ canvas: { ...canvas, primitives: [{ ...canvas.primitives[1], max: 10001 }] } }),
+    teaching({ canvas: { ...canvas, primitives: [{ ...canvas.primitives[1], step: 2, value: 3 }] } }),
+  ]) assert.equal(validateTeaching(invalid, AUTHORIZED), null);
+});
+
+test("malformed teaching falls back to cited explanation and result contract rejects malformed canvases", () => {
+  const fallback = attachTeaching(
+    { text: "Plain cited explanation", locale: "en" },
+    teaching({ canvas: { ...canvas, version: 3 } }),
+    AUTHORIZED,
+  );
+  assert.deepEqual(fallback, {
+    answer: { text: "Plain cited explanation", locale: "en" },
+    citations: [],
+  });
+  const result = load("tutor_answer", "result");
+  const base = {
+    answer: {
+      text: "Grounded explanation", locale: "en",
+      teaching: {
+        strategy: "experiment", next_action: "investigate",
+        informal_question: "What changes?", response_interpretation: "not_assessed", canvas,
+      },
+    },
+    citations: ["e1"], refused: null, tokens: 1,
+  };
+  assert.deepEqual(errors(base, result), []);
+  assert.notDeepEqual(errors({
+    ...base, answer: { ...base.answer, teaching: { ...base.answer.teaching, canvas: { ...canvas, version: 3 } } },
+  }, result), []);
+  assert.notDeepEqual(errors({
+    ...base, answer: { ...base.answer, teaching: { ...base.answer.teaching, extra: true } },
+  }, result), []);
+  assert.deepEqual(errors({
+    answer: fallback.answer, citations: ["e1"], refused: null, tokens: 1,
+  }, result), []);
+});
+
+test("connected canvas recomputes expressions, plots, tables and highlights from shared variables", () => {
+  const connected = {
+    kind: "composable", version: 2, active: 0,
+    primitives: [
+      { id: "formula", title: "Rule", kind: "expression", expression: "f(x) = 2x", evidence_ids: ["e1"] },
+      { id: "plot", title: "Graph", kind: "plot", points: [[0, 0], [3, 6]], evidence_ids: ["e1"] },
+      { id: "table", title: "Values", kind: "table", rows: [["x", "f(x)"], [3, 6]], evidence_ids: ["e1"] },
+      { id: "input", title: "Input", kind: "slider", min: 0, max: 10, step: 1, value: 3, variable_id: "x", evidence_ids: ["e1"] },
+    ],
+    variables: [
+      { id: "x", kind: "input", value: 3 },
+      { id: "y", kind: "derived", expression: [{ op: "variable", id: "x" }, { op: "constant", value: 2 }, { op: "multiply" }] },
+    ],
+    bindings: [
+      { component_id: "formula", target: "expression", segments: [{ text: "f(" }, { variable: "x" }, { text: ") = " }, { variable: "y" }] },
+      { component_id: "plot", target: "points", points: [
+        { x: [{ op: "constant", value: 0 }], y: [{ op: "constant", value: 0 }] },
+        { x: [{ op: "variable", id: "x" }], y: [{ op: "variable", id: "y" }] },
+      ] },
+      { component_id: "table", target: "rows", rows: [
+        ["x", "f(x)"], [{ expression: [{ op: "variable", id: "x" }] }, { expression: [{ op: "variable", id: "y" }] }],
+      ] },
+      { component_id: "formula", target: "highlighted", expression: [
+        { op: "variable", id: "x" }, { op: "constant", value: 4 }, { op: "greater_than" },
+      ] },
+    ],
+  };
+  const generated = validateTeaching(teaching({ canvas: connected }), AUTHORIZED);
+  assert.ok(generated?.canvas);
+  const [formula, plot, table] = generated.canvas.primitives;
+  if (formula.kind !== "expression" || plot.kind !== "plot" || table.kind !== "table")
+    throw new Error("Unexpected connected teaching primitives");
+  assert.equal(formula.expression, "f(3) = 6");
+  assert.equal(formula.highlighted, false);
+  assert.deepEqual(plot.points, [[0, 0], [3, 6]]);
+  assert.deepEqual(table.rows, [["x", "f(x)"], [3, 6]]);
+
+  const updated = applyCanvasInteraction(generated.canvas, "input", 5);
+  assert.ok(updated);
+  const [updatedFormula, updatedPlot, updatedTable] = updated.primitives;
+  if (updatedFormula.kind !== "expression" || updatedPlot.kind !== "plot" || updatedTable.kind !== "table")
+    throw new Error("Unexpected updated teaching primitives");
+  assert.equal(updatedFormula.expression, "f(5) = 10");
+  assert.equal(updatedFormula.highlighted, true);
+  assert.deepEqual(updatedPlot.points, [[0, 0], [5, 10]]);
+  assert.deepEqual(updatedTable.rows, [["x", "f(x)"], [5, 10]]);
+  assert.equal(applyCanvasInteraction(generated.canvas, "input", 5.5), null);
+});
+
+test("connected canvas rejects invalid bindings, cycles, and unsafe arithmetic", () => {
+  const connected = {
+    kind: "composable", version: 2, active: 0,
+    primitives: [
+      { id: "plot", title: "Graph", kind: "plot", points: [[0, 0], [1, 1]], evidence_ids: ["e1"] },
+      { id: "input", title: "Input", kind: "slider", min: 0, max: 10, step: 1, value: 1, variable_id: "x", evidence_ids: ["e1"] },
+    ],
+    variables: [{ id: "x", kind: "input", value: 1 }],
+    bindings: [{ component_id: "plot", target: "points", points: [
+      { x: [{ op: "constant", value: 0 }], y: [{ op: "constant", value: 0 }] },
+      { x: [{ op: "variable", id: "x" }], y: [{ op: "variable", id: "x" }] },
+    ] }],
+  };
+  assert.equal(validateTeaching(teaching({ canvas: { ...connected, bindings: [{ ...connected.bindings[0], component_id: "missing" }] } }), AUTHORIZED), null);
+  assert.equal(validateTeaching(teaching({ canvas: { ...connected, variables: [
+    { id: "x", kind: "input", value: 1 },
+    { id: "y", kind: "derived", expression: [{ op: "variable", id: "y" }] },
+  ] } }), AUTHORIZED), null);
+  assert.equal(validateTeaching(teaching({ canvas: { ...connected, bindings: [
+    { ...connected.bindings[0], points: [
+      { x: [{ op: "constant", value: 0 }], y: [{ op: "constant", value: 0 }] },
+      { x: [{ op: "variable", id: "x" }], y: [{ op: "constant", value: 1 }, { op: "constant", value: 0 }, { op: "divide" }] },
+    ] },
+  ] } }), AUTHORIZED), null);
+});

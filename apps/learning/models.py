@@ -221,6 +221,35 @@ class LearningPosition(models.Model):
         ]
 
 
+class TeachingSession(models.Model):
+    """Learner-owned teaching continuity. Never an assessment or mastery source."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    learner = models.ForeignKey("accounts.Learner", on_delete=models.PROTECT, related_name="teaching_sessions")
+    course_id = models.CharField(max_length=160)
+    release_id = models.CharField(max_length=160)
+    concept_id = models.CharField(max_length=160)
+    objective_id = models.CharField(max_length=160)
+    plan = models.JSONField(default=list)
+    turns = models.JSONField(default=list)
+    canvas = models.JSONField(default=dict)
+    focus_index = models.PositiveSmallIntegerField(default=0)
+    strategy = models.CharField(max_length=32, default="default")
+    presentation_style = models.CharField(max_length=32, default="default")
+    presentation_locale = models.CharField(max_length=2, default="en")
+    presentation_detail = models.CharField(max_length=8, default="standard")
+    pending_question = models.CharField(max_length=500, default="", blank=True)
+    pending_job_id = models.UUIDField(null=True, blank=True)
+    pending_action = models.CharField(max_length=16, default="", blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "nb_teaching_session"
+        indexes = [models.Index(fields=["learner", "course_id", "updated_at"], name="nb_teaching_learner_recent")]
+        constraints = [models.UniqueConstraint(fields=["learner", "course_id", "objective_id", "release_id"], name="nb_teaching_one_objective")]
+
+
 class RoutingDecision(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     learner = models.ForeignKey("accounts.Learner", on_delete=models.PROTECT)

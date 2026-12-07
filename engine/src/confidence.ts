@@ -14,6 +14,10 @@ type Evaluation = {
 
 const MAX_BATCH_CONCEPTS = 20;
 const MAX_ATTEMPTS = 3;
+export function shouldRetryConfidence(failed: boolean, attempt: number): boolean {
+  return failed && attempt < MAX_ATTEMPTS &&
+    !(process.env.LLM_PROVIDER === "gemini" && process.env.NOTCH_GEMINI_SINGLE_ATTEMPT === "1");
+}
 const RUBRIC_VERSION = "concept-confidence-v1";
 const retryDelay = (attempt: number) =>
   Math.max(1, Math.min(300, Number(process.env.CONCEPT_SCORE_RETRY_SECONDS) || 30)) * 2 ** (attempt - 1);
@@ -144,7 +148,7 @@ async function evaluate(tenantId: string, job: Evaluation, model: ModelClient) {
         id,
         { ...result, attempt: job.attempt_number, rubric: RUBRIC_VERSION, model: model.modelId,
           provider: process.env.LLM_PROVIDER || "gemini", model_version: null,
-          retry_at: "error" in result && job.attempt_number < MAX_ATTEMPTS
+          retry_at: shouldRetryConfidence("error" in result, job.attempt_number)
             ? new Date(Date.now() + retryDelay(job.attempt_number) * 1000).toISOString() : null,
           evidence_ids: sources.rows.filter(source => concepts.find(c => c.id === id)?.evidenceIds.includes(source.id))
             .map(source => source.id) },
@@ -159,7 +163,7 @@ async function evaluate(tenantId: string, job: Evaluation, model: ModelClient) {
 }
 
 /** Persist successful batches across retries; the attempt number fences writes from old workers. */
-export async function runConfidenceEvaluations(tenantId: string, model: ModelClient) {
+export async function runConfidenceEvaluations(tenantId: string, model: ModelClient, maxJobs = Infinity) {
   const sql = db.tenant(tenantId);
   await sql.query(
     `UPDATE nb_concept_evaluation SET status=CASE WHEN attempt_number >= $2 THEN 'failed' ELSE 'queued' END,
@@ -167,7 +171,8 @@ export async function runConfidenceEvaluations(tenantId: string, model: ModelCli
       WHERE tenant_id=$1 AND status='processing' AND updated_at<now()-interval '10 minutes'`,
     [tenantId, MAX_ATTEMPTS],
   );
-  for (;;) {
+  let processed = 0;
+  while (processed++ < maxJobs) {
     const { rows: [job] } = await sql.query<Evaluation>(
       `WITH next AS (
         SELECT course_id, proposal_id FROM nb_concept_evaluation
@@ -189,7 +194,7 @@ export async function runConfidenceEvaluations(tenantId: string, model: ModelCli
       failed = true;
       code = failureCode(error);
     }
-    const retry = failed && job.attempt_number < MAX_ATTEMPTS;
+    const retry = shouldRetryConfidence(failed, job.attempt_number);
     const delay = retryDelay(job.attempt_number);
     await sql.query(
       `UPDATE nb_concept_evaluation SET status=$4, error_code=$5, updated_at=now(),

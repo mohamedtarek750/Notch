@@ -10,7 +10,8 @@ import type { ConceptState, DiagnosisEpisode, LearningReadiness, StructureNode, 
 import { DiagnosisPanel } from "./diagnosis-panel";
 import type { Remote } from "./assist-panel";
 import { useOnline } from "./browser-state";
-import { ConceptExplanation, preferredStyle } from "./explanation";
+import { preferredStyle } from "./explanation";
+import { LiveTeacher } from "./live-teacher";
 import { LectureDocument } from "./lecture-document";
 import { buildLearningSteps, foundationConcepts, learningGroups, teachingHref, type LearningRoadmapGroup, type LearningStep, type LearningStepPhase } from "./learning-steps";
 import styles from "./learning-page.module.css";
@@ -328,7 +329,7 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
               {teaching && <div className={styles.actions}><Link className={styles.primary} href={teaching}>{t(`Open it in ${foundation.taught_in!.title.en}`, `افتحه في مقرر ${foundation.taught_in!.title.ar}`)}</Link></div>}
             </div> : <>
             <div hidden={activePhase !== "explanation"} data-testid="learning-explanation">
-              {practiceConcept && <ConceptExplanation key={`explain:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} concept={practiceConcept} disabled={!online} style={style} detail={detail} explanationLanguage={explanationLanguage || undefined} />}
+              {practiceConcept && <LiveTeacher key={`teach:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} concept={practiceConcept} disabled={!online} style={style} detail={detail} explanationLanguage={explanationLanguage || undefined} onCheck={() => setActivePhase("understanding-check")} />}
             </div>
             <section hidden={activePhase !== "understanding-check"} className={styles.check} aria-labelledby="practice-title" data-testid="learning-understanding-check">
               <h2 id="practice-title">{t("Understanding check", "اختبار الفهم")}{check && <> · <bdi dir="ltr">{check.prerequisite.label.en}</bdi></>}</h2>

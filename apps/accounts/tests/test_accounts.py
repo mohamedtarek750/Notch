@@ -334,6 +334,25 @@ def test_session_login_csrf_and_logout(identities, password, caplog):
     assert password not in caplog.text
 
 
+def test_login_csrf_accepts_only_environment_trusted_frontend_origin(identities, password, settings):
+    settings.CSRF_TRUSTED_ORIGINS = ["http://127.0.0.1:3008"]
+    client = client_for(csrf=True)
+    assert client.get("/api/v1/auth/csrf").status_code == 204
+    token = client.cookies["csrftoken"].value
+    payload = {"email": identities["student"].university_email, "password": password}
+    rejected = client.post(
+        "/api/v1/auth/login", payload, format="json", HTTP_X_CSRFTOKEN=token,
+        HTTP_ORIGIN="http://localhost:3008",
+    )
+    assert rejected.status_code == 403
+    assert rejected.json()["error"]["code"] == "csrf_failed"
+    accepted = client.post(
+        "/api/v1/auth/login", payload, format="json", HTTP_X_CSRFTOKEN=token,
+        HTTP_ORIGIN="http://127.0.0.1:3008",
+    )
+    assert accepted.status_code == 200
+
+
 @pytest.mark.parametrize("url,method,payload", [
     ("/api/v1/me/preferences", "put", {"ui_language": "ar"}),
     ("/api/v1/me/data", "delete", {"confirm": True}),

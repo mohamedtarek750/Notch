@@ -1,3 +1,5 @@
+import os
+
 from rest_framework import serializers
 
 from apps.accounts.serializers import StrictSerializer
@@ -124,6 +126,8 @@ class MaterialUploadRequest(StrictSerializer):
     file = serializers.FileField(allow_empty_file=True)
     kind = serializers.ChoiceField(choices=["lecture", "umbrella"])
     title = serializers.CharField(max_length=200, allow_blank=True)
+    rights_confirmed = serializers.BooleanField(required=False)
+    rights_reference = serializers.CharField(required=False, allow_blank=True, max_length=1000)
     revision_of = serializers.CharField(
         required=False, allow_blank=True, allow_null=True, default=None
     )
@@ -139,6 +143,10 @@ class MaterialUploadRequest(StrictSerializer):
     session_type = serializers.ChoiceField(choices=SESSION_TYPES, required=False)
 
     def validate(self, data):
+        if os.environ.get("NOTCH_REQUIRE_MATERIAL_REVIEW") != "1" and (
+            "rights_confirmed" in self.initial_data or "rights_reference" in self.initial_data
+        ):
+            raise serializers.ValidationError("Rights fields require controlled material review mode.")
         if data["kind"] == "umbrella" and data.get("lecture_number") is not None:
             raise serializers.ValidationError(
                 {"lecture_number": ["Only lectures have a lecture number."]}

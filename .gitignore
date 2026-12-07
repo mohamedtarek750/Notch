@@ -25,3 +25,18 @@ graphify-out/
 # real course materials for manual testing (never committed)
 test-materials/*
 !test-materials/README.txt
+
+# Interactive teacher local verification (preserved on disk)
+node_modules/
+.next*/
+*.tsbuildinfo
+.pytest_cache/
+.ruff_cache/
+.env.*
+!.env.example
+*.log
+/var/
+/handoff-output/
+/postgres-logs/
+*.dpapi
+*.credential.xml

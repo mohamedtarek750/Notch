@@ -106,9 +106,10 @@ ALLOWED = {
         "T-07 tests that connect as the engine role and prove which statements it is refused",
     ),
     "jobs/tests/test_engine_kinds.py": (
-        counts(0, 4, 15),
+        counts(0, 5, 16),
         "T-07 D34 end-to-end tests: seed material/evidence/exam/record rows, quarantine and re-approve evidence, clean up, "
-        "read page status after the automatic approval; tutor-consent check reads through the engine role's own cursor",
+        "read page status after the automatic approval; tutor-consent check reads through the engine role's own cursor; "
+        "staged-review import test reads evidence_chunks status (read-only SELECT)",
     ),
     "learning/tests/test_d43_events.py": (
         counts(0, 4, 4),

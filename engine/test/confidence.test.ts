@@ -1,10 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readConfidenceScores, scoreConcepts } from "../src/confidence";
+import { readConfidenceScores, scoreConcepts, shouldRetryConfidence } from "../src/confidence";
 import { SourceError } from "../src/reference";
 
 const concept = (id: string, evidenceIds = ["p1"]) => ({ id, label: { en: id, ar: "مفهوم" }, evidenceIds });
 const source = { id: "p1", page: 4, section: null, text: "The source page explains these concepts." };
+
+test("controlled Gemini confidence scoring does not automatically retry", () => {
+  const provider = process.env.LLM_PROVIDER;
+  const guard = process.env.NOTCH_GEMINI_SINGLE_ATTEMPT;
+  try {
+    process.env.LLM_PROVIDER = "gemini";
+    process.env.NOTCH_GEMINI_SINGLE_ATTEMPT = "1";
+    assert.equal(shouldRetryConfidence(true, 1), false);
+    delete process.env.NOTCH_GEMINI_SINGLE_ATTEMPT;
+    assert.equal(shouldRetryConfidence(true, 1), true);
+  } finally {
+    if (provider === undefined) delete process.env.LLM_PROVIDER;
+    else process.env.LLM_PROVIDER = provider;
+    if (guard === undefined) delete process.env.NOTCH_GEMINI_SINGLE_ATTEMPT;
+    else process.env.NOTCH_GEMINI_SINGLE_ATTEMPT = guard;
+  }
+});
 
 test("accepts one integer score per concept, including the boundaries", () => {
   const scores = [{ id: "a", score: 0 }, { id: "b", score: 100 }];

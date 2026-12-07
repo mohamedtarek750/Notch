@@ -21,6 +21,7 @@ from .api import (
 from .continuity import PositionView, SessionSummaryView
 from .dashboard import LearningActivityView, LearningHistoryView, LearningOverviewView
 from .diagnosis import DiagnosisActionView, DiagnosisView
+from .teaching import TeachingActionView, TeachingSessionView
 from .learning_page import (
     ExplanationView,
     LectureDocumentView,
@@ -51,6 +52,8 @@ urlpatterns = [
     path("courses/<str:course_id>/attempts", AttemptView.as_view(), name="learning-attempt"),
     path("courses/<str:course_id>/hints", HintView.as_view(), name="learning-hint"),
     path("courses/<str:course_id>/learning/structure", StructureView.as_view(), name="learning-structure"),
+    path("courses/<str:course_id>/learning/teaching", TeachingSessionView.as_view(), name="learning-teaching"),
+    path("courses/<str:course_id>/learning/teaching/<uuid:session_id>/actions", TeachingActionView.as_view(), name="learning-teaching-action"),
     path("courses/<str:course_id>/lectures/<str:key>/document", LectureDocumentView.as_view(), name="learning-lecture-document"),
     path("courses/<str:course_id>/learning/readiness", ReadinessView.as_view(), name="learning-readiness"),
     path("courses/<str:course_id>/learning/next", NextView.as_view(), name="learning-next"),

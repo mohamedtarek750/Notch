@@ -3,7 +3,7 @@
 // `--once` processes every ready job and exits (tests, cron); otherwise it runs until stopped.
 import { installDatabase } from "./database";
 import { createModelClient, useEverywhere } from "./model";
-import { runForever, runReady } from "./worker";
+import { runControlledOnce, runForever, runReady } from "./worker";
 
 const url = process.env.ENGINE_DATABASE_URL;
 if (!url) throw new Error("ENGINE_DATABASE_URL is required");
@@ -12,7 +12,14 @@ const model = createModelClient();
 useEverywhere(model);
 const worker = { sql, tenantId: process.env.NOTCH_TENANT_ID || "notch", model };
 
-if (process.argv.includes("--once")) {
+if (process.env.NOTCH_CONTROLLED_BUDGET_FILE && !process.argv.includes("--controlled-once"))
+  throw new Error("controlled_budget_requires_controlled_once");
+
+if (process.argv.includes("--controlled-once")) {
+  await runControlledOnce(worker);
+  console.log("engine: one controlled step processed");
+  await sql.end();
+} else if (process.argv.includes("--once")) {
   const count = await runReady(worker);
   console.log(`engine: ${count} job(s) processed`);
   await sql.end();

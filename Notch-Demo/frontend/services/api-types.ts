@@ -1,4 +1,9 @@
 /** Student API shapes from docs/backend/openapi.yaml. */
+import type {
+  ComposableTeachingCanvas as ConnectedTeachingCanvas,
+  TeachingPrimitive as ConnectedTeachingPrimitive,
+} from "./teaching-canvas-core";
+
 export type Bilingual = { ar: string; en: string };
 export type Role = "student" | "instructor" | "advisor";
 export type Me = {
@@ -140,6 +145,26 @@ export type TutorAnswer = {
   answer?: { text?: string; locale?: "ar" | "en"; sections?: ExplanationSection[] };
   citations?: string[];
   refused?: { reason: "out_of_scope" | "injection" | "exam_protected" | "no_evidence" } | null;
+};
+/** Version 1 non-scored teaching canvas. All text nodes cite the current authorized release. */
+export type TeachingCanvas = { kind: "cited_step_flow"; version: 1; nodes: {
+  id: string; kind: ExplanationSectionKind; text: string; evidence_ids: string[];
+}[]; edges: [number, number][] };
+export type TeachingPrimitive = ConnectedTeachingPrimitive;
+export type ComposableTeachingCanvas = ConnectedTeachingCanvas;
+export type TeachingStrategy = "direct" | "step_by_step" | "worked_example" | "inquiry" | "predict_explain" | "experiment" | "socratic";
+export type TeachingNextAction = "explain" | "ask" | "investigate" | "reflect";
+export type TeachingResponseInterpretation = "not_assessed" | "understood" | "partially_understood" | "possible_misconception" | "unclear";
+export type TeachingSession = {
+  id: string; course_id: string; release_id: string; concept_id: string; objective_id: string;
+  plan: { kind: ExplanationSectionKind | TeachingPrimitive["kind"]; id: string }[];
+  turns: { role: "teacher" | "student" | "system"; kind: string; text: string; citations?: string[]; sections?: ExplanationSection[];
+    strategy?: TeachingStrategy; next_action?: TeachingNextAction; response_interpretation?: TeachingResponseInterpretation }[];
+  canvas: TeachingCanvas | ComposableTeachingCanvas | Record<string, never>; focus_index: number;
+  strategy: "default" | TeachingStrategy;
+  presentation_locale?: "ar" | "en"; presentation_detail?: TutorDetail; pending_question?: string;
+  next_action?: TeachingNextAction | null;
+  waiting: boolean; updated_at: string; check_recommended: boolean;
 };
 export type JobStatus = "queued" | "processing" | "completed" | "failed" | "cancelled";
 export type Job = { id: string; kind: string; status: JobStatus; result?: Record<string, unknown> | null; error_code?: string | null; created_at?: string; completed_at?: string | null };

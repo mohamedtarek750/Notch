@@ -330,6 +330,22 @@ def test_material_import_then_slide_ocr_of_the_sparse_page(course, tmp_path):
         assert c.fetchone() == ("approved",)
 
 
+def test_controlled_import_keeps_evidence_pending_for_instructor_review(course, tmp_path, monkeypatch):
+    monkeypatch.setenv("NOTCH_REQUIRE_MATERIAL_REVIEW", "1")
+    pdf = synthetic_pdf([LONG_PAGE])
+    job = finished(upload(tmp_path, pdf), upload_dir=tmp_path)
+    assert job.status == "completed", job.error_message
+    version_id = service.job_result(job)["material_version_id"]
+    with tenant_context():
+        version = RefMaterialVersion.objects.get(id=version_id)
+        assert version.status == "pending"
+        assert version.rights["sendToModel"] is False
+        assert version.rights["displayExcerpt"] is False
+    with tenant_context(), connection.cursor() as cursor:
+        cursor.execute("SELECT status FROM evidence_chunks WHERE tenant_id='notch' AND version_id=%s", [version_id])
+        assert cursor.fetchall() == [("pending",)]
+
+
 def test_reuploading_a_lecture_whose_stored_file_is_gone_relinks_it(course, tmp_path):
     pdf = synthetic_pdf([LONG_PAGE])
     first = finished(upload(tmp_path, pdf), upload_dir=tmp_path)
