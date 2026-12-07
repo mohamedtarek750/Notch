@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { errors, load } from "../src/schemas";
 import { structuredSchema } from "../src/tutor-sections";
 import {
-  ACTIONS, CANVAS_SCHEMA, STRATEGIES, applyCanvasInteraction, attachTeaching, teachingSchema, validateTeaching,
+  ACTIONS, CANVAS_SCHEMA, SIMPLE_CANVAS_SCHEMA, STRATEGIES, applyCanvasInteraction, attachTeaching, relaxSchema,
+  teachingSchema, validateTeaching,
 } from "../src/teaching-canvas";
 
 const AUTHORIZED = new Set(["e1"]);
@@ -174,4 +175,28 @@ test("connected canvas rejects invalid bindings, cycles, and unsafe arithmetic",
       { x: [{ op: "variable", id: "x" }], y: [{ op: "constant", value: 1 }, { op: "constant", value: 0 }, { op: "divide" }] },
     ] },
   ] } }), AUTHORIZED), null);
+});
+
+test("the generation schema drops provider-heavy bounds, which validateTeaching still enforces", () => {
+  const relaxed = relaxSchema({ type: "object", properties: { minimum: { type: "string", maxLength: 3, pattern: "^a" } },
+    required: ["minimum"], minItems: 1 }) as Record<string, unknown>;
+  assert.deepEqual(relaxed, { type: "object", properties: { minimum: { type: "string" } }, required: ["minimum"] });
+  const text = JSON.stringify(teachingSchema(structuredSchema(baseSchema)));
+  for (const keyword of ["maxLength", "minLength", "maxItems", "minItems", "pattern", "\"minimum\"", "\"maximum\""]) {
+    assert.ok(!text.includes(keyword), keyword);
+  }
+  assert.equal(validateTeaching(teaching({ informalQuestion: "?".repeat(501) }), AUTHORIZED), null);
+});
+
+test("the simple teaching schema accepts separate primitives and the same output still validates", () => {
+  const simple = teachingSchema(structuredSchema(baseSchema), "simple");
+  assert.deepEqual(simple.required, ["answer", "sections", "teaching"]);
+  assert.deepEqual(errors(canvas, SIMPLE_CANVAS_SCHEMA), []);
+  assert.deepEqual(errors({
+    answer: "Grounded explanation",
+    sections: [{ kind: "step", text: "A step", evidenceIds: ["e1"] }],
+    teaching: teaching(),
+  }, simple), []);
+  assert.ok(errors({ ...canvas, version: 1 }, SIMPLE_CANVAS_SCHEMA).length > 0);
+  assert.ok(JSON.stringify(simple).length < JSON.stringify(teachingSchema(structuredSchema(baseSchema))).length);
 });

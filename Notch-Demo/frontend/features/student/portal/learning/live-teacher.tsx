@@ -163,6 +163,10 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
             <p className="mt-1 whitespace-pre-line text-muted-foreground">{turn.text}</p>
           </li>)}</ol>
         </details>}
+        {!session.waiting && teacherTurns.length === 0 && <div className="space-y-3 rounded-xl border bg-card p-4">
+          <p role="alert" className="text-sm">{t("The teacher could not prepare this segment. Your session is saved, so you can try again.", "تعذّر على المدرّس تحضير هذا الجزء. جلستك محفوظة، ويمكنك المحاولة مرة أخرى.")}</p>
+          <Button size="sm" disabled={busy || disabled} onClick={() => void act("continue")}>{t("Try again", "حاول مرة أخرى")}<ArrowRight aria-hidden="true" /></Button>
+        </div>}
         {teacherTurns.length > 0 && <>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" disabled={busy || disabled} onClick={() => void act("continue")}>{t("Next teaching segment", "جزء التدريس التالي")}<ArrowRight aria-hidden="true" /></Button>
