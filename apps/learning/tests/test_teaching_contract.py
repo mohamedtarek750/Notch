@@ -154,13 +154,19 @@ def test_next_teaching_request_restores_preferences_strategy_question_and_canvas
     payload = {"release_id": "release-1", "concept_id": "concept-1"}
     job = SimpleNamespace(pk="job-1")
 
+    concept = SimpleNamespace(id="concept-1", label=SimpleNamespace(en="Linear functions", ar="الدوال الخطية"))
+
     with patch("apps.learning.teaching.official_tutor_payload", return_value=payload) as build_payload, \
+            patch("apps.learning.teaching.official_target", return_value=("release-1", concept)), \
             patch("apps.learning.teaching.enqueue", return_value=job) as enqueue_job:
         issue(SimpleNamespace(ref_user_id="student-1"), session, "Continue this lesson.", "continue")
 
     args = build_payload.call_args
     assert args.kwargs == {"locale": "ar", "style": "analogy", "detail": "detailed"}
     prompt = args.args[3]
+    # A generic "continue" still names the objective, so the engine's course-scope check and retrieval find it.
+    assert "Current teaching request: Released learning objective: Linear functions.\n" in prompt
+    assert len(prompt) <= 2000
     assert "Current strategy: experiment" in prompt
     assert "What changes when the input increases?" in prompt
     assert '"points":[[0,0],[5,10]]' in prompt
