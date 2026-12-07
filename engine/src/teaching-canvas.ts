@@ -236,7 +236,7 @@ function resolveVariables(variables: Variable[], primitives: Record<string, unkn
     const variable = byId.get(id);
     if (!variable || resolving.has(id)) return null;
     resolving.add(id);
-    let value: Value | null = variable.kind === "derived"
+    const value: Value | null = variable.kind === "derived"
       ? evaluateExpression(variable.expression, resolve)
       : number(variable.value) ? variable.value : null;
     resolving.delete(id);
