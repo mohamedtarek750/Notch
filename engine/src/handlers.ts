@@ -249,12 +249,14 @@ const tutorAnswer: Handler = async (job, { tenantId, model }) => {
   const teaching = p.teaching === true && Boolean(officialEvidence);
   const structured = (p.structured === true || teaching) && Boolean(officialEvidence);
   const responseSchema = structuredSchema(ANSWER_SCHEMA);
-  const response = await authorizedModel.generate({
+  // The provider may refuse a schema as too complex to serve (a 400, before any generation). Teaching then
+  // steps down: connected canvas, separate primitives, and finally the cited sections without a canvas.
+  const schemas = teaching
+    ? [teachingSchema(responseSchema, "connected"), teachingSchema(responseSchema, "simple"), responseSchema]
+    : [structured ? responseSchema : ANSWER_SCHEMA];
+  const request = {
     operation: "tutor",
     system: SYSTEM_POLICY,
-    schema: teaching
-      ? teachingSchema(responseSchema)
-      : structured ? responseSchema : ANSWER_SCHEMA,
     payload: {
       language: p.locale,
       style: tutorStyle(p.style, p.preferences.presentation),
@@ -278,7 +280,21 @@ const tutorAnswer: Handler = async (job, { tenantId, model }) => {
         : undefined,
       authorizedEvidence: evidence.map((e) => ({ id: e.id, source: e.source_key, page: e.page, section: e.section, text: e.text_content })),
     },
-  });
+  };
+  let response: Awaited<ReturnType<typeof authorizedModel.generate>> | undefined;
+  let level = 0;
+  for (; level < schemas.length; level++) {
+    try {
+      response = await authorizedModel.generate({ ...request, schema: schemas[level] });
+      break;
+    } catch (error) {
+      const refused = error instanceof SourceError && error.code === "provider_rejected";
+      if (!refused || level === schemas.length - 1) throw error;
+      console.warn(`tutor output schema level ${level} refused by the provider; trying a simpler one`);
+    }
+  }
+  if (!response) throw new SourceError("provider_unavailable", 503);
+  const withTeaching = teaching && level < 2;
   const valid = validateAnswer(response.value, evidence);
   await saveTrace(ctx, { ...base, generatedAt, outcome: valid?.disposition ?? "invalid_output", tokens: response.tokens });
   if (!valid) throw new SourceError("invalid_output", 502);
@@ -292,7 +308,7 @@ const tutorAnswer: Handler = async (job, { tenantId, model }) => {
     locale: p.locale === "en" ? "en" : "ar",
     ...(sections ? { sections: sections.map((s) => ({ kind: s.kind, text: s.text, evidence_ids: s.evidenceIds })) } : {}),
   };
-  const teachingOutput = teaching
+  const teachingOutput = withTeaching
     ? attachTeaching(answerBody, (response.value as { teaching?: unknown } | null)?.teaching,
       new Set(evidence.map((e) => e.id)))
     : { answer: answerBody, citations: [] };

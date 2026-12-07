@@ -470,13 +470,51 @@ export function applyCanvasInteraction(raw: unknown, componentId: string, value:
   return values ? evaluateBindings(updated, values) as ComposableTeachingCanvas : null;
 }
 
-export function teachingSchema<T extends { properties: Record<string, unknown>; required: string[] }>(base: T): T {
-  return { ...base, properties: { ...base.properties, teaching: strictObject({
+// Keywords the model provider counts as serving states. The model is shown the shape only; every bound
+// is still enforced on its output by validateTeaching/validateCanvas, so relaxing them loosens nothing.
+const RELAXED_KEYWORDS = new Set(["minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems", "pattern"]);
+
+/** A copy of `schema` without length, count, range and pattern keywords (property names are kept). */
+export function relaxSchema(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(relaxSchema);
+  if (!record(schema)) return schema;
+  return Object.fromEntries(Object.entries(schema)
+    .filter(([key]) => !RELAXED_KEYWORDS.has(key))
+    .map(([key, value]) => [key, key === "properties" && record(value)
+      ? Object.fromEntries(Object.entries(value).map(([name, child]) => [name, relaxSchema(child)]))
+      : relaxSchema(value)]));
+}
+
+const plainCell = { anyOf: [{ type: "string" }, { type: "number" }] };
+const plainRows = { type: "array", items: { type: "array", items: plainCell } };
+/** Separate primitives without shared variables or bindings: the fallback when the connected canvas is refused. */
+export const SIMPLE_CANVAS_SCHEMA = strictObject({
+  kind: { const: "composable" }, version: { const: 2 }, active: { type: "integer" },
+  primitives: { type: "array", items: { anyOf: [
+    primitive("expression", { expression: { type: "string" } }, ["expression"]),
+    primitive("plot", { points: { type: "array", items: { type: "array", items: { type: "number" } } } }, ["points"]),
+    primitive("graph", {
+      nodes: { type: "array", items: { type: "string" } },
+      edges: { type: "array", items: { type: "array", items: { type: "integer" } } },
+    }, ["nodes", "edges"]),
+    primitive("array", { values: { type: "array", items: plainCell } }, ["values"]),
+    primitive("table", { rows: plainRows }, ["rows"]),
+    primitive("matrix", { rows: plainRows }, ["rows"]),
+    primitive("slider", { min: { type: "number" }, max: { type: "number" }, step: { type: "number" }, value: { type: "number" } },
+      ["min", "max", "step", "value"]),
+  ] } },
+}, ["kind", "version", "active", "primitives"]);
+
+/** Teaching output schema for the model. `connected` allows shared variables and bindings; `simple` does not. */
+export function teachingSchema<T extends { properties: Record<string, unknown>; required: string[] }>(
+  base: T, level: "connected" | "simple" = "connected",
+): T {
+  return relaxSchema({ ...base, properties: { ...base.properties, teaching: strictObject({
     strategy: { type: "string", enum: [...STRATEGIES] }, nextAction: { type: "string", enum: [...ACTIONS] },
     informalQuestion: { type: "string", maxLength: 500 },
     responseInterpretation: { type: "string", enum: [...RESPONSE_INTERPRETATIONS] },
-    canvas: { anyOf: [{ type: "null" }, CANVAS_SCHEMA] },
-  }) }, required: [...base.required, "teaching"] };
+    canvas: { anyOf: [{ type: "null" }, level === "connected" ? CANVAS_SCHEMA : SIMPLE_CANVAS_SCHEMA] },
+  }) }, required: [...base.required, "teaching"] }) as T;
 }
 
 export function attachTeaching<T extends Record<string, unknown>>(
