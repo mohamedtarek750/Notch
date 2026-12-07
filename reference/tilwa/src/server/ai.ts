@@ -92,8 +92,12 @@ export function geminiGenerationAttempts(input: ModelRequest, modelId: string, q
           { level: ThinkingLevel.LOW, wait: 1000 },
           { level: ThinkingLevel.LOW, wait: 8000 },
         ];
-  const fallbackModel = !controlled && input.operation === "generate" && modelId !== questionModelId
-    ? modelId : undefined;
+  // Demand spikes hit one model at a time, so drafting and tutoring each fall back to the other configured
+  // model. A student waiting on the tutor would otherwise wait out every job retry and still get nothing.
+  const primary = input.operation === "generate" ? questionModelId : modelId;
+  const other = input.operation === "generate" ? modelId : questionModelId;
+  const fallbackModel = !controlled && (input.operation === "generate" || input.operation === "tutor") && primary !== other
+    ? other : undefined;
   return { plan, fallbackModel };
 }
 

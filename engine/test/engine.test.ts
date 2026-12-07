@@ -69,6 +69,13 @@ test("controlled Gemini mode allows one request and no model fallback", () => {
     );
     assert.ok(ordinary.plan.length > 1);
     assert.equal(ordinary.fallbackModel, "gemini-3.5-flash-lite");
+    const tutor = (model: string, question: string) => geminiGenerationAttempts(
+      { operation: "tutor", system: "", schema: {}, payload: {} }, model, question).fallbackModel;
+    assert.equal(tutor("gemini-3.5-flash-lite", "gemini-3.5-flash"), "gemini-3.5-flash");
+    assert.equal(tutor("gemini-3.5-flash-lite", "gemini-3.5-flash-lite"), undefined);
+    assert.equal(geminiGenerationAttempts(
+      { operation: "propose", system: "", schema: {}, payload: {} }, "gemini-3.5-flash-lite", "gemini-3.5-flash",
+    ).fallbackModel, undefined);
   } finally {
     if (previous === undefined) delete process.env.NOTCH_GEMINI_SINGLE_ATTEMPT;
     else process.env.NOTCH_GEMINI_SINGLE_ATTEMPT = previous;

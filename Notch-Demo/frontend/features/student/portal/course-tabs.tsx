@@ -61,8 +61,11 @@ export function Distribution({ bands }: { bands: BandCounts }) {
   const { t } = useStudent();
   return <dl className="space-y-2">{(Object.keys(labels) as EvidenceBand[]).map(b => <div key={b} className="flex gap-2 text-sm"><dd className="w-10 rounded-lg border py-2 text-center tabular-nums">{bands[b]}</dd><dt className={`flex-1 rounded-lg px-3 py-2 ${colors[b]}`}>{t(labels[b])}</dt></div>)}</dl>;
 }
-export function CourseTabs({ courseId, section, courseName }: { courseId: string; section: string; courseName: string }) {
+export function CourseTabs({ courseId, section: routeSection, courseName }: { courseId: string; section: string; courseName: string }) {
   const { t, language, date } = useStudent();
+  // A tab click switches the tab inside the page and records the address in history, without a route request.
+  // A route request per click was slow on mobile and was seen returning the Overview page for another tab.
+  const [section, setSection] = useState(routeSection);
   const tab = section === "progress" || section === "path" ? "overview" : section === "lectures" || section === "labs" ? "materials" : section === "submissions" ? "assessments" : section;
   const [overview, setOverview] = useState<LearningOverview | null>(null);
   const [history, setHistory] = useState<LearningHistory | null>(null);
@@ -77,6 +80,15 @@ export function CourseTabs({ courseId, section, courseName }: { courseId: string
   const [detail, setDetail] = useState<StudentAssessment | null>(null);
   const [detailError, setDetailError] = useState(false);
   const base = `/student/courses/${encodeURIComponent(courseId)}`;
+  useEffect(() => {
+    // Back and forward between in-page tabs change only the address, so read the tab from it.
+    const sync = () => {
+      const [, student, courses, id, next] = window.location.pathname.split("/");
+      if (student === "student" && courses === "courses" && decodeURIComponent(id ?? "") === courseId) setSection(next || "progress");
+    };
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, [courseId]);
   const recommendationKey = `${courseId}:${retry}`;
   const recommendation = recommendationResult?.key === recommendationKey ? recommendationResult.value : { status: "loading" as const };
   useEffect(() => {
@@ -120,7 +132,13 @@ export function CourseTabs({ courseId, section, courseName }: { courseId: string
   const row = overview?.courses.find(c => c.course_id === courseId);
   const tabs = [["overview", t("Overview", "نظرة عامة")], ["materials", t("Materials", "المواد")], ["announcements", t("Announcements", "الإعلانات")], ["assessments", t("Assessments", "التقييمات")], ["grades", t("Grades", "الدرجات")]];
   return <div className="space-y-6">
-    <nav aria-label={t("Course navigation", "التنقل في المقرر")} className="flex flex-wrap gap-2 border-b">{tabs.map(([key, label]) => <Link key={key} href={`${base}/${key}`} aria-current={tab === key ? "page" : undefined} className={`border-b-2 px-4 py-3 text-sm font-medium ${tab === key ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{label}</Link>)}</nav>
+    <nav aria-label={t("Course navigation", "التنقل في المقرر")} className="flex flex-wrap gap-2 border-b">{tabs.map(([key, label]) => <Link key={key} href={`${base}/${key}`} onClick={event => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (key === tab) return;
+      setSection(key);
+      window.history.pushState(null, "", `${base}/${key}`);
+    }} aria-current={tab === key ? "page" : undefined} className={`border-b-2 px-4 py-3 text-sm font-medium ${tab === key ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{label}</Link>)}</nav>
     {failure && <div role="alert" className="rounded-xl border p-4">{t("This information could not be loaded.", "تعذر تحميل المعلومات.")} <Button variant="outline" onClick={() => setRetry(n => n + 1)}>{t("Retry", "إعادة المحاولة")}</Button></div>}
     {tab === "overview" && (overview ? <>
       {saved?.resume && <ResumeAction resume={saved.resume} t={t} text={value => value[language]} />}
