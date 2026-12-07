@@ -272,7 +272,7 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
 
       <div className={styles.learning}>
         <div className={styles.learningBar}>
-          <span>{t("Learning", "التعلّم")} / {name}</span>
+          <span className="sr-only">{t("Learning", "التعلّم")} / {name}</span>
           <button type="button" aria-expanded={settings} onClick={() => setSettings(!settings)}>{t("Personalize", "تخصيص")}</button>
         </div>
         {settings && <div className={styles.popover} role="dialog" aria-label={t("Personalize", "تخصيص")}>
@@ -303,7 +303,7 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
             <PanelStatus loading={structure.loading || courseNext.loading} error={structure.error ?? courseNext.error} onRetry={structure.error ? structure.retry : courseNext.retry} empty={!!structure.data}
               emptyText={index.size ? tp(UI.chooseConcept) : t("No learning concepts are available here yet.", "لا توجد مفاهيم تعلم متاحة هنا بعد.")} />
           </> : <>
-            <p className={styles.eyebrow}><bdi>{course.code}</bdi> · {lectureTitle}{at >= 0 && <> · {t(`Step ${at + 1} of ${steps.length}`, `الخطوة ${at + 1} من ${steps.length}`)}</>}</p>
+            <p className={styles.eyebrow}><bdi>{course.code}</bdi>{at >= 0 && <> · {t(`Step ${at + 1} of ${steps.length}`, `الخطوة ${at + 1} من ${steps.length}`)}</>}</p>
             <h1 id="concept-title">{name}</h1>
             <p className={styles.lead}>
               {entry?.parent ? <>{t("Part of", "جزء من")} <button type="button" onClick={() => select(entry.parent!.concept_id)}><bdi dir="ltr">{entry.parent.label.en}</bdi></button>{otherParents.length ? <> · {tp(UI.alsoPartOf)}: {otherParents.map((parent, i) => <span key={parent.concept_id}>{i > 0 && ", "}<button type="button" onClick={() => select(parent.concept_id)}><bdi dir="ltr">{parent.label.en}</bdi></button></span>)}</> : null}</>

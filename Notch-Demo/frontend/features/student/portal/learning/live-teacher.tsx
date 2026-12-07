@@ -10,6 +10,7 @@ import { updateTeachingCanvas } from "@/services/teaching-canvas";
 import { SECTION_TITLES } from "./explanation-sections";
 import { TeachingPrimitives } from "./teaching-primitives";
 import { useLearningSession } from "./session";
+import styles from "./learning-page.module.css";
 
 const STRATEGY_LABELS: Record<TeachingStrategy, [string, string]> = {
   direct: ["Direct explanation", "شرح مباشر"],
@@ -130,12 +131,12 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
   const teacherTurns = session?.turns.filter(turn => turn.role === "teacher") ?? [];
   const lastTurn = teacherTurns.at(-1);
   const interrupted = session?.turns.at(-1)?.kind === "ask";
-  return <Card as="section" aria-label={t("Interactive teacher", "المدرّس التفاعلي")} className="overflow-hidden border-violet-500/30 bg-gradient-to-b from-violet-500/[.08] to-transparent p-0">
+  return <Card as="section" aria-label={t("Interactive teacher", "المدرّس التفاعلي")} className={`${styles.teacher} overflow-hidden p-0`}>
     <div className="border-b border-violet-500/20 px-5 py-5 sm:px-7">
-      <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[.18em] text-violet-400"><Sparkles size={16} aria-hidden="true" />{t("Collaborative learning canvas", "مساحة التعلم التفاعلي")}</p>
-      <h2 className="text-2xl font-semibold">{t("Learn with NOTCH Teacher", "تعلّم مع مدرّس نوتش")}</h2>
+      <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[.18em] text-violet-400"><Sparkles size={16} aria-hidden="true" />{t("NOTCH Teacher", "مدرّس نوتش")}</p>
+      <h2 className="sr-only">{t("Learn with NOTCH Teacher", "تعلّم مع مدرّس نوتش")}</h2>
       {process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_INTERACTIVE_TEACHER_PREVIEW === "1" && <p className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300">Development preview · scripted teaching content, not live AI</p>}
-      <p className="mt-2 text-sm text-muted-foreground">{t("Explore a grounded teaching sequence. Your responses here are informal and do not change mastery.", "استكشف شرحاً يستند إلى المقرر. إجاباتك هنا غير رسمية ولا تغيّر مستوى الإتقان.")}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{t("Grounded teaching · informal responses do not change mastery.", "تدريس مستند إلى المقرر · الإجابات غير الرسمية لا تغيّر الإتقان.")}</p>
     </div>
     <div className="space-y-5 p-5 sm:p-7">
       {loading && <p role="status" className="text-muted-foreground">{t("Loading your teaching session…", "جار تحميل جلسة التدريس…")}</p>}
@@ -143,19 +144,19 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
       {!loading && !session && <div className="space-y-3"><p>{t("The teacher will begin with this released course objective and guide you through its ideas.", "سيبدأ المدرّس بهذا الهدف المنشور في المقرر ويرشدك خلال أفكاره.")}</p>
         <Button disabled={busy || disabled} onClick={() => void start()}><Sparkles aria-hidden="true" />{t("Start teaching", "ابدأ التدريس")}</Button></div>}
       {session && <>
-        <p className="text-sm text-muted-foreground">{t("Current objective", "الهدف الحالي")}: <strong className="text-foreground">{text(concept.label)}</strong></p>
+        <p className="sr-only">{t("Current objective", "الهدف الحالي")}: <strong className="text-foreground">{text(concept.label)}</strong></p>
         {session.waiting && <p role="status" className="rounded-xl border border-violet-500/30 bg-violet-500/10 p-3 text-sm">{t("The teacher is preparing a grounded segment…", "المدرّس يحضّر جزءاً يستند إلى المقرر…")}</p>}
         {canvas && stepFlow(canvas, session.focus_index, index => { void act("focus", undefined, index); }, busy || !!disabled, t)}
-        {session.pending_question && <p className="rounded-lg border border-violet-500/30 bg-violet-500/10 p-3 text-sm">{t("Open teaching question", "سؤال التدريس المفتوح")}: {session.pending_question}</p>}
-        {displayedComposableCanvas && <TeachingPrimitives canvas={displayedComposableCanvas} disabled={busy || !!disabled}
-          onSlider={previewInteraction} onCommit={(id, value) => void interact(id, value)} />}
-        {lastTurn && <div className="space-y-2 rounded-xl border bg-card p-4"><h3 className="font-semibold">{t("Teacher", "المدرّس")}</h3>
+        {lastTurn && <div className={`${styles.teacherExplanation} space-y-2`}><h3 className="sr-only">{t("Teacher", "المدرّس")}</h3>
           {lastTurn.strategy && <p className="text-xs text-muted-foreground">
             {t("Approach", "الأسلوب")}: {t(...STRATEGY_LABELS[lastTurn.strategy])}
             {lastTurn.next_action && <> · {t("Next", "التالي")}: {t(...ACTION_LABELS[lastTurn.next_action])}</>}
           </p>}
           <p className="whitespace-pre-line text-sm leading-relaxed">{lastTurn.text}</p>
           {!!lastTurn.citations?.length && <p className="text-xs text-muted-foreground">{t("Course sources", "مصادر المقرر")}: {lastTurn.citations.join(", ")}</p>}</div>}
+        {session.pending_question && <p className={styles.teachingQuestion}>{t("Open teaching question", "سؤال التدريس المفتوح")}: {session.pending_question}</p>}
+        {displayedComposableCanvas && <TeachingPrimitives canvas={displayedComposableCanvas} disabled={busy || !!disabled}
+          onSlider={previewInteraction} onCommit={(id, value) => void interact(id, value)} />}
         {session.turns.length > 1 && <details className="rounded-xl border bg-card p-4 text-sm">
           <summary className="cursor-pointer font-semibold">{t("Teaching conversation", "محادثة التدريس")} · {session.turns.length}</summary>
           <ol className="mt-3 space-y-3">{session.turns.map((turn, index) => <li key={`${index}:${turn.kind}`} className="border-t pt-2">
@@ -165,7 +166,7 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
         </details>}
         {teacherTurns.length > 0 && <>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" disabled={busy || disabled} onClick={() => void act("continue")}>{t("Next teaching segment", "جزء التدريس التالي")}<ArrowRight aria-hidden="true" /></Button>
+            <Button size="sm" disabled={busy || disabled} onClick={() => void act("continue")}>{t("Next teaching segment", "جزء التدريس التالي")}<ArrowRight aria-hidden="true" /></Button>
             <Button variant="outline" size="sm" disabled={busy || disabled} onClick={() => { setInputMode("ask"); }}>{t("Interrupt with a question", "قاطع بسؤال")}</Button>
             {interrupted && <Button variant="outline" size="sm" disabled={busy || disabled} onClick={() => void act("return")}>{t("Return to objective", "العودة إلى الهدف")}</Button>}
           </div>
@@ -177,7 +178,7 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
           </form>
           {session.check_recommended && <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm">
             <span className="text-muted-foreground">{t("Ready to check your understanding? Only the separate formal check can produce eligible assessment evidence.", "هل أنت مستعد لاختبار فهمك؟ الاختبار الرسمي المنفصل وحده قد ينتج أدلة تقييم مؤهلة.")}</span>
-            <Button onClick={onCheck}>{t("Open understanding check", "افتح اختبار الفهم")}</Button>
+            <Button variant="outline" onClick={onCheck}>{t("Open understanding check", "افتح اختبار الفهم")}</Button>
           </div>}
         </>}
       </>}
