@@ -32,7 +32,7 @@ export function AppShell({ role, children, studentWorkspace = false, focused = f
           !focused && (collapsed ? "lg:ps-[var(--sidebar-collapsed)]" : "lg:ps-[var(--sidebar-width)]"),
         )}
       >
-        <Topbar role={role} studentWorkspace={studentWorkspace} />
+        <Topbar role={role} studentWorkspace={studentWorkspace} compactNavigation={focused} />
         <ContextStrip role={role} studentWorkspace={studentWorkspace} />
         <main id="main-content" tabIndex={-1} className={cn("mx-auto w-full min-w-0 flex-1 outline-none", focused ? "max-w-none px-3 pb-3 pt-3 sm:px-5" : "max-w-[var(--notch-grid-max)] px-[var(--notch-grid-margin)] pb-16 pt-6 sm:pt-8")}>
           <StorageNotice />

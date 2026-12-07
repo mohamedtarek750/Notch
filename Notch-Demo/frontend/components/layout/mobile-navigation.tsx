@@ -10,13 +10,13 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from 
 import type { Role } from "@/types";
 
 /** Mobile (<768px) navigation drawer. Radix Dialog provides focus trap, Escape and focus return. */
-export function MobileNavigation({ role }: { role: Role }) {
+export function MobileNavigation({ role, compact = false }: { role: Role; compact?: boolean }) {
   const { text, direction } = useShellCopy();
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="-ms-2 text-foreground md:hidden" aria-label={text("Open navigation")}>
+        <Button variant="ghost" size="icon" className={compact ? "-ms-2 text-foreground" : "-ms-2 text-foreground md:hidden"} aria-label={text("Open navigation")}>
           <Menu className="size-5" aria-hidden="true" />
         </Button>
       </SheetTrigger>
