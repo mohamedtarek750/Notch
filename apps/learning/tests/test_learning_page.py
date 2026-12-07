@@ -12,7 +12,12 @@ from rest_framework.test import APIClient
 from apps.accounts.models import Account, Learner
 from apps.core.middleware import tenant_context
 from apps.jobs.models import EngineJob
-from apps.learning.models import Delivery, InteractionEvent, MasterySnapshot, TeachingSession
+from apps.learning.models import (
+    Delivery,
+    InteractionEvent,
+    MasterySnapshot,
+    TeachingSession,
+)
 from apps.reference.models import (
     RefCourseAccess,
     RefEvidenceChunk,
@@ -114,6 +119,53 @@ def test_teaching_session_resumes_across_days_and_stays_learner_owned(student):
     own_lookup = other.get(endpoint, {"objective_id": TARGET})
     assert own_lookup.status_code == 200 and own_lookup.data["session"] is None
     assert other.post(f"{endpoint}/{session_id}/actions", {"action": "continue"}, format="json").status_code == 404
+
+
+def link_term(course_id, ends_on):
+    from datetime import date
+
+    from apps.administration.models import AcademicTerm, CourseTerm
+
+    with tenant_context():
+        term = AcademicTerm.objects.create(
+            tenant_id=settings.NOTCH_TENANT_ID, semester="spring", year=ends_on.year, code=f"spring-{ends_on.year}",
+            name_en="Spring", name_ar="الربيع", academic_year=f"{ends_on.year - 1}-{ends_on.year}",
+            starts_on=date(ends_on.year, 1, 1), ends_on=ends_on, status="completed")
+        CourseTerm.objects.update_or_create(tenant_id=settings.NOTCH_TENANT_ID, course_id=course_id, defaults={"term": term})
+
+
+def test_teaching_conversations_are_kept_for_the_academic_term_only(student):
+    from datetime import date
+
+    from django.core.management import call_command
+
+    from apps.learning.teaching import purge_ended_terms
+
+    endpoint = ROOT + "teaching"
+
+    def start():
+        response = student.post(endpoint, {"objective_id": TARGET, "locale": "en"}, format="json")
+        assert response.status_code == 201
+        return response.data["session"]["id"]
+
+    session_id = start()
+    # The term is still running on its last day: the conversation is kept.
+    link_term(COURSE, ends_on=date(2099, 6, 30))
+    assert purge_ended_terms(today=date(2099, 6, 30)) == 0
+    assert student.get(endpoint, {"objective_id": TARGET}).data["session"]["id"] == session_id
+    # The day after the term ends, it is deleted.
+    assert purge_ended_terms(today=date(2099, 7, 1)) == 1
+    assert not TeachingSession.objects.filter(pk=session_id).exists()
+    # The command run at server start deletes conversations of an ended term (outside any request).
+    start()
+    link_term(COURSE, ends_on=date(2000, 6, 30))
+    call_command("purge_teaching_sessions")
+    assert not TeachingSession.objects.exists()
+    # Between server starts, an ended term's conversation is deleted before it can be shown.
+    TeachingSession.objects.create(learner=learner_of(student), course_id=COURSE, release_id="release:12",
+                                   concept_id="T", objective_id=TARGET)
+    assert student.get(endpoint, {"objective_id": TARGET}).data["session"] is None
+    assert not TeachingSession.objects.exists()
 
 
 def answer_live(client, cid, sequence, option="a"):

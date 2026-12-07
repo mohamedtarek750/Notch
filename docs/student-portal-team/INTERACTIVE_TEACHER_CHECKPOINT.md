@@ -45,7 +45,7 @@ The frontend generic login message is not a diagnosis. Inspect the actual HTTP r
 
 ## Verification and release holds
 
-Unit and schema tests exercise deterministic behavior and stubbed providers, not real AI. Browser preview fixtures are scripted. Current test outcomes are recorded in the publication report. Database-backed login, authorized material processing, live model response quality, session resume after fresh authentication, and formal assessment evidence must still be verified against the isolated environment. Retention duration and production rollout remain subject to explicit approval.
+Unit and schema tests exercise deterministic behavior and stubbed providers, not real AI. Browser preview fixtures are scripted. Current test outcomes are recorded in the publication report. Database-backed login, authorized material processing, live model response quality, session resume after fresh authentication, and formal assessment evidence must still be verified against the isolated environment. The owner approved retention for the academic term (see the live handover) and production rollout on 2026-12-07.
 
 Local fixtures, uploads, logs, credentials, build caches and handoff artifacts are excluded and preserved. The unrelated `notch-student-portal-prototype/` directory is intentionally untracked and untouched. Historical handovers are retained to preserve decisions rather than deleted as duplicates.
 

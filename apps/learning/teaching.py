@@ -7,6 +7,7 @@ sections become versioned canvas nodes. No model output is executed as code or H
 
 import json
 
+from django.conf import settings
 from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
@@ -272,6 +273,31 @@ def recheck_sources(user, session):
             raise Http404
 
 
+def ended_term_courses(today=None):
+    """Course ids whose academic term ended before `today`."""
+    from apps.administration.models import CourseTerm
+
+    today = today or timezone.localdate()
+    # Academic terms are tenant rows under row-level security: outside a tenant context they read as empty.
+    with tenant_context():
+        return list(CourseTerm.objects.filter(tenant_id=settings.NOTCH_TENANT_ID, term__ends_on__lt=today)
+                    .values_list("course_id", flat=True))
+
+
+def purge_ended_terms(today=None, *, learner=None, course_id=None) -> int:
+    """Owner decision: a teaching conversation is kept for its course's academic term only.
+
+    Deletes every saved teaching session of a course whose term has ended. Runs at server start
+    (`purge_teaching_sessions`) and before a learner reads or starts a session, so an expired
+    conversation is never shown even between scheduled runs. Returns the number deleted."""
+    sessions = TeachingSession.objects.filter(course_id__in=ended_term_courses(today))
+    if learner is not None:
+        sessions = sessions.filter(learner=learner)
+    if course_id is not None:
+        sessions = sessions.filter(course_id=course_id)
+    return sessions.delete()[0]
+
+
 class TeachingSessionView(AccountAPIView):
     permission_classes = [IsCourseStudent]
 
@@ -280,6 +306,7 @@ class TeachingSessionView(AccountAPIView):
         data = parse(TeachingQuery, request.query_params)
         check_tutor_access(request.user, course_id)
         learner = active_learner(request.user, course_id)
+        purge_ended_terms(learner=learner, course_id=course_id)
         course = load_course(course_id, learner)
         state = course.state(course.concept(data["objective_id"]))
         session = TeachingSession.objects.select_for_update().filter(learner=learner, course_id=course_id,
@@ -295,6 +322,7 @@ class TeachingSessionView(AccountAPIView):
         data = parse(TeachingStart, request.data)
         check_tutor_access(request.user, course_id)
         learner = active_learner(request.user, course_id)
+        purge_ended_terms(learner=learner, course_id=course_id)
         course = load_course(course_id, learner)
         state = course.state(course.concept(data["objective_id"]))
         session, created = TeachingSession.objects.select_for_update().get_or_create(
