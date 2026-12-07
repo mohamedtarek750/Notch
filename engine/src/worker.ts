@@ -63,6 +63,33 @@ export async function runReady(w: Worker): Promise<number> {
   return count;
 }
 
+/** One manually supervised step. Never drain the shared queue in a controlled run. */
+export function controlledStage(): "academic" | "teaching" {
+  if (!process.env.NOTCH_CONTROLLED_BUDGET_FILE || process.env.NOTCH_GEMINI_SINGLE_ATTEMPT !== "1")
+    throw new Error("controlled_budget_configuration_required");
+  const stage = process.env.NOTCH_CONTROLLED_STAGE;
+  if (stage !== "academic" && stage !== "teaching") throw new Error("controlled_budget_configuration_required");
+  return stage;
+}
+
+export function controlledKinds(stage: "academic" | "teaching"): readonly Kind[] {
+  return stage === "teaching" ? INTERACTIVE_KINDS : kinds.filter(kind => kind !== "tutor_answer");
+}
+
+export async function runControlledOnce(w: Worker): Promise<void> {
+  const stage = controlledStage();
+  const job = await claim(w.sql, controlledKinds(stage));
+  if (job) return runJob(w, job);
+  if (stage === "teaching") return;
+  const course = await db.tenant(w.tenantId).query<{ course_id: string }>(
+    `SELECT course_id FROM km_build_jobs WHERE tenant_id=$1 AND status IN ('queued','processing')
+      AND next_attempt <= now() AND (lease_until IS NULL OR lease_until < now()) ORDER BY created_at LIMIT 1`,
+    [w.tenantId],
+  );
+  if (course.rows[0]) return drainCourse(w.tenantId, course.rows[0].course_id, 1);
+  await runConfidenceEvaluations(w.tenantId, w.model, 1);
+}
+
 /** Run every ready interactive job (tutor answers). Claims use SKIP LOCKED, so this lane and the
  * main loop never take the same job. */
 export async function runInteractive(w: Worker): Promise<number> {

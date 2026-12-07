@@ -41,7 +41,7 @@ def test_upload_role_matrix(actors, upload_settings, monkeypatch, role, expected
     response = client(actors.get(role)).post(
         ROOT + "courses/C1/materials", upload_data(), format="multipart"
     )
-    assert response.status_code == expected
+    assert response.status_code == expected, response.data
     if expected == 201:
         assert response.data["status"] == "processing"
         assert "job_id" not in response.data
@@ -67,6 +67,30 @@ def test_upload_stores_bytes_and_enqueues_hash_without_parsing(
     assert captured[0]["payload"]["sha256"] == hashlib.sha256(b"plain text").hexdigest()
     assert captured[0]["payload"]["size_bytes"] == 10
     assert files[0].name == captured[0]["payload"]["upload_id"]
+
+
+def test_controlled_upload_requires_explicit_rights_before_staging(
+    actors, upload_settings, monkeypatch
+):
+    monkeypatch.setenv("NOTCH_REQUIRE_MATERIAL_REVIEW", "1")
+    captured = []
+    monkeypatch.setattr(
+        "apps.staff.uploads.enqueue_material", lambda **kwargs: captured.append(kwargs)
+    )
+    denied = client(actors["reviewer"]).post(
+        ROOT + "courses/C1/materials", upload_data(), format="multipart"
+    )
+    assert denied.status_code == 400
+    assert captured == []
+    assert not list(upload_settings.iterdir())
+    allowed = client(actors["reviewer"]).post(
+        ROOT + "courses/C1/materials",
+        {**upload_data(), "rights_confirmed": "true", "rights_reference": "Instructor-approved local test source"},
+        format="multipart",
+    )
+    assert allowed.status_code == 201
+    assert captured[0]["payload"]["rights_confirmed"] is True
+    assert captured[0]["payload"]["rights_reference"] == "Instructor-approved local test source"
 
 
 @pytest.mark.parametrize(

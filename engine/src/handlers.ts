@@ -404,7 +404,8 @@ const slideOcr: Handler = async (job, { tenantId, model, used }) => {
       ).rows
     : [];
   // The new chunks are named while still pending, then approved with the rest of the revision.
-  if (run.transcribed) await autoPublishVersion(tenantId, run.versionId, job.requested_by);
+  if (run.transcribed && process.env.NOTCH_REQUIRE_MATERIAL_REVIEW !== "1")
+    await autoPublishVersion(tenantId, run.versionId, job.requested_by);
   return { tokens: used(), result: { pages, tokens: used() } };
 };
 
@@ -497,7 +498,8 @@ const materialImport: Handler = async (job, { tenantId }) => {
       ? await importCustomLecture(ctx, common)
       : await importUmbrella(ctx, { ...common, rightsConfirmed: p.rights_confirmed, rightsReference: p.rights_reference ?? "" });
   const scoped = db.tenant(tenantId);
-  await autoPublishVersion(tenantId, imported.id, job.requested_by);
+  if (process.env.NOTCH_REQUIRE_MATERIAL_REVIEW !== "1")
+    await autoPublishVersion(tenantId, imported.id, job.requested_by);
   // A duplicate keeps the earlier upload as its original file, unless that file is gone (for example storage
   // that did not survive a redeploy): then this upload, with the same content, becomes the original.
   if ((imported.duplicate || imported.deduplicated) && (await hasStoredOriginal(tenantId, imported.id, dir)))

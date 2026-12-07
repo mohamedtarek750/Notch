@@ -174,11 +174,12 @@ export async function changeJob(ctx: AuthContext, raw: unknown) {
     ).rows[0];
   });
 }
-export async function drainCourse(tenantId: string, courseId: string) {
+export async function drainCourse(tenantId: string, courseId: string, maxSteps = Infinity) {
   const sql = db.tenant(tenantId),
     scope = [tenantId, courseId],
     end = Date.now() + 160000;
-  while (Date.now() < end) {
+  let steps = 0;
+  while (Date.now() < end && steps++ < maxSteps) {
     const token = randomUUID();
     const job = await sql.transaction(async (tx) => {
       await tx.query(
@@ -247,7 +248,7 @@ export async function drainCourse(tenantId: string, courseId: string) {
         d.completedSteps = 1;
       }
     } catch (e) {
-      if (d.automatic && e instanceof Error && e.message === "rate_limited" && job.failures < 3) {
+      if (process.env.NOTCH_GEMINI_SINGLE_ATTEMPT !== "1" && d.automatic && e instanceof Error && e.message === "rate_limited" && job.failures < 3) {
         await sql.query(
           "UPDATE km_build_jobs SET status='queued',next_attempt=now()+interval '65 seconds',failures=failures+1,lease_until=NULL,lease_token=NULL,updated_at=now() WHERE tenant_id=$1 AND course_id=$2 AND id=$3 AND lease_token=$4 AND status='processing'",
           [...scope, job.id, token],

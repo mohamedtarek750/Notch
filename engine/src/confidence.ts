@@ -163,7 +163,7 @@ async function evaluate(tenantId: string, job: Evaluation, model: ModelClient) {
 }
 
 /** Persist successful batches across retries; the attempt number fences writes from old workers. */
-export async function runConfidenceEvaluations(tenantId: string, model: ModelClient) {
+export async function runConfidenceEvaluations(tenantId: string, model: ModelClient, maxJobs = Infinity) {
   const sql = db.tenant(tenantId);
   await sql.query(
     `UPDATE nb_concept_evaluation SET status=CASE WHEN attempt_number >= $2 THEN 'failed' ELSE 'queued' END,
@@ -171,7 +171,8 @@ export async function runConfidenceEvaluations(tenantId: string, model: ModelCli
       WHERE tenant_id=$1 AND status='processing' AND updated_at<now()-interval '10 minutes'`,
     [tenantId, MAX_ATTEMPTS],
   );
-  for (;;) {
+  let processed = 0;
+  while (processed++ < maxJobs) {
     const { rows: [job] } = await sql.query<Evaluation>(
       `WITH next AS (
         SELECT course_id, proposal_id FROM nb_concept_evaluation
