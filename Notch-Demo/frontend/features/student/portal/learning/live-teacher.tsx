@@ -65,6 +65,16 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
     return () => { active = false; };
   }, [courseId, objectiveId, language]);
 
+  // After 20 seconds of waiting, say why: the AI service is usually busy, and the job is retried on its own.
+  const waitKey = session?.waiting ? `${session.id}:${session.updated_at}` : null;
+  const [slowKey, setSlowKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (!waitKey) return;
+    const timer = setTimeout(() => setSlowKey(waitKey), 20000);
+    return () => clearTimeout(timer);
+  }, [waitKey]);
+  const slow = waitKey !== null && slowKey === waitKey;
+
   // Poll on a steady interval while a segment is being prepared. A poll that still reports "waiting"
   // changes nothing the effect depends on, so a one-shot timer would stop polling after the first check.
   useEffect(() => {
@@ -146,7 +156,8 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
         <Button disabled={busy || disabled} onClick={() => void start()}><Sparkles aria-hidden="true" />{t("Start teaching", "ابدأ التدريس")}</Button></div>}
       {session && <>
         <p className="text-sm text-muted-foreground">{t("Current objective", "الهدف الحالي")}: <strong className="text-foreground">{text(concept.label)}</strong></p>
-        {session.waiting && <p role="status" className="rounded-xl border border-violet-500/30 bg-violet-500/10 p-3 text-sm">{t("The teacher is preparing a grounded segment…", "المدرّس يحضّر جزءاً يستند إلى المقرر…")}</p>}
+        {session.waiting && <p role="status" className="rounded-xl border border-violet-500/30 bg-violet-500/10 p-3 text-sm">{t("The teacher is preparing a grounded segment…", "المدرّس يحضّر جزءاً يستند إلى المقرر…")}
+          {slow && <span className="mt-2 block text-muted-foreground">{t("This is taking longer than usual because the AI service is busy. NOTCH keeps trying for up to three minutes; your session is saved, so you can leave and come back.", "يستغرق هذا وقتاً أطول من المعتاد لأن خدمة الذكاء الاصطناعي مشغولة. تواصل نوتش المحاولة لمدة تصل إلى ثلاث دقائق، وجلستك محفوظة فيمكنك المغادرة والعودة.")}</span>}</p>}
         {canvas && stepFlow(canvas, session.focus_index, index => { void act("focus", undefined, index); }, busy || !!disabled, t)}
         {session.pending_question && <p className="rounded-lg border border-violet-500/30 bg-violet-500/10 p-3 text-sm">{t("Open teaching question", "سؤال التدريس المفتوح")}: {session.pending_question}</p>}
         {displayedComposableCanvas && <TeachingPrimitives canvas={displayedComposableCanvas} disabled={busy || !!disabled}
