@@ -30,7 +30,7 @@ Teaching strategy selection is flexible rather than a fixed lesson sequence. The
 
 ## Migration and retention hold
 
-`learning/0018_teaching_session.py` adds `nb_teaching_session` and extends the existing learner-erasure function. `learning/0019_teaching_presentation_style.py` adds the persisted presentation preference, separate from adaptive teaching strategy. The local `0020_teaching_session_continuity.py` adds the persisted locale, detail and pending informal question needed after resume. These migrations are **local only**; no migration was applied to a hosted or local database.
+`learning/0018_teaching_session.py` adds `nb_teaching_session` and extends the existing learner-erasure function. `learning/0019_teaching_presentation_style.py` adds the persisted presentation preference, separate from adaptive teaching strategy. The local `0020_teaching_session_continuity.py` adds the persisted locale, detail and pending informal question needed after resume. These migrations were applied to the hosted database on 2026-12-07 (PR #45, Railway log: `Applying learning.0018/0019/0020 ... OK`).
 
 The proposed native test setup uses a new PostgreSQL 18 cluster on localhost port 5548 and a new `notch_interactive_teacher` database. It remains deferred. Django connects as `${POSTGRES_USER}_app` (with `POSTGRES_USER=adaptive_user`, this is `adaptive_user_app`), while the engine needs a separate `notch_engine` role via `ENGINE_DATABASE_URL`. Creating only `adaptive_user` would not satisfy Django's role requirement. Create `notch_engine` before migrations so the jobs migration can grant its restricted table permissions; verify those grants after migration. Do not point either process at an existing or hosted database. No credentials are recorded here.
 
@@ -44,6 +44,28 @@ The proposed native test setup uses a new PostgreSQL 18 cluster on localhost por
 - Browser: the existing development preview remains scripted and visibly labeled; it is **not** live AI verification.
 - The Content PDF error in the preview is expected: `LectureDocument` loads the binary `/api/v1/.../document` URL directly, while the JSON preview adapter cannot intercept it and the preview has no API proxy. This does not prove a live PDF failure. The Next.js development overlay reports dynamic `generateMetadata` reading route params under Cache Components; the production build succeeds. Neither issue was changed in this slice.
 - A genuine authenticated journey with an authorized published concept, real model answer, strategy adaptation to student responses, interactive slider response, resume, and formal mastery evidence remains unverified. A new authorized local test database with migrations `0018`–`0020`, the current engine, and an approved test learner is required. Announce the model call before running it, per `AGENTS.md`.
+
+## Production rollout and live check (2026-12-07)
+
+The owner approved putting the interactive teacher on the live site for the professor's review. Four pull requests were merged to `main` and deployed to Railway (API, engine) and Vercel (`notcch.vercel.app`):
+
+| PR | Change |
+|----|--------|
+| #45 | Interactive teacher to production; teaching conversations kept for the academic term |
+| #46 | The provider refused the teaching output schema as too complex to serve (HTTP 400 before generation). Generation schemas now drop length, count, range and pattern bounds (still enforced by `validateTeaching` and the backend), and the tutor steps down: connected canvas → separate primitives → cited sections without a canvas. A "Try again" button appears when a segment could not be prepared. |
+| #47 | Generic follow-ups ("continue", "return", "try again") did not name the objective, so the engine's course-scope check refused them as `out_of_scope` before any model call. Every teaching request now starts with `Released learning objective: <label>.` |
+| #48 | The page stopped polling if the first poll still reported "waiting", so the student saw "preparing" until a reload. It now polls every 1.5 s while waiting. |
+
+Tests at merge: backend 1651 passed; engine 36 passed; frontend 153 passed with type checking and changed-file ESLint clean. The CI `checks` job fails only on the six lint errors already on `main`, in files these PRs do not touch.
+
+Live check with the demo student on CET351 Lecture 1, "Machine Learning" (screenshots in `interactive-teacher-screenshots/`):
+
+- Three real tutor jobs: one refused as out of scope before any model call (fixed by #47), then two completed segments (1601 and 1697 tokens, 2.5 s and 4.8 s). Both chose the Socratic strategy, cited the lecture evidence and asked one informal question that is not assessed.
+- After #48 the next segment appeared without a page reload; the mobile view resumes the saved session.
+- The provider still refuses the connected-canvas schema (level 0) on every request; the simpler schema (level 1) is accepted. The refused attempt generates nothing and adds a fraction of a second.
+- The model drew no canvas (no slider or graph) in either segment; that is its choice for this concept and is not guaranteed on any concept.
+
+Not verified live: the Arabic interface of the teacher, a student response to the informal question, a slider interaction, and a canvas drawn by the model.
 
 ## Local preview
 
