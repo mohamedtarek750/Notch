@@ -108,7 +108,7 @@ export function StudentPortalLayout({
           direction: language === "ar" ? "rtl" : "ltr",
         }}
       >
-        <AppShell role="student" studentWorkspace={live || !legacy} focused={pathname === "/student/personalized-learning" || pathname === "/student/courses/fixture-classification/lectures/sample"}>
+        <AppShell role="student" studentWorkspace={live || !legacy} focused={/^\/student\/courses\/[^/]+\/lectures\/[^/]+$/.test(pathname) || pathname === "/student/personalized-learning" || pathname === "/student/courses/fixture-classification/lectures/sample"}>
           {unavailable && (
             <p
               role="status"

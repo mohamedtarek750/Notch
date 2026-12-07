@@ -10,7 +10,7 @@ import Link from "next/link";
 import { ChevronRight, FlaskConical } from "lucide-react";
 import { ContextControls } from "@/components/layout/context-selectors";
 import { MobileNavigation } from "@/components/layout/mobile-navigation";
-import { BrandMark } from "@/components/layout/brand";
+import { BrandMark, BrandWordmark } from "@/components/layout/brand";
 import { AppearanceControl } from "./appearance";
 import { CurrentTermBadge } from "./academic-term";
 import { useStudentPortal } from "@/features/student/portal/store";
@@ -20,17 +20,17 @@ import { portalFor, routes } from "@/lib/routes";
 import type { Role } from "@/types";
 
 /** 64px sticky top bar: navigation trigger (mobile), breadcrumb, context (≥1280px) and demo status. */
-export function Topbar({ role, studentWorkspace = false }: { role: Role; studentWorkspace?: boolean }) {
+export function Topbar({ role, studentWorkspace = false, compactNavigation = false }: { role: Role; studentWorkspace?: boolean; compactNavigation?: boolean }) {
   const { text } = useShellCopy();
   const portal = portalFor(role);
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85">
-      <div className="flex h-[var(--header-height)] items-center gap-3 px-[var(--notch-grid-margin)]">
-        <MobileNavigation role={role} />
-        <Link href={routes.demo} className="rounded-md md:hidden" aria-label={text("Notch demo home")}>
-          <BrandMark />
+      <div className={compactNavigation ? "flex min-h-[var(--header-height)] flex-wrap items-center gap-2 px-3 py-2 sm:flex-nowrap sm:px-6" : "flex h-[var(--header-height)] items-center gap-3 px-[var(--notch-grid-margin)]"}>
+        <MobileNavigation role={role} compact={compactNavigation} />
+        <Link href={routes.demo} className={compactNavigation ? "rounded-md" : "rounded-md md:hidden"} aria-label={text("Notch demo home")}>
+          {compactNavigation ? <BrandWordmark className="w-20 sm:w-28" /> : <BrandMark />}
         </Link>
-        <nav aria-label={text("Breadcrumb")} className="min-w-0 flex-1">
+        <nav aria-label={text("Breadcrumb")} className={compactNavigation ? "hidden min-w-0 flex-1 sm:block" : "min-w-0 flex-1"}>
           <ol className="flex min-w-0 items-center gap-1.5 text-sm">
             <li className="hidden shrink-0 text-muted-foreground sm:block">
               <Link href={routes.demo} className="rounded-sm hover:text-foreground">Notch</Link>
