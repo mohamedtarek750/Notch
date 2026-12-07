@@ -4,6 +4,7 @@ WORKDIR /app
 COPY engine/package.json engine/package-lock.json engine/
 RUN cd engine && npm ci --omit=dev
 COPY engine/src/ engine/src/
+COPY Notch-Demo/shared/ Notch-Demo/shared/
 COPY engine/schemas/ engine/schemas/
 COPY reference/tilwa/package.json reference/tilwa/tsconfig.json reference/tilwa/
 COPY reference/tilwa/src/ reference/tilwa/src/
