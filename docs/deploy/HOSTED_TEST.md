@@ -20,6 +20,17 @@ It is a test environment with demo data, not production.
 
 Secrets live only in Railway and Vercel settings; never in the repository.
 
+## Keeping the free database asleep
+
+Neon's free plan gives each project 100 compute-hours and 5 GB of network transfer a month, and suspends
+the database after five minutes without queries. The publication workers and the engine used to query
+every five seconds, which kept the database awake all day and used the month's allowance in about a week
+(the project is then refused until the next month). `deploy/railway/start.sh` therefore sets
+`NOTCH_WAKE_FILE=/tmp/notch-wake` and `NOTCH_IDLE_AFTER_SECONDS=900`: after 15 minutes with no request
+that changes data, no engine work and nothing pending, the workers only watch that file. Any POST/PUT/
+PATCH/DELETE to the API touches it, and the engine touches it when it finishes work, so the workers
+resume at once. Locally both settings are unset and the workers poll as before.
+
 ## Updating
 
 New migrations apply automatically when the backend container starts. Demo data was created with the

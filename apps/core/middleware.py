@@ -38,3 +38,19 @@ class TenantMiddleware:
     def __call__(self, request):
         with tenant_context():
             return self.get_response(request)
+
+
+class WakeWorkersMiddleware:
+    """Touch the shared wake file after unsafe requests so idle background workers resume
+    (apps.core.wake). Does nothing unless NOTCH_WAKE_FILE is set."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from apps.core import wake
+
+        response = self.get_response(request)
+        if request.method not in wake.SAFE_METHODS:
+            wake.signal()
+        return response

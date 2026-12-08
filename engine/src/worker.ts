@@ -6,6 +6,7 @@ import { Stopped, failure } from "./errors";
 import { MAX_FAILURES, claim, complete, fail, heartbeat, release, retryLater, type ClaimedJob } from "./jobs";
 import { counting, type ModelClient } from "./model";
 import { errors, load, type Kind } from "./schemas";
+import { Idle, idleEnabled, signalWake } from "./wake";
 
 export const POLL_MS = 5000;
 const kinds = Object.keys(HANDLERS) as Kind[];
@@ -104,6 +105,7 @@ export async function runInteractive(w: Worker): Promise<number> {
 /** Wake on `NOTIFY engine_jobs` from Django, and poll every 5 s as the fallback. Two lanes run side by
  * side: the main loop (every kind, then builds and confidence) and the interactive lane (tutor answers). */
 export async function runForever(w: Worker, url: string): Promise<never> {
+  if (idleEnabled()) return runIdleAware(w);
   const listener = new pg.Client({ connectionString: url });
   await listener.connect();
   const sleepers = new Set<() => void>();
@@ -132,4 +134,62 @@ export async function runForever(w: Worker, url: string): Promise<never> {
     }
   };
   return Promise.race([lane("main", () => runReady(w)), lane("interactive", () => runInteractive(w))]);
+}
+
+/** Whether the engine still has work it will pick up soon: a claimable job (same rule as `claim`, so a
+ * run blocked by a quota failure does not count), a graph build, or a concept evaluation. */
+export async function enginePending(w: Worker, withinSeconds: number): Promise<boolean> {
+  const { rows: [jobs] } = await w.sql.query<{ busy: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM nb_engine_job candidate
+       WHERE candidate.status IN ('queued','processing')
+         AND candidate.next_attempt <= now() + $1 * interval '1 second'
+         AND (candidate.payload->'run' IS NULL OR NOT EXISTS (
+           SELECT 1 FROM nb_engine_job previous
+           WHERE previous.course_id = candidate.course_id AND previous.kind = candidate.kind
+             AND previous.payload->'run'->>'id' = candidate.payload->'run'->>'id'
+             AND (previous.payload->'run'->>'position')::integer < (candidate.payload->'run'->>'position')::integer
+             AND previous.status = 'failed' AND previous.error_code IN ('provider_quota','budget_exceeded')
+             AND previous.payload->'run'->>'acknowledged' IS NULL))) AS busy`,
+    [withinSeconds],
+  );
+  if (jobs?.busy) return true;
+  const { rows: [other] } = await db.tenant(w.tenantId).query<{ busy: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM km_build_jobs WHERE tenant_id=$1 AND status IN ('queued','processing'))
+         OR EXISTS (SELECT 1 FROM nb_concept_evaluation WHERE tenant_id=$1 AND status IN ('queued','processing')) AS busy`,
+    [w.tenantId],
+  );
+  return Boolean(other?.busy);
+}
+
+/** The idle-aware loop (NOTCH_WAKE_FILE and NOTCH_IDLE_AFTER_SECONDS set, see ./wake): no LISTEN
+ * connection, which a suspending database would drop; each lane polls every 5 s while active and only
+ * checks the wake file while idle. When the main lane has done work and goes idle it touches the wake
+ * file, so the publication workers pick the results up. */
+async function runIdleAware(w: Worker): Promise<never> {
+  const within = Number(process.env.NOTCH_IDLE_AFTER_SECONDS ?? 0);
+  const lane = async (name: string, pass: () => Promise<number>, announce: boolean): Promise<never> => {
+    let worked = false;
+    const idle = new Idle(
+      async () => {
+        const busy = await enginePending(w, within);
+        if (busy) worked = true;
+        return busy;
+      },
+      () => {
+        if (announce && worked) signalWake();
+        worked = false;
+      },
+    );
+    for (;;) {
+      try {
+        const count = await pass();
+        if (count > 0) worked = true;
+        idle.note(count > 0);
+      } catch (error) {
+        console.error(`engine ${name} loop error:`, (error as Error)?.name ?? "error");
+      }
+      await idle.nap(POLL_MS);
+    }
+  };
+  return Promise.race([lane("main", () => runReady(w), true), lane("interactive", () => runInteractive(w), false)]);
 }

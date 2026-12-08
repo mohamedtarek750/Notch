@@ -19,6 +19,9 @@ export function withBankInputs<T>(tenant: string, course: string, settings: unkn
  */
 export function installDatabase(url: string): pg.Pool {
   const pool = new pg.Pool({ connectionString: url, max: 5 });
+  // An idle client can be dropped by the server (a suspending database does this); without a
+  // handler the pool's "error" event would stop the process.
+  pool.on("error", (error) => console.error("engine database pool error:", error?.name ?? "error"));
   const run = (client: pg.Pool | pg.PoolClient): Tx => ({
     async query<T>(sql: string, params: unknown[] = []) {
       const bank = bankInputs.getStore();
