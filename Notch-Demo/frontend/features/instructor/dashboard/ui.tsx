@@ -48,11 +48,11 @@ export function CourseFilter({ value, onChange, counts }: { value: string; onCha
   );
 }
 
-export function PageBack() {
+export function PageBack({ href = "/instructor" }: { href?: string }) {
   const { t } = useInstructor();
   return (
     <Button asChild variant="ghost" size="sm" className="-ms-2 mb-3 w-fit">
-      <Link href="/instructor">← {t("Dashboard", "لوحة المعلومات")}</Link>
+      <Link href={href}>← {t("Home", "لوحة المعلومات")}</Link>
     </Button>
   );
 }

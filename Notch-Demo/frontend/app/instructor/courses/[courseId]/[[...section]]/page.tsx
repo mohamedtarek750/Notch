@@ -11,6 +11,9 @@ import {
 } from "@/features/student/portal/data";
 
 type Props = { params: Promise<{ courseId: string; section?: string[] }> };
+const extraSections = ["students", "coursework", "question-bank"] as const;
+type ExtraSection = (typeof extraSections)[number];
+const isExtraSection = (value: string): value is ExtraSection => extraSections.includes(value as ExtraSection);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { courseId, section } = await params;
@@ -31,22 +34,22 @@ async function CourseContent({ params }: Props) {
   // Live courses come from the API with the same tabs as the demo; tabs without an endpoint show an empty state.
   if (isLiveMode()) {
     const tab = section?.[0] ?? "progress";
-    if ((section?.length ?? 0) > 1 || (tab !== "semester" && !sections.includes(tab as CourseSection))) notFound();
-    return <LiveInstructorCourse courseId={decodeURIComponent(courseId)} section={tab as CourseSection | "semester"} />;
+    if ((section?.length ?? 0) > 1 || (tab !== "semester" && !sections.includes(tab as CourseSection) && !isExtraSection(tab))) notFound();
+    return <LiveInstructorCourse courseId={decodeURIComponent(courseId)} section={tab as CourseSection | "semester" | ExtraSection} />;
   }
   const course = courses.find((c) => c.id === courseId);
   const tab = section?.[0] ?? "progress";
   if (
     !course ||
     (section?.length ?? 0) > 1 ||
-    (tab !== "semester" && !sections.includes(tab as CourseSection))
+    (tab !== "semester" && !sections.includes(tab as CourseSection) && !isExtraSection(tab))
   )
     notFound();
   return (
     <InstructorCourse
       key={`${course.id}:${tab}`}
       id={course.id}
-      section={tab as CourseSection | "semester"}
+      section={tab as CourseSection | "semester" | ExtraSection}
     />
   );
 }

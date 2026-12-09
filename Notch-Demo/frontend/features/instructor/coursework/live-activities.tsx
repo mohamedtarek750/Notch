@@ -42,7 +42,7 @@ const PROBLEM: Record<FormProblem, [string, string]> = {
 };
 type Filter = "active" | "all" | "draft" | "published" | "archived";
 
-export function LiveActivities({ creating, onCreated }: { creating: boolean; onCreated: () => void }) {
+export function LiveActivities({ creating, onCreated, initialKind = "assignment" }: { creating: boolean; onCreated: () => void; initialKind?: ActivityKind }) {
   const { t, date, num, language } = useInstructor();
   const { course } = useRequiredLive();
   const [rows, setRows] = useState<Activity[] | null>(null);
@@ -138,7 +138,7 @@ export function LiveActivities({ creating, onCreated }: { creating: boolean; onC
         </Card>
       ) : <EmptyState title={t("No activities", "لا توجد أنشطة")} description={all.length ? t("No activity matches these filters.", "لا نشاط يطابق هذه المرشحات.") : t("Create your first assignment, quiz or exam to get started.", "أنشئ أول واجب أو اختبار أو امتحان للبدء.")} action={<Button onClick={() => setEditing("new")}>{t("Create assignment", "إنشاء واجب")}</Button>} />}
 
-      {current && <ActivityEditor key={current === "new" ? "new" : current.id} courseId={courseId} activity={current === "new" ? null : current}
+      {current && <ActivityEditor key={current === "new" ? "new" : current.id} courseId={courseId} activity={current === "new" ? null : current} initialKind={initialKind}
         onClose={closeEditor}
         onSaved={(saved, created) => { setRows(list => (created ? [...(list ?? []), saved] : (list ?? []).map(row => (row.id === saved.id ? saved : row)))); setNotice(created ? t("Saved as a draft.", "تم الحفظ كمسودة.") : t("Changes saved.", "تم حفظ التغييرات.")); closeEditor(); }} />}
       <Modal open={!!publishing} onOpenChange={o => !o && setPublishing(null)} title={t("Publish this activity?", "نشر هذا النشاط؟")} description={publishing ? pick(publishing.title) : ""}
@@ -157,9 +157,9 @@ export function LiveActivities({ creating, onCreated }: { creating: boolean; onC
   );
 }
 
-function ActivityEditor({ courseId, activity, onClose, onSaved }: { courseId: string; activity: Activity | null; onClose: () => void; onSaved: (saved: Activity, created: boolean) => void }) {
+function ActivityEditor({ courseId, activity, initialKind, onClose, onSaved }: { courseId: string; activity: Activity | null; initialKind: ActivityKind; onClose: () => void; onSaved: (saved: Activity, created: boolean) => void }) {
   const { t } = useInstructor();
-  const [form, setForm] = useState<ActivityForm>(() => (activity ? formOf(activity) : blankForm()));
+  const [form, setForm] = useState<ActivityForm>(() => (activity ? formOf(activity) : blankForm(initialKind)));
   const [confirmed, setConfirmed] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);

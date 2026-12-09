@@ -10,11 +10,15 @@ import { PageTitle, SectionTitle } from "@/features/instructor/portal/ui";
 import { concepts, qtypes, typeLabel } from "./data";
 import { useQb, type AssessmentKind } from "./store";
 import { BankBadge, DiffBadge, useQ } from "./shared";
+import { useInstructorPortal } from "@/features/instructor/portal/store";
 
-export function AssessmentCenter() {
+export function AssessmentCenter({ courseId }: { courseId?: string } = {}) {
   const { t, text, num, conceptName } = useQ();
   const questions = useQb((s) => s.questions);
-  const assessments = useQb((s) => s.assessments);
+  const allAssessments = useQb((s) => s.assessments);
+  const courseAssignments = useInstructorPortal((s) => s.content.assignments);
+  const courseworkAssessments = courseAssignments.filter((a) => a.kind === "assessment" && (!courseId || a.courseId === courseId));
+  const assessments = courseId ? allAssessments.filter((assessment) => assessment.courseId === courseId) : allAssessments;
   const { createAssessment, updateAssessment, deleteAssessment } = useQb.getState();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -37,9 +41,10 @@ export function AssessmentCenter() {
         eyebrow={t("ASSESSMENT CENTER", "مركز التقييم")}
         title={t("Build assessments from approved questions.", "ابنِ التقييمات من الأسئلة المعتمدة.")}
         description={t("Only approved questions can be selected, and only by you. Questions are never moved between banks or assessments automatically.", "لا يمكن اختيار إلا الأسئلة المعتمدة، وبقرارك وحدك. لا تنتقل الأسئلة تلقائيًا بين البنوك أو التقييمات.")}
-        action={<div className="flex gap-2"><Button asChild variant="outline"><Link href="/instructor/question-bank">{t("Question Bank", "بنك الأسئلة")}</Link></Button><Button onClick={() => { const id = createAssessment({ title: t("Untitled assessment", "تقييم بلا عنوان"), kind: "quiz", minutes: 30, grading: "auto", items: [] }); setActiveId(id); setNotice(t("Draft created.", "تم إنشاء مسودة.")); }}><Plus aria-hidden="true" />{t("New assessment", "تقييم جديد")}</Button></div>}
+        action={<div className="flex gap-2"><Button asChild variant="outline"><Link href={courseId ? `/instructor/question-bank?course=${encodeURIComponent(courseId)}` : "/instructor/question-bank"}>{t("Question Bank", "بنك الأسئلة")}</Link></Button><Button onClick={() => { const id = createAssessment({ title: t("Untitled assessment", "تقييم بلا عنوان"), kind: "quiz", minutes: 30, grading: "auto", ...(courseId ? { courseId } : {}), items: [] }); setActiveId(id); setNotice(t("Draft created.", "تم إنشاء مسودة.")); }}><Plus aria-hidden="true" />{t("New assessment", "تقييم جديد")}</Button></div>}
       />
       <Status message={notice} />
+      {courseworkAssessments.length > 0 && <Card className="space-y-3 p-5"><SectionTitle title={t("Coursework assessments", "تقييمات الأعمال الدراسية")} description={t("These records stay in the Coursework store. Open Coursework to edit them; this view does not create a second assessment copy.", "تظل هذه السجلات في مخزن الأعمال الدراسية. افتح الأعمال الدراسية لتعديلها؛ لا تنشئ هذه الشاشة نسخة ثانية.")} /><ul className="space-y-3">{courseworkAssessments.map((assessment) => <li key={assessment.id} className="rounded-xl border p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{assessment.title[0]}</h3><p className="text-xs text-muted-foreground" dir="ltr">{assessment.courseId} · {assessment.id}</p><p className="mt-1 text-sm text-muted-foreground">{assessment.status === "published" ? t("Published", "منشور") : t("Draft", "مسودة")} · {assessment.questions?.length ?? 0} {t("questions", "أسئلة")} · {assessment.maxGrade} {t("marks", "درجة")}</p></div><Button asChild variant="outline"><Link href={`/instructor/courses/${assessment.courseId}/coursework`}>{t("Open Coursework", "فتح الأعمال الدراسية")}</Link></Button></div>{assessment.questions?.length ? <ol className="mt-3 list-inside list-decimal space-y-1 border-t pt-3 text-sm">{assessment.questions.map((item) => <li key={item.id}>{item.text[0]} <span className="text-muted-foreground">· {item.marks} {t("marks", "marks")}</span></li>)}</ol> : null}</li>)}</ul></Card>}
       <div className="grid items-start gap-6 xl:grid-cols-[18rem_1fr]">
         <Card className="p-4">
           <h2 className="mb-3 font-semibold">{t("Your assessments", "تقييماتك")}</h2>

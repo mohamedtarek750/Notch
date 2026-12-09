@@ -45,13 +45,16 @@ export const instructorAccounts: InstructorAccount[] = [
 export const defaultInstructorId = instructorAccounts[0].id;
 
 export type Status = "published" | "draft";
+export type AnnouncementPriority = "high" | "medium" | "low";
 export type Announcement = {
   id: string;
   courseId: CourseId;
   title: Copy;
   body: Copy;
   date: string;
-  important: boolean;
+  priority: AnnouncementPriority;
+  /** Read only when restoring an older browser record. */
+  important?: boolean;
 };
 export type LessonKind = "lecture" | "lab";
 export type CourseLesson = {
@@ -65,8 +68,20 @@ export type CourseLesson = {
   minutes: number;
   status: Status;
 };
-export type AssignmentKind = "assignment" | "quiz" | "lab" | "exam";
-export type Attachment = { name: string; size: string };
+export type AssignmentKind = "assignment" | "quiz" | "assessment" | "lab" | "exam";
+export type Attachment = { name: string; size: string; source?: "upload" | "material"; materialId?: string; temporary?: boolean };
+export type CourseworkQuestion = {
+  id: string;
+  source: "bank" | "manual";
+  sourceId?: string;
+  bank?: "practice" | "exam";
+  text: Copy;
+  type: string;
+  marks: number;
+  options?: Copy[];
+  answer?: Copy;
+  explanation?: Copy;
+};
 export type CourseAssignment = {
   id: string;
   courseId: CourseId;
@@ -79,6 +94,15 @@ export type CourseAssignment = {
   weight: number;
   attachments: Attachment[];
   status: Status;
+  description?: Copy;
+  questions?: CourseworkQuestion[];
+  timeLimit?: number;
+  shuffleQuestions?: boolean;
+  availableFrom?: string;
+  attempts?: number;
+  termId?: string;
+  /** Demo-only archive state, persisted with the canonical coursework record. */
+  archived?: boolean;
 };
 export type SubmissionStatus = "submitted" | "graded" | "missing";
 export type StudentSubmission = {
@@ -113,6 +137,7 @@ export type Content = {
 export type CollectionKey = keyof Content;
 
 export const assignmentKindLabels: Record<AssignmentKind, Copy> = {
+  assessment: ["Assessment", "التقييم"],
   assignment: ["Assignment", "واجب"],
   quiz: ["Quiz", "اختبار قصير"],
   lab: ["Lab", "معمل"],
@@ -346,7 +371,7 @@ export function seedContent(): Content {
         title: a.title,
         body: a.body,
         date: a.date,
-        important: a.important,
+        priority: a.important ? "high" : "medium",
       })),
     ),
     lessons: lessonsOf(),
