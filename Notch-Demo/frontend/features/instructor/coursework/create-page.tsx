@@ -19,7 +19,7 @@ import { useQb } from "@/features/instructor/qbank/store";
 import { useWork } from "./store";
 import { defaultExt, nowMs } from "./data";
 import { TERMS } from "@/features/instructor/reports/data";
-import { addBankReference, eligibleQuestions, moveQuestion, totalQuestionMarks, validQuestionMarks } from "./create-model";
+import { addBankReference, eligibleQuestions, liveCreateState, moveQuestion, totalQuestionMarks, validQuestionMarks } from "./create-model";
 
 const steps = [["Basic information", "المعلومات الأساسية"], ["Content and questions", "المحتوى والأسئلة"], ["Settings", "الإعدادات"], ["Review and publish", "المراجعة والنشر"]] as const;
 const questionTypes = ["Multiple choice", "True or false", "Short answer", "Essay"] as const;
@@ -38,10 +38,20 @@ export function CourseworkCreatePage({ courseId }: { courseId: string }) {
   const params = useSearchParams();
   const requested = params.get("type");
   const initialKind: ActivityKind = requested === "quiz" ? "quiz" : requested === "assessment" ? "exam" : "assignment";
-  const { t, assigned } = useInstructor();
+  const { t, assigned, language } = useInstructor();
+  // Live mode reads the instructor's courses from the API; the demo list holds only the sample courses.
+  const liveCourse = live?.courses.find((item) => item.id === courseId);
+  const state = live ? liveCreateState(live.courses.map((item) => item.id), live.course?.id, courseId) : null;
+  const select = live?.setCourseId;
+  useEffect(() => { if (state === "selecting") select?.(courseId); }, [state, select, courseId]);
+  const unavailable = <EmptyState title={t("Course not available", "المقرر غير متاح")} description={t("You do not have access to this course.", "ليس لديك صلاحية الوصول إلى هذا المقرر.")} />;
+  if (live) {
+    if (!liveCourse) return unavailable;
+    if (state !== "ready") return <div className="h-96 animate-pulse rounded-xl bg-muted" aria-busy="true" />;
+    return <LiveCreatePage courseId={liveCourse.id} courseTitle={liveCourse.title[language === "ar" ? "ar" : "en"]} initialKind={initialKind} />;
+  }
   const course = assigned.find((item) => item.id === courseId);
-  if (!course) return <EmptyState title={t("Course not available", "المقرر غير متاح")} description={t("You do not have access to this course.", "ليس لديك صلاحية الوصول إلى هذا المقرر.")} />;
-  if (live) return <LiveCreatePage courseId={course.id} courseTitle={t(course.title)} initialKind={initialKind} />;
+  if (!course) return unavailable;
   return <DemoCreate key={course.id} courseId={course.id as CourseId} />;
 }
 
