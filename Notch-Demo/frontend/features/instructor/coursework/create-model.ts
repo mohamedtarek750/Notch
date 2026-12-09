@@ -33,3 +33,10 @@ export function validQuestionMarks(value: number) {
 export function eligibleQuestions<T extends { status: string }>(items: T[]) {
   return items.filter((item) => item.status === "approved");
 }
+
+/** Live mode: whether the create page can show its form for the course in the address. The form saves to the
+ * course selected in the portal, so the page waits until that selection matches the address. */
+export function liveCreateState(courseIds: readonly string[], selectedId: string | undefined, courseId: string): "missing" | "selecting" | "ready" {
+  if (!courseIds.includes(courseId)) return "missing";
+  return selectedId === courseId ? "ready" : "selecting";
+}
