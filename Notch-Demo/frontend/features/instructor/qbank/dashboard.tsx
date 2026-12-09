@@ -23,6 +23,7 @@ import { EmptyState } from "@/features/instructor/portal/forms";
 import { api } from "@/services/api-client";
 import type { BankDashboard, BankOptions, BankRun, BankStats, DraftMix, SavedExamStyle } from "@/services/api-types";
 import { useInstructorLive, useRequiredLive, type LiveCourse } from "@/features/instructor/live/session";
+import { courses } from "@/features/student/portal/data";
 
 function bankStats(all: ReturnType<typeof useQb.getState>["questions"], bank: Bank) {
   const mine = all.filter((q) => q.bank === bank && q.status !== "archived");
@@ -153,9 +154,10 @@ function BankPanel({ bank, stats, liveStats, conceptTotal, onSim }: {
   );
 }
 
-function Inner({ course }: { course?: LiveCourse }) {
+function Inner({ course, courseContext, demoCourseId }: { course?: LiveCourse; courseContext?: string; demoCourseId?: string }) {
   const { t, num } = useQ();
-  const questions = useQb((s) => s.questions);
+  const allDemoQuestions = useQb((s) => s.questions);
+  const questions = allDemoQuestions.filter((question) => !demoCourseId || question.courseId === demoCourseId);
   const bank = useQb((s) => s.bank);
   const tabs = useQb((s) => s.tab);
   const notice = useQb((s) => s.notice);
@@ -240,6 +242,11 @@ function Inner({ course }: { course?: LiveCourse }) {
         description={course ? t(`Generate and organize questions by approved concept. ${course.code} · ${course.title.en}`, `ولّد الأسئلة ونظّمها بحسب المفاهيم المعتمدة. ${course.code} · ${course.title.ar}`) : t("Generate, review and organize questions by approved concept. Probability & Statistics (STAT 201) · mock approved knowledge model. Generation and quality checks are simulated.", "ولّد الأسئلة وراجعها ونظّمها بحسب المفاهيم المعتمدة. الاحتمالات والإحصاء (STAT 201) · نموذج معرفة معتمد تجريبي. التوليد وفحوصات الجودة محاكاة.")}
         action={<div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href="/instructor/assessments">{t("Assessment Center", "مركز التقييم")}{course && <Simulated />}</Link></Button>{(!course || canReview) && <Button size="lg" disabled={!!course && (!options || !mix)} onClick={() => { setShowRun(false); setWizard(true); }}><Sparkles aria-hidden="true" />{t("Generate Questions", "توليد الأسئلة")}</Button>}</div>}
       />
+      {!course && courseContext && (
+        <p className="-mt-4 text-sm text-muted-foreground">
+          {t(`Course selected: ${courseContext}. Fictional demo questions below are associated with this course.`, `المقرر المحدد: ${courseContext}. أسئلة تجريبية مرتبطة بهذا المقرر.`)}
+        </p>
+      )}
       <div role="status" aria-live="polite" className="min-h-5">{notice && <Status message={notice} />}</div>
       {loadError && <div role="alert" className="flex flex-wrap items-center gap-3 text-sm"><span>{t("Some Question Bank data could not load.", "تعذر تحميل بعض بيانات بنك الأسئلة.")}</span><Button variant="outline" size="sm" onClick={() => setReload((value) => value + 1)}>{t("Reload", "إعادة التحميل")}</Button></div>}
       {run && options && mix && <Button variant="outline" onClick={() => { setShowRun(true); setWizard(true); }}>{t("View generation progress", "عرض تقدم التوليد")}</Button>}
@@ -273,12 +280,15 @@ function Inner({ course }: { course?: LiveCourse }) {
   );
 }
 
-export function QuestionBank() {
-  return useInstructorLive() ? <CourseQuestionBank /> : <Inner />;
+export function QuestionBank({ courseId }: { courseId?: string } = {}) {
+  const course = courseId ? courses.find((item) => item.id === courseId) : undefined;
+  const { t } = useQ();
+  return useInstructorLive() ? <CourseQuestionBank courseId={courseId} /> : <Inner demoCourseId={courseId} courseContext={course ? t(course.title) : undefined} />;
 }
 
-function CourseQuestionBank() {
-  const { course } = useRequiredLive();
+function CourseQuestionBank({ courseId }: { courseId?: string }) {
+  const session = useRequiredLive();
+  const course = courseId ? session.courses.find((item) => item.id === courseId) : session.course;
   const { t } = useQ();
   if (!course) return <EmptyState title={t("No course assigned", "لا يوجد مقرر مسند")} description="" />;
   return <Inner key={course.id} course={course} />;

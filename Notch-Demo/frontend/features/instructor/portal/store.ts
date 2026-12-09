@@ -73,11 +73,15 @@ function restore(value: unknown): Pick<State, "language" | "instructorId" | "con
       ? value.instructorId
       : defaultInstructorId;
   const c = record(value.content) ? value.content : {};
+  const announcements = collection(c.announcements, seed.announcements, (i) =>
+    copy(i.title) && copy(i.body) && typeof i.date === "string" &&
+    (["high", "medium", "low"].includes(i.priority as string) || typeof i.important === "boolean"),
+  ).map((a) => ({ ...a, priority: a.priority ?? (a.important ? "high" : "medium") }));
   return {
     language,
     instructorId,
     content: {
-      announcements: collection(c.announcements, seed.announcements, (i) => copy(i.title) && copy(i.body) && typeof i.date === "string"),
+      announcements,
       lessons: collection(c.lessons, seed.lessons, (i) => copy(i.title) && (i.kind === "lecture" || i.kind === "lab") && typeof i.minutes === "number"),
       assignments: collection(c.assignments, seed.assignments, (i) => copy(i.title) && copy(i.instructions) && typeof i.maxGrade === "number" && Array.isArray(i.attachments)),
       submissions: collection(c.submissions, seed.submissions, (i) => typeof i.assignmentId === "string" && typeof i.studentId === "string" && copy(i.text)),

@@ -19,8 +19,11 @@ import { Materials } from "./materials";
 import { LiveCourseProgress, LiveMaterialList, LiveNoEndpoint } from "./live-course";
 import { SemesterPrep } from "@/features/instructor/semester/semester-prep";
 import { LiveSemesterPrep } from "@/features/instructor/semester/live-semester";
+import { StudentManagement } from "@/features/instructor/dashboard/students";
+import { Coursework } from "@/features/instructor/coursework/coursework";
+import { QuestionBank } from "@/features/instructor/qbank/dashboard";
 
-type InstructorSection = Section | "semester";
+type InstructorSection = Section | "semester" | "students" | "coursework" | "question-bank";
 
 export function InstructorCourse({
   id,
@@ -85,16 +88,25 @@ export function InstructorCourse({
           {section === "grades" && <Gradebook course={course} />}
           {section === "materials" && <Materials course={course} />}
           {section === "semester" && <SemesterPrep courseId={course.id} />}
+          {section === "students" && <StudentManagement courseId={course.id} />}
+          {section === "coursework" && <Coursework courseId={course.id} />}
+          {section === "question-bank" && <QuestionBank courseId={course.id} />}
         </>
       )}
     </div>
   );
 }
 
-/** The course tabs shared by the demo and live course pages: four tabs plus "More" for the rest. */
+/** The course tabs shared by the demo and live course pages. */
 function CourseNav({ section, href }: { section: InstructorSection; href: (s: InstructorSection) => string }) {
   const { t, language } = useInstructor();
-  const more: Section[] = ["submissions", "grades", "materials"];
+  const more: InstructorSection[] = ["submissions", "grades", "materials", "students", "question-bank"];
+  const label = (s: InstructorSection) => {
+    if (s === "students") return t("Students", "الطلاب");
+    if (s === "coursework") return t("Coursework", "الأعمال الدراسية");
+    if (s === "question-bank") return t("Question Bank", "بنك الأسئلة");
+    return t(sectionLabels[s as Section]);
+  };
   return (
     <nav
       aria-label={t("Course navigation", "التنقل في المقرر")}
@@ -129,17 +141,24 @@ function CourseNav({ section, href }: { section: InstructorSection; href: (s: In
           {t(sectionLabels[s])}
         </Link>
       ))}
+      <Link
+        href={href("coursework")}
+        aria-current={section === "coursework" ? "page" : undefined}
+        className={`rounded-t-lg border-b-2 px-3 py-3 text-sm font-medium transition-colors sm:px-4 ${section === "coursework" ? "border-primary bg-secondary/50 text-primary" : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+      >
+        {label("coursework")}
+      </Link>
       <DropdownMenu.Root dir={language === "ar" ? "rtl" : "ltr"}>
         <DropdownMenu.Trigger asChild>
           <Button
             variant="ghost"
             className={
-              section !== "semester" && more.includes(section) ? "bg-secondary text-primary" : ""
+              more.includes(section) ? "bg-secondary text-primary" : ""
             }
           >
             <MoreHorizontal aria-hidden="true" />
-            {section !== "semester" && more.includes(section)
-              ? t(sectionLabels[section])
+            {more.includes(section)
+              ? label(section)
               : t("More", "المزيد")}
           </Button>
         </DropdownMenu.Trigger>
@@ -156,7 +175,7 @@ function CourseNav({ section, href }: { section: InstructorSection; href: (s: In
                   aria-current={section === s ? "page" : undefined}
                   className="block rounded-lg px-3 py-2.5 text-sm outline-none data-[highlighted]:bg-secondary data-[highlighted]:text-primary"
                 >
-                  {t(sectionLabels[s])}
+                  {label(s)}
                 </Link>
               </DropdownMenu.Item>
             ))}
@@ -205,6 +224,9 @@ export function LiveInstructorCourse({ courseId, section }: { courseId: string; 
       {section === "submissions" && <LiveNoEndpoint title={t("Submissions", "التسليمات")} empty={t("No assignments are published for this course yet.", "لا توجد واجبات منشورة لهذا المقرر بعد.")} />}
       {section === "grades" && <LiveNoEndpoint title={t("Grades", "الدرجات")} empty={t("No grades are published for this course yet.", "لا توجد درجات منشورة لهذا المقرر بعد.")} />}
       {section === "semester" && <LiveSemesterPrep courseId={course.id} />}
+      {section === "students" && <LiveNoEndpoint title={t("Students", "الطلاب")} empty={t("The course roster is not available from the Live Mode API yet.", "قائمة طلاب المقرر غير متاحة بعد من واجهة الوضع المباشر.")} />}
+      {section === "coursework" && <Coursework courseId={course.id} />}
+      {section === "question-bank" && <QuestionBank courseId={course.id} />}
     </div>
   );
 }

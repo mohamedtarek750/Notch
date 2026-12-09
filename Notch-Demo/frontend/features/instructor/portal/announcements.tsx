@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { Course } from "@/features/student/portal/data";
-import type { Announcement, Copy, CourseId } from "./data";
+import type { Announcement, AnnouncementPriority, Copy, CourseId } from "./data";
 import { apiErrorText, instructorApi } from "@/features/instructor/live/instructor-api";
 import type { LiveCourse } from "@/features/instructor/live/session";
 import { useInstructor } from "./context";
@@ -17,6 +17,7 @@ import {
   EmptyState,
   Field,
   Status,
+  NativeSelect,
   TextArea,
   TextInput,
   editCopy,
@@ -46,7 +47,7 @@ export function CourseAnnouncements({ course, source }: { course: Pick<Course, "
         title: ["", ""],
         body: ["", ""],
         date: new Date().toISOString(),
-        important: false,
+        priority: "medium",
       },
     );
   };
@@ -66,6 +67,11 @@ export function CourseAnnouncements({ course, source }: { course: Pick<Course, "
         </Button>
       </SectionTitle>
       <Status message={message} />
+      {source && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          {t("Priority labels are shown as Medium until the server supports saving announcement priority.", "تظهر الأولوية على أنها متوسطة حتى يدعم الخادم حفظ أولوية الإعلانات.")}
+        </p>
+      )}
       <div className="mt-3 space-y-4">
         {list.map((a) => (
           <Card key={a.id} className="p-5 sm:p-6">
@@ -73,7 +79,7 @@ export function CourseAnnouncements({ course, source }: { course: Pick<Course, "
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg font-semibold">{pick(a.title)}</h2>
-                  {a.important && <Badge tone="warning">{t("Important", "مهم")}</Badge>}
+                  <Badge tone={priorityTone(a.priority)}>{priorityLabel(a.priority, t)}</Badge>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {date(a.date, { day: "numeric", month: "long", year: "numeric" })} ·{" "}
@@ -146,11 +152,13 @@ export function CourseAnnouncements({ course, source }: { course: Pick<Course, "
                   onChange={(e) => setDraft({ ...draft, body: editCopy(draft.body, language, e.target.value) })} />
               )}
             </Field>
-            {!source && <label className="flex items-center gap-3 text-sm">
-              <input type="checkbox" className="size-4 accent-[var(--color-primary)]" checked={draft.important}
-                onChange={(e) => setDraft({ ...draft, important: e.target.checked })} />
-              {t("Mark as important", "تمييز كإعلان مهم")}
-            </label>}
+            {!source && <Field label={t("Priority", "الأولوية")}>
+              {({ id }) => <NativeSelect id={id} value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: e.target.value as AnnouncementPriority })}>
+                <option value="high">{t("High", "مرتفعة")}</option>
+                <option value="medium">{t("Medium", "متوسطة")}</option>
+                <option value="low">{t("Low", "منخفضة")}</option>
+              </NativeSelect>}
+            </Field>}
           </>
         )}
       </EditorDialog>
@@ -172,6 +180,13 @@ export function CourseAnnouncements({ course, source }: { course: Pick<Course, "
   );
 }
 
+function priorityTone(priority: AnnouncementPriority) {
+  return priority === "high" ? "danger" : priority === "medium" ? "warning" : "neutral";
+}
+function priorityLabel(priority: AnnouncementPriority, t: (en: string, ar?: string) => string) {
+  return priority === "high" ? t("High", "مرتفعة") : priority === "medium" ? t("Medium", "متوسطة") : t("Low", "منخفضة");
+}
+
 /** Live mode: the same announcements section, read from and posted to /courses/{id}/announcements. */
 export function LiveCourseAnnouncements({ course }: { course: LiveCourse }) {
   const [list, setList] = useState<Announcement[]>([]);
@@ -184,6 +199,7 @@ export function LiveCourseAnnouncements({ course }: { course: LiveCourse }) {
       body: [a.body.en, a.body.ar] as Copy,
       date: a.created_at ?? "",
       important: false,
+      priority: a.priority ?? "medium",
     })))).catch((e) => setError(apiErrorText(e))),
     [course.id],
   );

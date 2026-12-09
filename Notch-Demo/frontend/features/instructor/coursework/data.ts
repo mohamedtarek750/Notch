@@ -35,7 +35,7 @@ export type SMeta = { returned?: boolean; resubmit?: boolean; attempts: number; 
 export type AStatusKey = "draft" | "scheduled" | "published" | "closed" | "archived";
 export const aStatusLabel: Record<AStatusKey, Copy> = { draft: c2("Draft", "مسودة"), scheduled: c2("Scheduled", "مجدول"), published: c2("Published", "منشور"), closed: c2("Closed", "مغلق"), archived: c2("Archived", "مؤرشف") };
 export function statusOf(a: CourseAssignment, e: AExt): AStatusKey {
-  if (e.archived) return "archived";
+  if (a.archived || e.archived) return "archived";
   if (a.status === "draft") return e.scheduledFor ? "scheduled" : "draft";
   return new Date(a.due).getTime() < nowMs() ? "closed" : "published";
 }

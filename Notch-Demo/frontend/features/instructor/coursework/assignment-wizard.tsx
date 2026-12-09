@@ -14,10 +14,10 @@ import type { Cw } from "./use-coursework";
 type Draft = { a: CourseAssignment; e: AExt };
 const STEPS = [["Basic information", "المعلومات الأساسية"], ["Content", "المحتوى"], ["Submission settings", "إعدادات التسليم"], ["Grading & publishing", "التقدير والنشر"]] as const;
 
-function blank(courseId: string): Draft {
+function blank(courseId: string, kind: AssignmentKind = "assignment"): Draft {
   const due = new Date(nowMs() + 7 * DAY).toISOString();
   return {
-    a: { id: newId("as"), courseId: courseId as CourseAssignment["courseId"], kind: "assignment", title: ["", ""], instructions: ["", ""], due, maxGrade: 100, weight: 10, attachments: [], status: "draft" },
+    a: { id: newId("as"), courseId: courseId as CourseAssignment["courseId"], kind, title: ["", ""], instructions: ["", ""], due, maxGrade: 100, weight: 10, attachments: [], status: "draft" },
     e: { ...defaultExt(), start: iso16(new Date(nowMs() + DAY).toISOString()) },
   };
 }
@@ -26,8 +26,10 @@ export function AssignmentWizard({ cw }: { cw: Cw }) {
   const id = cw.w.wizard;
   const content = useInstructorPortal((s) => s.content);
   if (!id) return null;
-  const existing = id === "new" ? null : content.assignments.find((a) => a.id === id) ?? null;
-  const start: Draft = existing ? { a: existing, e: cw.extOf(existing.id, existing) } : blank(cw.scope[0]?.id ?? cw.assigned[0].id);
+  const isCreate = id === "new" || id.startsWith("new:");
+  const existing = isCreate ? null : content.assignments.find((a) => a.id === id) ?? null;
+  const kind: AssignmentKind = id === "new:quiz" ? "quiz" : "assignment";
+  const start: Draft = existing ? { a: existing, e: cw.extOf(existing.id, existing) } : blank(cw.scope[0]?.id ?? cw.assigned[0].id, kind);
   return <Wizard key={id} cw={cw} initial={start} isNew={!existing} />;
 }
 
@@ -92,8 +94,9 @@ function Wizard({ cw, initial, isNew }: { cw: Cw; initial: Draft; isNew: boolean
       )}
     </>
   );
+  const itemTitle = t(assignmentKindLabels[a.kind]);
   return (
-    <Modal open onOpenChange={(o) => !o && w.openWizard(null)} size="xl" title={isNew ? t("Create assignment", "إنشاء واجب") : t("Edit assignment", "تعديل الواجب")} description={t(`Step ${step + 1} of 4 · ${STEPS[step][0]}`, `الخطوة ${num(step + 1)} من 4 · ${STEPS[step][1]}`)} footer={footer}>
+    <Modal open onOpenChange={(o) => !o && w.openWizard(null)} size="xl" title={isNew ? t(`Create ${itemTitle.toLowerCase()}`, `إنشاء ${itemTitle}`) : t("Edit assignment", "تعديل الواجب")} description={t(`Step ${step + 1} of 4 · ${STEPS[step][0]}`, `الخطوة ${num(step + 1)} من 4 · ${STEPS[step][1]}`)} footer={footer}>
       <ol className="flex flex-wrap gap-2 text-xs" aria-label={t("Steps", "الخطوات")}>{STEPS.map((s, i) => <li key={i} aria-current={i === step ? "step" : undefined} className={cn("rounded-full border px-3 py-1", i === step ? "border-primary bg-secondary font-semibold text-primary" : i < step ? "text-foreground" : "text-muted-foreground")}>{num(i + 1)}. {t(s[0], s[1])}</li>)}</ol>
       {step === 0 && (
         <div className="grid gap-4 md:grid-cols-2">

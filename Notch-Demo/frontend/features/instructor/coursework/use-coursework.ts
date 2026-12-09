@@ -7,7 +7,7 @@ import { defaultExt } from "./data";
 import { useWork } from "./store";
 
 export type Tab = "assignments" | "attendance" | "communication";
-export function useCoursework() {
+export function useCoursework(courseId?: string) {
   const inst = useInstructor();
   const router = useRouter();
   const sp = useSearchParams();
@@ -16,12 +16,13 @@ export function useCoursework() {
   const [termRaw, setTerm] = useParam("term", TERMS[0].id);
   const [tabRaw, setTab] = useParam("tab", "assignments");
   const [viewing, setViewing] = useParam("assignment", "none");
-  const [segRaw, setSegment] = useParam("segment", "announcements");
-  const course = inst.assigned.some((c) => c.id === courseRaw) ? courseRaw : "all";
+  const [segRaw, setSegment] = useParam("segment", "messages");
+  const requestedCourse = courseId && inst.assigned.some((c) => c.id === courseId) ? courseId : courseRaw;
+  const course = inst.assigned.some((c) => c.id === requestedCourse) ? requestedCourse : "all";
   const scope = course === "all" ? inst.assigned : inst.assigned.filter((c) => c.id === course);
   const term = TERMS.find((x) => x.id === termRaw) ?? TERMS[0];
-  const tab = (["assignments", "attendance", "communication"].includes(tabRaw) ? tabRaw : "assignments") as Tab;
-  const segment = (["announcements", "messages", "reminders"].includes(segRaw) ? segRaw : "announcements") as "announcements" | "messages" | "reminders";
+  const tab: Tab = tabRaw === "attendance" ? "attendance" : tabRaw === "communication" ? "communication" : "assignments";
+  const segment = (["messages", "reminders"].includes(segRaw) ? segRaw : "messages") as "announcements" | "messages" | "reminders";
   const ids = new Set(scope.map((c) => c.id));
   const inScope = (id: string) => ids.has(id as never);
   const extOf = (id: string, a?: Parameters<typeof defaultExt>[0]) => w.ext[id] ?? defaultExt(a);

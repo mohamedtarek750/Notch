@@ -16,7 +16,7 @@ import { commLabel, type Audience, type Comm, type CommKind, type CourseId } fro
 import { Confirm, Modal, checkbox, iso16, row, toIso } from "./modal";
 import type { Cw } from "./use-coursework";
 
-const SEGS = [["announcements", "Announcements", "الإعلانات"], ["messages", "Student messages", "رسائل الطلاب"], ["reminders", "Reminders & course communication", "التذكيرات وتواصل المقرر"]] as const;
+const SEGS = [["messages", "Student messages", "رسائل الطلاب"], ["reminders", "Reminders & course communication", "التذكيرات وتواصل المقرر"]] as const;
 
 export function Communication({ cw }: { cw: Cw }) {
   const { t, num, segment, unread, w } = cw;
@@ -55,7 +55,7 @@ function History({ cw, kinds }: { cw: Cw; kinds: (k: CommKind) => boolean }) {
   ].sort((x, y) => y.at.localeCompare(x.at));
   const publishNow = (c: Comm) => {
     w.patchComm(c.id, { status: "published", at: NOW });
-    if (c.kind === "announcement" && c.audience.type === "course") upsert("announcements", { id: c.id, courseId: c.courseId, title: c.title, body: c.body, date: NOW, important: c.important });
+    if (c.kind === "announcement" && c.audience.type === "course") upsert("announcements", { id: c.id, courseId: c.courseId, title: c.title, body: c.body, date: NOW, important: c.important, priority: c.important ? "high" : "medium" });
     w.say(t(`Published “${pick(c.title)}”.`, `تم نشر «${pick(c.title)}».`));
   };
   return rows.length ? (
@@ -196,7 +196,7 @@ function ComposeForm({ cw }: { cw: Cw }) {
     const id = `cm-${Date.now().toString(36)}`;
     const at = mode === "now" ? NOW : toIso(when);
     w.addComm({ id, courseId, kind, audience: aud, title: title as never, body: body as never, files, status: mode === "now" ? "published" : "scheduled", at, recipients: recipients.length, important });
-    if (mode === "now" && kind === "announcement" && aud.type === "course") upsert("announcements", { id, courseId, title: title as never, body: body as never, date: NOW, important });
+    if (mode === "now" && kind === "announcement" && aud.type === "course") upsert("announcements", { id, courseId, title: title as never, body: body as never, date: NOW, important, priority: important ? "high" : "medium" });
     if (mode === "now" && aud.type === "students") for (const sid of aud.ids ?? []) w.startThread(courseId, sid, title as never, { from: "instructor", text: body as never, at: NOW });
     w.say(mode === "now" ? t(`Sent to ${recipients.length} student(s) (demo, nothing leaves the browser).`, `أُرسل إلى ${num(recipients.length)} طالب (عرض، لا يغادر المتصفح).`) : t(`Scheduled for ${date(toIso(when))} to ${recipients.length} student(s).`, `جُدول في ${date(toIso(when))} إلى ${num(recipients.length)} طالب.`));
     w.openCompose(null);

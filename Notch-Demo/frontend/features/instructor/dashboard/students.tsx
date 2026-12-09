@@ -13,7 +13,7 @@ import { CourseFilter, PageBack } from "./ui";
 
 type Row = { key: string; student: Risk["student"]; course: Risk["course"]; risk: Risk | null };
 
-export function StudentManagement() {
+export function StudentManagement({ courseId }: { courseId?: string } = {}) {
   const { t, num, assigned, students, data } = useOverview();
   const [filter, setFilter] = useParam("filter", "all");
   const [course, setCourse] = useParam("course");
@@ -23,11 +23,14 @@ export function StudentManagement() {
   const [msg, setMsg] = useState<Row | null>(null);
   const [text, setText] = useState("");
   const rows = useMemo<Row[]>(
-    () => assigned.flatMap((c) => students.map((s) => ({ key: `${c.id}:${s.id}`, student: s, course: c, risk: assess(c, s) }))),
-    [assigned, students],
+    () => assigned.filter((c) => !courseId || c.id === courseId).flatMap((c) => students
+      .filter((s) => !!c.sharedId && s.enrolledCourseIds.includes(c.sharedId))
+      .map((s) => ({ key: `${c.id}:${s.id}`, student: s, course: c, risk: assess(c, s) }))),
+    [assigned, students, courseId],
   );
   const match = (r: Row) => {
-    if (course !== "all" && r.course.id !== course) return false;
+    const selectedCourse = courseId ?? course;
+    if (selectedCourse !== "all" && r.course.id !== selectedCourse) return false;
     if (filter === "at-risk" && !r.risk) return false;
     if (query.trim() && !r.student.name.toLowerCase().includes(query.trim().toLowerCase())) return false;
     if (reason !== "all") {
@@ -46,7 +49,7 @@ export function StudentManagement() {
   };
   return (
     <div className="space-y-6 animate-fade-in">
-      <div><PageBack /><PageTitle eyebrow={t("STUDENTS", "الطلاب")} title={filter === "at-risk" ? t("Students who may need you.", "طلاب قد يحتاجون إليك.") : t("Your students.", "طلابك.")} description={t("Flags come from explicit rules applied to real activity. Each shows why and what to do next.", "تأتي الوسوم من قواعد صريحة مطبقة على النشاط الفعلي. يوضح كل منها السبب والخطوة التالية.")} /></div>
+      <div><PageBack href={courseId ? `/instructor/courses/${courseId}/progress` : "/instructor"} /><PageTitle eyebrow={t("STUDENTS", "الطلاب")} title={filter === "at-risk" ? t("Students who may need you.", "طلاب قد يحتاجون إليك.") : t("Your students.", "طلابك.")} description={t("Flags come from explicit rules applied to real activity. Each shows why and what to do next.", "تأتي الوسوم من قواعد صريحة مطبقة على النشاط الفعلي. يوضح كل منها السبب والخطوة التالية.")} /></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[auto_1fr_1fr_1fr]">
         <div role="group" aria-label={t("View", "العرض")} className="inline-flex rounded-xl border bg-muted/50 p-1">
           {([["at-risk", t("At risk", "المعرّضون للتعثر")], ["all", t("All students", "كل الطلاب")]] as const).map(([id, label]) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={`min-h-10 rounded-lg px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring ${filter === id ? "bg-card text-primary shadow-xs" : "text-muted-foreground"}`}>{label}</button>)}
@@ -56,7 +59,7 @@ export function StudentManagement() {
           <option value="all">{t("Any reason", "أي سبب")}</option><option value="inactive">{t("Inactive", "غير نشط")}</option><option value="concept">{t("Stuck on a concept", "متعثر في مفهوم")}</option><option value="behind">{t("Behind schedule", "متأخر عن الجدول")}</option>
         </NativeSelect>
       </div>
-      <CourseFilter value={course} onChange={setCourse} counts={counts} />
+      {!courseId && <CourseFilter value={course} onChange={setCourse} counts={counts} />}
       <div role="status" aria-live="polite" className="min-h-5">{notice && <Status message={notice} />}</div>
       {shown.length > 0 ? (
         <Card className="overflow-x-auto">
@@ -86,7 +89,7 @@ export function StudentManagement() {
             </tbody>
           </table>
         </Card>
-      ) : <EmptyState title={t("No students match", "لا يوجد طلاب مطابقون")} description={filter === "at-risk" ? t("No student is flagged in this selection.", "لا يوجد طالب موسوم في هذا التحديد.") : t("Try another course or search.", "جرّب مقررًا أو بحثًا آخر.")} />}
+      ) : <EmptyState title={courseId && rows.length === 0 ? t("No students enrolled yet", "لا يوجد طلاب مسجلون بعد") : t("No students match", "لا يوجد طلاب مطابقون")} description={filter === "at-risk" ? t("No student is flagged in this selection.", "لا يوجد طالب موسوم في هذا التحديد.") : t("Try another course or search.", "جرّب مقررًا أو بحثًا آخر.")} />}
       <Card className="p-5 text-sm">
         <h2 className="mb-2 font-semibold">{t("How students are flagged", "كيف يُوسم الطلاب")}</h2>
         <ul className="list-disc space-y-1 ps-5 text-muted-foreground">

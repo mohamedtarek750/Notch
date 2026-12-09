@@ -61,6 +61,8 @@ export type Feedback = {
 };
 export type Question = {
   id: string;
+  /** Course association for fictional, course-specific demo fixtures. */
+  courseId?: string;
   bank: Bank;
   type: QType;
   difficulty: Diff;

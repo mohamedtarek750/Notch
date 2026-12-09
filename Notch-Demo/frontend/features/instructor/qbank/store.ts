@@ -21,7 +21,7 @@ export const defaultFilters = (): Filters => ({
 });
 export type AssessmentKind = "diagnostic" | "quiz" | "practice" | "exam";
 export type Assessment = {
-  id: string; title: string; kind: AssessmentKind; minutes: number; grading: "auto" | "mixed";
+  id: string; title: string; kind: AssessmentKind; minutes: number; grading: "auto" | "mixed"; courseId?: string;
   items: { questionId: string; marks: number }[]; saved: boolean;
 };
 
@@ -71,8 +71,38 @@ function seedQuestions(): Question[] {
     q.status = status;
     q.createdAt = `2026-11-${String(10 + (i % 10)).padStart(2, "0")}T09:00:00+02:00`;
     if (flag) q.validation[flag as "relevance" | "math"] = { status: flag === "math" ? "failed" : "review", note: flag === "math" ? ["Re-computation gave a different final value.", "أعطت إعادة الحساب قيمة نهائية مختلفة."] : ["The wording is only loosely tied to the selected concept.", "الصياغة مرتبطة بالمفهوم المحدد بشكل فضفاض فقط."] };
+    q.courseId = "mathematics";
     out.push(q);
   });
+  const courseSamples = [
+    { courseId: "python", bank: "practice" as const, id: "PQ-PY-001", text: ["What does len([3, 5, 8]) return in Python?", "ما ناتج len([3, 5, 8]) في بايثون؟"] as const, options: [["2", "٢"] as const, ["3", "٣"] as const, ["8", "٨"] as const, ["An error", "خطأ"] as const], answer: ["3", "٣"] as const },
+    { courseId: "algorithms", bank: "practice" as const, id: "PQ-ALG-001", text: ["For a sorted array, what is the time complexity of binary search?", "ما التعقيد الزمني للبحث الثنائي في مصفوفة مرتبة؟"] as const, options: [["O(1)", "O(1)"] as const, ["O(log n)", "O(log n)"] as const, ["O(n)", "O(n)"] as const, ["O(n²)", "O(n²)"] as const], answer: ["O(log n)", "O(log n)"] as const },
+    { courseId: "ai", bank: "practice" as const, id: "PQ-AI-001", text: ["In supervised learning, what does a training label represent?", "ماذا تمثل التسمية في التعلم الخاضع للإشراف؟"] as const, options: [["The target outcome", "النتيجة المستهدفة"] as const, ["The model size", "حجم النموذج"] as const, ["A random seed", "بذرة عشوائية"] as const, ["The learning rate", "معدل التعلم"] as const], answer: ["The target outcome", "النتيجة المستهدفة"] as const },
+    { courseId: "mathematics", bank: "practice" as const, id: "PQ-MATH-001", text: ["What is the derivative of x²?", "ما مشتقة x²؟"] as const, options: [["x", "x"] as const, ["2x", "2x"] as const, ["x³", "x³"] as const, ["2", "2"] as const], answer: ["2x", "2x"] as const },
+    { courseId: "english", bank: "practice" as const, id: "PQ-ENG-001", text: ["Which sentence uses a clear academic claim?", "أي جملة تعرض حجة أكاديمية واضحة؟"] as const, options: [["Reading is nice.", "القراءة جميلة."] as const, ["Regular reading builds vocabulary and improves comprehension.", "القراءة المنتظمة توسع المفردات وتحسن الفهم."] as const, ["Books are everywhere.", "الكتب في كل مكان."] as const, ["I read yesterday.", "قرأت أمس."] as const], answer: ["Regular reading builds vocabulary and improves comprehension.", "القراءة المنتظمة توسع المفردات وتحسن الفهم."] as const },
+  ];
+  for (const [index, sample] of courseSamples.entries()) {
+    const q = generate({ bank: sample.bank, type: "mcq", difficulty: "easy", bloom: "understand", marks: 1, lang: "both", conceptIds: ["prob"], feedback: fullFeedback, seed: 9100 + index }, sample.id);
+    q.courseId = sample.courseId;
+    q.text = [...sample.text];
+    q.options = sample.options.map(([en, ar], optionIndex) => ({ id: `opt-${optionIndex + 1}`, text: [en, ar], correct: en === sample.answer[0] }));
+    q.answer = [...sample.answer];
+    q.createdAt = "2026-12-01T09:00:00+02:00";
+    q.status = "approved";
+    out.push(q);
+  }
+  for (const [index, sample] of courseSamples.entries()) {
+    const id = sample.id.replace("PQ-", "EQ-");
+    const q = generate({ bank: "exam", type: "mcq", difficulty: "medium", bloom: "apply", marks: 2, lang: "both", conceptIds: ["prob"], feedback: noFeedback, seed: 9200 + index, wording: "direct" }, id);
+    q.courseId = sample.courseId;
+    q.text = [...sample.text];
+    q.options = sample.options.map(([en, ar], optionIndex) => ({ id: `opt-${optionIndex + 1}`, text: [en, ar], correct: en === sample.answer[0] }));
+    q.answer = [...sample.answer];
+    q.pattern = "direct";
+    q.createdAt = "2026-12-01T09:00:00+02:00";
+    q.status = "approved";
+    out.push(q);
+  }
   return out;
 }
 

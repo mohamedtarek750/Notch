@@ -70,7 +70,7 @@ const course = (id: string) => `/courses/${encodeURIComponent(id)}`;
 
 /** `session_type` (lecture files only): omitted, a revision keeps its original's type and a new file is a lecture. */
 export type MaterialUpload = { file: File; kind: "lecture" | "umbrella"; title: string; locale?: "en" | "ar"; revision_of?: string; lecture_number?: number; session_type?: SessionType };
-export type Announcement = { id: string; title: Bilingual; body: Bilingual; created_at?: string };
+export type Announcement = { id: string; title: Bilingual; body: Bilingual; created_at?: string; priority?: "high" | "medium" | "low" };
 
 export const instructorApi = {
   upload: (courseId: string, input: MaterialUpload, onProgress?: (percent: number) => void) => {

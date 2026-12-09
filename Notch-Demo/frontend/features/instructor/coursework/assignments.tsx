@@ -1,53 +1,59 @@
 "use client";
 import { useState } from "react";
-import { Archive, Bell, Copy as CopyIcon, Eye, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { Archive, Bell, Copy as CopyIcon, Eye, Pencil, Send, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, NativeSelect, TextInput, newId } from "@/features/instructor/portal/forms";
 import { useInstructorPortal } from "@/features/instructor/portal/store";
-import { roster, assignmentKindLabels, type CourseAssignment } from "@/features/instructor/portal/data";
+import { assignmentKindLabels, type CourseAssignment } from "@/features/instructor/portal/data";
+import { courses } from "@/features/student/portal/data";
+import { useInstructor } from "@/features/instructor/portal/context";
 import { Stat } from "@/features/instructor/analytics/ui";
 import { DAY, aStatusLabel, nowMs, statusOf, type AExt, type AStatusKey } from "./data";
 import { Confirm, Modal, iso16, toIso } from "./modal";
 import { useWork } from "./store";
 import { SubmissionsPanel } from "./submissions";
+import { courseworkForCourse, filterCourseworkKind } from "./create-model";
 import type { Cw } from "./use-coursework";
 
 const tone = { draft: "neutral", scheduled: "progress", published: "success", closed: "warning", archived: "neutral" } as const;
 
 export function useRows(cw: Cw) {
   const content = useInstructorPortal((s) => s.content);
+  const { students } = useInstructor();
   useWork((s) => s.ext);
-  return content.assignments.filter((a) => cw.inScope(a.courseId)).map((a) => {
+  const scoped = cw.scope.flatMap((course) => courseworkForCourse(content.assignments, course.id));
+  return scoped.map((a) => {
     const e = cw.extOf(a.id, a);
     const subs = content.submissions.filter((s) => s.assignmentId === a.id);
     const submitted = subs.filter((s) => s.status !== "missing").length;
     const graded = subs.filter((s) => s.status === "graded").length;
-    return { a, e, status: statusOf(a, e), assigned: roster.length, submitted, graded, waiting: subs.filter((s) => s.status === "submitted").length };
+    const course = courses.find((item) => item.id === a.courseId);
+    const assigned = course?.sharedId ? students.filter((student) => student.enrolledCourseIds.includes(course.sharedId!)).length : 0;
+    return { a, e, status: statusOf(a, e), assigned, submitted, graded, waiting: subs.filter((s) => s.status === "submitted").length };
   }).sort((x, y) => y.a.due.localeCompare(x.a.due));
 }
 
-export function Assignments({ cw }: { cw: Cw }) {
+export function Assignments({ cw, onCreate }: { cw: Cw; onCreate?: () => void }) {
   const { t, num, date, w, pick, archived } = cw;
   const upsert = useInstructorPortal((s) => s.upsert);
   const remove = useInstructorPortal((s) => s.remove);
   const all = useRows(cw);
   const [filter, setFilter] = useState("active");
   const [q, setQ] = useState("");
+  const [kindFilter, setKindFilter] = useState("all");
   const [publish, setPublish] = useState<string | null>(null);
   const [when, setWhen] = useState("");
   const [err, setErr] = useState("");
   const [arch, setArch] = useState<string | null>(null);
   const [del, setDel] = useState<string | null>(null);
   const live = all.filter((r) => r.status !== "archived");
-  const open = live.filter((r) => r.status === "published");
-  const next7 = open.filter((r) => new Date(r.a.due).getTime() - nowMs() <= 7 * DAY);
-  const shown = all.filter((r) => (filter === "active" ? r.status !== "archived" : filter === "all" || r.status === filter) && (!q.trim() || pick(r.a.title).toLowerCase().includes(q.trim().toLowerCase())));
+  const shown = filterCourseworkKind(all.filter((r) => (filter === "active" ? r.status !== "archived" : filter === "all" || r.status === filter) && (!q.trim() || `${pick(r.a.title)} ${pick(r.a.instructions)}`.toLowerCase().includes(q.trim().toLowerCase()))), kindFilter);
   const course = (id: string) => cw.assigned.find((c) => c.id === id)!;
   const duplicate = (a: CourseAssignment, e: AExt) => {
     const id = newId("as");
-    upsert("assignments", { ...a, id, title: [`Copy of ${a.title[0]}`, `نسخة من ${a.title[1] || a.title[0]}`], status: "draft", due: new Date(nowMs() + 7 * DAY).toISOString() });
+    upsert("assignments", { ...a, id, title: [`Copy of ${a.title[0]}`, `نسخة من ${a.title[1] || a.title[0]}`], status: "draft", archived: false, due: new Date(nowMs() + 7 * DAY).toISOString() });
     w.setExt(id, { ...e, scheduledFor: undefined, archived: false });
     w.say(t(`Duplicated as a draft: “Copy of ${a.title[0]}”.`, `تم النسخ كمسودة: «نسخة من ${a.title[1] || a.title[0]}».`));
   };
@@ -63,17 +69,16 @@ export function Assignments({ cw }: { cw: Cw }) {
   const target = all.find((r) => r.a.id === publish);
   return (
     <div className="space-y-6">
-      <section aria-label={t("Assignment overview", "نظرة عامة على الواجبات")} className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Stat label={t("Total assignments", "إجمالي الواجبات")} value={num(live.length)} note={t(`${all.length - live.length} archived`, `${num(all.length - live.length)} مؤرشف`)} />
-        <Stat label={t("Published", "المنشورة")} tone="success" value={num(live.filter((r) => r.status === "published" || r.status === "closed").length)} />
-        <Stat label={t("Upcoming deadlines", "مواعيد قادمة")} tone={next7.length ? "warning" : undefined} value={num(next7.length)} note={t("due within 7 days", "خلال 7 أيام")} />
-        <Stat label={t("Pending submissions", "تسليمات منتظرة")} value={num(open.reduce((s, r) => s + (r.assigned - r.submitted), 0))} note={t("on open assignments", "في الواجبات المفتوحة")} />
-        <Stat label={t("Pending grading", "بانتظار التصحيح")} tone={live.some((r) => r.waiting) ? "warning" : undefined} value={num(live.reduce((s, r) => s + r.waiting, 0))} />
+      <section aria-label={t("Coursework summary", "ملخص الأعمال الدراسية")} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label={t("Total coursework", "إجمالي الأعمال الدراسية")} value={num(live.length)} />
+        <Stat label={t("Published", "المنشورة")} tone="success" value={num(live.filter((r) => r.status === "published").length)} />
+        <Stat label={t("Drafts", "المسودات")} value={num(live.filter((r) => r.status === "draft").length)} />
+        <Stat label={t("Pending grading", "بانتظار التصحيح")} tone={live.some((r) => r.waiting) ? "warning" : undefined} value={num(live.reduce((sum, r) => sum + r.waiting, 0))} />
       </section>
       <div className="flex flex-wrap items-center gap-3">
         <TextInput aria-label={t("Search assignments", "البحث في الواجبات")} placeholder={t("Search assignments", "البحث في الواجبات")} className="max-w-64" value={q} onChange={(e) => setQ(e.target.value)} />
-        <NativeSelect aria-label={t("Filter by status", "التصفية حسب الحالة")} className="w-auto" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="active">{t("Active (not archived)", "النشطة (غير المؤرشفة)")}</option><option value="all">{t("All, including archived", "الكل بما فيها المؤرشفة")}</option>{(Object.keys(aStatusLabel) as AStatusKey[]).map((k) => <option key={k} value={k}>{t(aStatusLabel[k])}</option>)}</NativeSelect>
-        <Button className="ms-auto" disabled={archived} onClick={() => w.openWizard("new")}><Plus aria-hidden="true" />{t("Create assignment", "إنشاء واجب")}</Button>
+        <NativeSelect aria-label={t("Filter by type", "تصفية حسب النوع")} className="w-auto" value={kindFilter} onChange={(event) => setKindFilter(event.target.value)}><option value="all">{t("All coursework", "كل الأعمال الدراسية")}</option><option value="quiz">{t("Quizzes", "الاختبارات القصيرة")}</option><option value="assessment">{t("Assessments", "التقييمات")}</option><option value="assignment">{t("Assignments", "الواجبات")}</option></NativeSelect>
+        <NativeSelect aria-label={t("Filter by status", "تصفية حسب الحالة")} className="w-auto" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="active">{t("Active", "النشطة")}</option><option value="all">{t("All, including archived", "الكل بما فيها المؤرشفة")}</option>{(Object.keys(aStatusLabel) as AStatusKey[]).map((k) => <option key={k} value={k}>{t(aStatusLabel[k])}</option>)}</NativeSelect>
       </div>
       {shown.length ? (
         <Card className="overflow-x-auto">
@@ -87,9 +92,9 @@ export function Assignments({ cw }: { cw: Cw }) {
                   <td className="whitespace-nowrap p-3">{course(a.courseId).code}</td>
                   <td className="whitespace-nowrap p-3">{date(a.due)}<span className="block text-xs text-muted-foreground">{date(a.due, { hour: "2-digit", minute: "2-digit" })}</span></td>
                   <td className="p-3 tabular-nums">{num(a.maxGrade)}</td>
-                  <td className="p-3 tabular-nums">{num(assigned)}</td>
-                  <td className="p-3"><Progress value={submitted} max={assigned} label={t("Submission progress", "تقدم التسليم")} /></td>
-                  <td className="p-3"><Progress value={graded} max={submitted} label={t("Grading progress", "تقدم التصحيح")} /></td>
+                  <td className="p-3 tabular-nums">{assigned ? num(assigned) : "—"}</td>
+                  <td className="p-3">{assigned ? <Progress value={submitted} max={assigned} label={t("Submission progress", "تقدم التسليم")} /> : <span aria-label={t("Roster data unavailable", "بيانات قائمة الطلاب غير متاحة")}>—</span>}</td>
+                  <td className="p-3">{submitted ? <Progress value={graded} max={submitted} label={t("Grading progress", "تقدم التصحيح")} /> : <span aria-label={t("No submission data", "لا توجد بيانات تسليم")}>—</span>}</td>
                   <td className="p-3"><Badge tone={tone[status]}>{t(aStatusLabel[status])}</Badge>{status === "scheduled" && e.scheduledFor && <span className="mt-1 block text-xs text-muted-foreground">{date(e.scheduledFor)}</span>}</td>
                   <td className="p-3"><div className="flex flex-wrap gap-1">
                     <Button size="sm" onClick={() => cw.setViewing(a.id)}><Eye aria-hidden="true" />{t("Submissions", "التسليمات")}</Button>
@@ -97,7 +102,7 @@ export function Assignments({ cw }: { cw: Cw }) {
                     <Button size="icon-sm" variant="outline" disabled={archived} onClick={() => duplicate(a, e)} aria-label={t(`Duplicate ${pick(a.title)}`, `نسخ ${pick(a.title)}`)} title={t("Duplicate", "نسخ")}><CopyIcon /></Button>
                     {status !== "archived" && <Button size="icon-sm" variant="outline" disabled={archived} onClick={() => { setPublish(a.id); setWhen(e.scheduledFor ? iso16(e.scheduledFor) : ""); setErr(""); }} aria-label={t(`Publish or schedule ${pick(a.title)}`, `نشر أو جدولة ${pick(a.title)}`)} title={t("Publish / schedule", "نشر / جدولة")}><Send /></Button>}
                     {(status === "published") && <Button size="icon-sm" variant="outline" onClick={() => w.openCompose({ courseId: a.courseId, kind: "assignment", audience: { type: "course" }, title: `Reminder: ${a.title[0]} is due ${date(a.due)}`, body: `Please submit “${a.title[0]}” by ${date(a.due)}.` })} aria-label={t(`Send reminder for ${pick(a.title)}`, `إرسال تذكير بشأن ${pick(a.title)}`)} title={t("Send reminder", "إرسال تذكير")}><Bell /></Button>}
-                    {status === "archived" ? <Button size="sm" variant="outline" onClick={() => { w.setExt(a.id, { archived: false }); w.say(t("Restored from archive.", "تمت الاستعادة من الأرشيف.")); }}>{t("Restore", "استعادة")}</Button> : <Button size="icon-sm" variant="outline" disabled={archived} onClick={() => setArch(a.id)} aria-label={t(`Archive ${pick(a.title)}`, `أرشفة ${pick(a.title)}`)} title={t("Archive", "أرشفة")}><Archive /></Button>}
+                    {status === "archived" ? <Button size="sm" variant="outline" onClick={() => { upsert("assignments", { ...a, archived: false }); w.setExt(a.id, { archived: false }); w.say(t("Restored from archive.", "تمت الاستعادة من الأرشيف.")); }}>{t("Restore", "استعادة")}</Button> : <Button size="icon-sm" variant="outline" disabled={archived} onClick={() => setArch(a.id)} aria-label={t(`Archive ${pick(a.title)}`, `أرشفة ${pick(a.title)}`)} title={t("Archive", "أرشفة")}><Archive /></Button>}
                     {status === "draft" && <Button size="icon-sm" variant="ghost" className="text-danger" onClick={() => setDel(a.id)} aria-label={t(`Delete ${pick(a.title)}`, `حذف ${pick(a.title)}`)} title={t("Delete", "حذف")}><Trash2 /></Button>}
                   </div></td>
                 </tr>
@@ -105,7 +110,7 @@ export function Assignments({ cw }: { cw: Cw }) {
             </tbody>
           </table>
         </Card>
-      ) : <EmptyState title={t("No assignments", "لا توجد واجبات")} description={all.length ? t("No assignment matches these filters.", "لا واجب يطابق هذه المرشحات.") : t("Create your first assignment to get started.", "أنشئ أول واجب للبدء.")} action={<Button disabled={archived} onClick={() => w.openWizard("new")}>{t("Create assignment", "إنشاء واجب")}</Button>} />}
+      ) : <EmptyState title={t(q ? "No search results" : kindFilter !== "all" ? "No coursework matches this filter" : "No coursework yet", q ? "لا توجد نتائج للبحث" : kindFilter !== "all" ? "لا توجد أعمال دراسية مطابقة" : "لا توجد أعمال دراسية بعد")} description={t(q || kindFilter !== "all" ? "Adjust the search or type filter." : "Create your first quiz, assessment, or assignment.", q || kindFilter !== "all" ? "عدّل البحث أو مرشح النوع." : "أنشئ أول اختبار أو تقييم أو واجب.")} action={onCreate && !q ? <Button onClick={onCreate}>{t("Create coursework", "إنشاء عمل دراسي")}</Button> : undefined} />}
       {cw.viewing && <SubmissionsPanel cw={cw} />}
 
       <Modal open={!!target} onOpenChange={(o) => !o && setPublish(null)} title={t("Publish or schedule", "نشر أو جدولة")} description={target ? pick(target.a.title) : ""}
@@ -114,7 +119,7 @@ export function Assignments({ cw }: { cw: Cw }) {
         <p className="text-sm text-muted-foreground">{t("Choose “Publish now” to open it immediately, or pick a time and choose “Schedule”.", "اختر «نشر الآن» لفتحه فورًا، أو حدّد وقتًا واختر «جدولة».")}</p>
         {err && <p role="alert" className="text-sm text-danger">{err}</p>}
       </Modal>
-      <Confirm open={!!arch} onOpenChange={(o) => !o && setArch(null)} title={t("Archive this assignment?", "أرشفة هذا الواجب؟")} description={t("Archived assignments disappear from the active list and from students. Submissions and grades are kept, and you can restore it later.", "تختفي الواجبات المؤرشفة من القائمة النشطة ومن الطلاب. تُحفظ التسليمات والدرجات ويمكنك الاستعادة لاحقًا.")} action={t("Archive", "أرشفة")} onConfirm={() => { if (arch) { w.setExt(arch, { archived: true }); w.say(t("Archived. Find it under “All, including archived”.", "تمت الأرشفة. ستجده ضمن «الكل بما فيها المؤرشفة».")); } setArch(null); }} />
+      <Confirm open={!!arch} onOpenChange={(o) => !o && setArch(null)} title={t("Archive this assignment?", "أرشفة هذا الواجب؟")} description={t("Archived assignments disappear from the active list and from students. Submissions and grades are kept, and you can restore it later.", "تختفي الواجبات المؤرشفة من القائمة النشطة ومن الطلاب. تُحفظ التسليمات والدرجات ويمكنك الاستعادة لاحقًا.")} action={t("Archive", "أرشفة")} onConfirm={() => { if (arch) { const item = all.find((row) => row.a.id === arch)?.a; if (item) upsert("assignments", { ...item, archived: true }); w.setExt(arch, { archived: true }); w.say(t("Archived. Find it under “All, including archived”.", "تمت الأرشفة. ستجده ضمن «الكل بما فيها المؤرشفة».")); } setArch(null); }} />
       <Confirm open={!!del} onOpenChange={(o) => !o && setDel(null)} title={t("Delete this draft?", "حذف هذه المسودة؟")} description={t("The draft and its settings are removed permanently. This cannot be undone.", "تُحذف المسودة وإعداداتها نهائيًا. لا يمكن التراجع.")} action={t("Delete", "حذف")} onConfirm={() => { if (del) { remove("assignments", del); w.say(t("Draft deleted.", "تم حذف المسودة.")); } setDel(null); }} />
     </div>
   );

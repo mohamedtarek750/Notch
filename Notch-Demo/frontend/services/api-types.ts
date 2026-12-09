@@ -252,7 +252,7 @@ export type BuildHistory = { items: KnowledgeBuild[]; request: Job | null };
 export type EdgeType = "prerequisite" | "related" | "optional_bridge" | "is_a" | "part_of" | "used_in" | "solves";
 export type EdgeReview = { proposal_id: string; accept: { from: string; to: string; type?: EdgeType }[]; resolutions?: Record<string, string>; reject_concepts?: string[] };
 export type GraphRelease = { release_id?: string; published_at?: string; concepts?: { id: string; label: Bilingual; evidence_ids?: string[]; /** Instructors only: "foundation" for a concept the course builds on. */ scope?: "course" | "foundation"; /** Instructors only: the course that teaches an imported concept. */ imported_from?: string }[]; edges?: { from: string; to: string; type?: string; evidence_ids?: string[]; origin?: string }[] };
-export type Announcement = { id: string; title: Bilingual; body: Bilingual; created_at?: string };
+export type Announcement = { id: string; title: Bilingual; body: Bilingual; created_at?: string; priority?: "high" | "medium" | "low" };
 
 export type Dashboard = { course_id: string; students: number; objectives: { objective_id: string; title: Bilingual; mean_mastery: number; bands: Record<string, number> }[]; at_risk: { student_id: string; name: Bilingual; reason_code: string }[]; scope_misses?: ScopeMisses };
 /** D44(5): refused tutor questions, numbers only. */
