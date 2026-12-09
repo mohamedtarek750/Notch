@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { AppearanceControl } from "@/components/layout/appearance";
 import { renderActivity, type Block, type ActivityState, type Mode, type Action } from "@/dev/activity-lab/renderers";
 import { fixtureQuestion, evaluateFixtureAnswer } from "./fixture-checks";
 import styles from "./student-learning-workspace.module.css";
@@ -29,7 +30,6 @@ export function StudentLearningWorkspace() {
   const [tab, setTab] = useState<"chat" | "content">("chat");
   const [settings, setSettings] = useState(false);
   const [scope, setScope] = useState<"explanation" | "session">("explanation");
-  const [dark, setDark] = useState(false);
   const [answer, setAnswer] = useState<number | null>(null);
   const [hint, setHint] = useState(false);
   const [assistanceUsed, setAssistanceUsed] = useState(false);
@@ -56,7 +56,6 @@ export function StudentLearningWorkspace() {
   }
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDark(document.documentElement.dataset.notchTheme !== "light");
       const profile = new URLSearchParams(location.search).get("fixtureProfile");
       if (profile && /^[0-5]$/.test(profile)) { void request({ operation: "start", profile: Number(profile), journey: true }); return; }
       try { const saved = localStorage.getItem(storageKey); if (saved) { void request({ operation: "resume", ...JSON.parse(saved) }); return; } } catch { /* start clean fixture */ }
@@ -74,10 +73,9 @@ export function StudentLearningWorkspace() {
   const isCorrect = outcome === "correct_independent" || outcome === "completed";
   const sendActivity = (action: Action) => { void request({ operation: "activity", action }); };
   const suggest = (text: string, reply: string) => setMessages(items => [...items, { from: "You", text }, { from: "Study guide · scripted fixture", text: reply }]);
-  function toggleTheme() { const theme = dark ? "light" : "dark"; document.documentElement.dataset.notchTheme = theme; localStorage.setItem("notch-appearance", theme); setDark(!dark); }
 
   return <section className={styles.shell} aria-label="Personalized learning development preview">
-    <div className={styles.topline}><Link href="/student/courses">← My Courses</Link><span>CET351 / Classification outcomes</span><button onClick={toggleTheme}>{dark ? "Light theme" : "Midnight theme"}</button></div>
+    <div className={styles.topline}><Link href="/student/courses">← My Courses</Link><span>CET351 / Classification outcomes</span><AppearanceControl /></div>
     <div className={styles.disclosure}>Synthetic learning preview · No published materials or academic records are changed.</div>
     <div className={styles.mobileNav} aria-label="Learning panels">{(["roadmap", "learning", "support"] as const).map(name => <button key={name} aria-current={panel === name ? "page" : undefined} onClick={() => setPanel(name)}>{name === "support" ? "Chat / Content" : name[0].toUpperCase() + name.slice(1)}</button>)}</div>
     <div className={styles.columns} data-panel={panel}>

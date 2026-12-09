@@ -74,7 +74,7 @@ export function LandingPage({ startRoute }: { startRoute: string }) {
           </nav>
           <div className="nl-nav__actions">
             <button type="button" className="nl-icon-btn nl-icon-btn--text" onClick={() => setLang(rtl ? "en" : "ar")} aria-label={copy.langSwitch} lang={rtl ? "en" : "ar"}><Languages size={16} aria-hidden="true" /><span>{copy.langLabel}</span></button>
-            <button type="button" className="nl-icon-btn" onClick={() => setAppearance(appearance === "dark" ? "light" : "dark")} aria-label={appearance === "dark" ? copy.toLight : copy.toDark}>
+            <button type="button" className="nl-icon-btn" title={appearance === "dark" ? copy.toLight : copy.toDark} onClick={() => setAppearance(appearance === "dark" ? "light" : "dark")} aria-label={appearance === "dark" ? copy.toLight : copy.toDark}>
               <Sun size={17} className="nl-theme-icon nl-theme-icon--sun" aria-hidden="true" />
               <Moon size={17} className="nl-theme-icon nl-theme-icon--moon" aria-hidden="true" />
             </button>
