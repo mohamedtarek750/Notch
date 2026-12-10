@@ -20,7 +20,7 @@ import {
 } from "./live-activity-model";
 
 const KIND: Record<ActivityKind, [string, string]> = {
-  assignment: ["Assignment", "واجب"], quiz: ["Quiz", "اختبار قصير"], exam: ["Exam", "امتحان"], practical: ["Practical", "عملي"],
+  assignment: ["Assignment", "واجب"], quiz: ["Quiz", "اختبار قصير"], exam: ["Assessment", "تقييم"], practical: ["Practical", "عملي"],
 };
 const DELIVERY: Record<ActivityDelivery, [string, string]> = {
   file_submission: ["File submission", "تسليم ملف"], online_attempt: ["Online attempt", "محاولة إلكترونية"], offline: ["In class or on paper", "داخل القاعة أو ورقيًا"],
@@ -138,7 +138,7 @@ export function LiveActivities({ creating, onCreated, initialKind = "assignment"
         </Card>
       ) : <EmptyState title={t("No activities", "لا توجد أنشطة")} description={all.length ? t("No activity matches these filters.", "لا نشاط يطابق هذه المرشحات.") : t("Create your first assignment, quiz or exam to get started.", "أنشئ أول واجب أو اختبار أو امتحان للبدء.")} action={<Button onClick={() => setEditing("new")}>{t("Create assignment", "إنشاء واجب")}</Button>} />}
 
-      {current && <ActivityEditor key={current === "new" ? "new" : current.id} courseId={courseId} activity={current === "new" ? null : current} initialKind={initialKind}
+      {current && <ActivityEditor key={current === "new" ? `new:${initialKind}` : current.id} courseId={courseId} activity={current === "new" ? null : current} initialKind={initialKind}
         onClose={closeEditor}
         onSaved={(saved, created) => { setRows(list => (created ? [...(list ?? []), saved] : (list ?? []).map(row => (row.id === saved.id ? saved : row)))); setNotice(created ? t("Saved as a draft.", "تم الحفظ كمسودة.") : t("Changes saved.", "تم حفظ التغييرات.")); closeEditor(); }} />}
       <Modal open={!!publishing} onOpenChange={o => !o && setPublishing(null)} title={t("Publish this activity?", "نشر هذا النشاط؟")} description={publishing ? pick(publishing.title) : ""}
@@ -186,7 +186,7 @@ function ActivityEditor({ courseId, activity, initialKind, onClose, onSaved }: {
   };
 
   return (
-    <Modal open onOpenChange={o => !o && onClose()} size="xl" title={activity ? t("Edit activity", "تعديل النشاط") : t("Create assignment", "إنشاء واجب")}
+    <Modal open onOpenChange={o => !o && onClose()} size="xl" title={activity ? t("Edit activity", "تعديل النشاط") : t("Create", "إنشاء") + " " + t(...KIND[form.kind])}
       description={t("All times are in Cairo time.", "جميع الأوقات بتوقيت القاهرة.")}
       footer={<><Button variant="outline" onClick={onClose}>{t("Cancel", "إلغاء")}</Button><Button disabled={saving} onClick={save}>{activity ? t("Save changes", "حفظ التغييرات") : t("Save as draft", "حفظ كمسودة")}</Button></>}>
       <div className="grid gap-4 md:grid-cols-2">
