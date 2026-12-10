@@ -76,7 +76,7 @@ export function InstructorCourseCard({ course }: { course: Course }) {
   const { t, num, content, students, ready } = useInstructor();
   const stats = courseStats(course, students, content);
   return (
-    <Card as="article" className="group flex h-full min-h-[350px] flex-col overflow-hidden transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-card motion-reduce:transition-none">
+    <Card as="article" className="group flex h-full flex-col overflow-hidden transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-card motion-reduce:transition-none">
         <div className={cn("h-1", bar[course.tone])} />
         <div className="flex flex-1 flex-col p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
@@ -88,9 +88,24 @@ export function InstructorCourseCard({ course }: { course: Course }) {
               {course.code}
             </span>
           </div>
-          <h3 className="min-h-[3.5rem] text-lg font-semibold leading-snug [overflow-wrap:anywhere] group-hover:text-primary">
+          <h3 className="text-lg font-semibold leading-snug [overflow-wrap:anywhere] group-hover:text-primary">
             {t(course.title)}
           </h3>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {stats.toGrade > 0 && (
+              <Badge tone="warning">
+                {num(stats.toGrade)} {t("to grade", "بانتظار التقييم")}
+              </Badge>
+            )}
+            {stats.counts["at-risk"] > 0 && (
+              <Badge tone="danger">
+                {num(stats.counts["at-risk"])} {t("at risk", "معرّضون للتعثر")}
+              </Badge>
+            )}
+            {stats.toGrade === 0 && stats.counts["at-risk"] === 0 && (
+              <Badge tone="success">{t("All clear", "كل شيء على ما يرام")}</Badge>
+            )}
+          </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {num(stats.rows.length)} {t("students enrolled", "طلاب مسجلون")} ·{" "}
             {num(course.lectures.length)} {t("lectures", "محاضرات")} ·{" "}
@@ -99,7 +114,7 @@ export function InstructorCourseCard({ course }: { course: Course }) {
           <p className="mb-4 mt-3 text-sm leading-6 text-muted-foreground">
             {t(course.description)}
           </p>
-          <div className="mt-auto pt-5" aria-busy={!ready}>
+          <div className="mt-4" aria-busy={!ready}>
             <div className="mb-2 flex justify-between text-sm">
               <span className="text-muted-foreground">
                 {t("Average completion", "متوسط الإكمال")}
@@ -110,23 +125,6 @@ export function InstructorCourseCard({ course }: { course: Course }) {
               value={stats.avgCompletion}
               aria-label={t("Average completion", "متوسط الإكمال")}
             />
-          </div>
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
-            <div className="flex flex-wrap gap-2">
-              {stats.toGrade > 0 && (
-                <Badge tone="warning">
-                  {num(stats.toGrade)} {t("to grade", "بانتظار التقييم")}
-                </Badge>
-              )}
-              {stats.counts["at-risk"] > 0 && (
-                <Badge tone="danger">
-                  {num(stats.counts["at-risk"])} {t("at risk", "معرّضون للتعثر")}
-                </Badge>
-              )}
-              {stats.toGrade === 0 && stats.counts["at-risk"] === 0 && (
-                <Badge tone="success">{t("All clear", "كل شيء على ما يرام")}</Badge>
-              )}
-            </div>
           </div>
           <Button asChild className="mt-4 w-full"><Link href={courseHref(course.id)}>{t("Manage course", "إدارة المقرر")}</Link></Button>
         </div>
@@ -140,7 +138,7 @@ export function LiveCourseCard({ course }: { course: LiveCourse }) {
   const { t, language } = useInstructor();
   const { setCourseId } = useRequiredLive();
   return (
-    <Card as="article" className="group flex h-full min-h-[350px] flex-col overflow-hidden transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-card motion-reduce:transition-none">
+    <Card as="article" className="group flex h-full flex-col overflow-hidden transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-card motion-reduce:transition-none">
         <div className={cn("h-1", bar.violet)} />
         <div className="flex flex-1 flex-col p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
@@ -150,8 +148,8 @@ export function LiveCourseCard({ course }: { course: LiveCourse }) {
               <CourseTermTag term={course.term} language={language} />
             </span>
           </div>
-          <h3 className="min-h-[3.5rem] text-lg font-semibold leading-snug [overflow-wrap:anywhere] group-hover:text-primary">{course.title[language]}</h3>
-          <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+          <h3 className="text-lg font-semibold leading-snug [overflow-wrap:anywhere] group-hover:text-primary">{course.title[language]}</h3>
+          <div className="mt-3 flex flex-wrap gap-2">
             <div className="flex flex-wrap gap-2">
               <Badge tone={course.can_review ? "success" : "neutral"}>{course.can_review ? t("Can review", "يمكنه المراجعة") : t("View only", "عرض فقط")}</Badge>
               <Badge tone={course.can_publish ? "success" : "neutral"}>{course.can_publish ? t("Can publish", "يمكنه النشر") : t("Cannot publish", "لا يمكنه النشر")}</Badge>
