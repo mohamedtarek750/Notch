@@ -1,7 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { SunMoon } from "lucide-react";
+import { useId, useSyncExternalStore } from "react";
+import { Moon, Sun } from "lucide-react";
 import { useShellCopy } from "./shell-copy";
 
 const storageKey = "notch-appearance";
@@ -50,18 +50,27 @@ export function useAppearance(): Appearance {
 export function AppearanceControl() {
   const { text } = useShellCopy();
   const value = useAppearance();
+  const tooltipId = useId();
+  const next = value === "dark" ? "light" : "dark";
   return (
-    <label title={text("Appearance")} className="relative grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
-      <SunMoon className="size-5" aria-hidden="true" />
-      <select
-        aria-label={text("Appearance")}
-        className="absolute inset-0 size-full cursor-pointer opacity-0"
-        value={value}
-        onChange={event => selectAppearance(event.target.value as Appearance)}
+    <span className="group relative inline-flex shrink-0">
+      <button
+        type="button"
+        title={text(next === "light" ? "Switch to light mode" : "Switch to dark mode")}
+        aria-label={text(next === "light" ? "Switch to light mode" : "Switch to dark mode")}
+        aria-describedby={tooltipId}
+        aria-pressed={value === "dark"}
+        onClick={() => selectAppearance(next)}
+        className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted active:bg-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
       >
-        <option value="light">{text("Light")}</option>
-        <option value="dark">{text("Dark")}</option>
-      </select>
-    </label>
+        <span className="grid size-5 place-items-center">
+          <Sun className={"col-start-1 row-start-1 size-5 transition duration-200 motion-reduce:transition-none " + (value === "dark" ? "rotate-0 scale-100 opacity-100" : "-rotate-45 scale-75 opacity-0")} aria-hidden="true" />
+          <Moon className={"col-start-1 row-start-1 size-5 transition duration-200 motion-reduce:transition-none " + (value === "light" ? "rotate-0 scale-100 opacity-100" : "rotate-45 scale-75 opacity-0")} aria-hidden="true" />
+        </span>
+      </button>
+      <span id={tooltipId} role="tooltip" className="pointer-events-none absolute end-0 top-full z-50 mt-2 w-max max-w-48 rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs font-medium text-popover-foreground opacity-0 shadow-raised transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none">
+        {text(next === "light" ? "Switch to light mode" : "Switch to dark mode")}
+      </span>
+    </span>
   );
 }

@@ -76,11 +76,7 @@ export function InstructorCourseCard({ course }: { course: Course }) {
   const { t, num, content, students, ready } = useInstructor();
   const stats = courseStats(course, students, content);
   return (
-    <Link
-      href={courseHref(course.id)}
-      className="group block h-full rounded-xl outline-none transition-transform hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <Card className="flex h-full flex-col overflow-hidden transition-colors group-hover:border-primary/50">
+    <Card as="article" className="group flex h-full min-h-[350px] flex-col overflow-hidden transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-card motion-reduce:transition-none">
         <div className={cn("h-1", bar[course.tone])} />
         <div className="flex flex-1 flex-col p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
@@ -92,7 +88,7 @@ export function InstructorCourseCard({ course }: { course: Course }) {
               {course.code}
             </span>
           </div>
-          <h3 className="text-lg font-semibold leading-snug group-hover:text-primary">
+          <h3 className="min-h-[3.5rem] text-lg font-semibold leading-snug [overflow-wrap:anywhere] group-hover:text-primary">
             {t(course.title)}
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -131,13 +127,10 @@ export function InstructorCourseCard({ course }: { course: Course }) {
                 <Badge tone="success">{t("All clear", "كل شيء على ما يرام")}</Badge>
               )}
             </div>
-            <span className="text-sm font-semibold text-primary">
-              {t("Manage course", "إدارة المقرر")}
-            </span>
           </div>
+          <Button asChild className="mt-4 w-full"><Link href={courseHref(course.id)}>{t("Manage course", "إدارة المقرر")}</Link></Button>
         </div>
       </Card>
-    </Link>
   );
 }
 
@@ -147,12 +140,7 @@ export function LiveCourseCard({ course }: { course: LiveCourse }) {
   const { t, language } = useInstructor();
   const { setCourseId } = useRequiredLive();
   return (
-    <Link
-      href={`/instructor/courses/${encodeURIComponent(course.id)}/progress`}
-      onClick={() => setCourseId(course.id)}
-      className="group block h-full rounded-xl outline-none transition-transform hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <Card className="flex h-full flex-col overflow-hidden transition-colors group-hover:border-primary/50">
+    <Card as="article" className="group flex h-full min-h-[350px] flex-col overflow-hidden transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-card motion-reduce:transition-none">
         <div className={cn("h-1", bar.violet)} />
         <div className="flex flex-1 flex-col p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
@@ -162,17 +150,16 @@ export function LiveCourseCard({ course }: { course: LiveCourse }) {
               <CourseTermTag term={course.term} language={language} />
             </span>
           </div>
-          <h3 className="text-lg font-semibold leading-snug group-hover:text-primary">{course.title[language]}</h3>
+          <h3 className="min-h-[3.5rem] text-lg font-semibold leading-snug [overflow-wrap:anywhere] group-hover:text-primary">{course.title[language]}</h3>
           <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-4">
             <div className="flex flex-wrap gap-2">
               <Badge tone={course.can_review ? "success" : "neutral"}>{course.can_review ? t("Can review", "يمكنه المراجعة") : t("View only", "عرض فقط")}</Badge>
               <Badge tone={course.can_publish ? "success" : "neutral"}>{course.can_publish ? t("Can publish", "يمكنه النشر") : t("Cannot publish", "لا يمكنه النشر")}</Badge>
             </div>
-            <span className="text-sm font-semibold text-primary">{t("Manage course", "إدارة المقرر")}</span>
           </div>
+          <Button asChild className="mt-4 w-full"><Link href={`/instructor/courses/${encodeURIComponent(course.id)}/progress`} onClick={() => setCourseId(course.id)}>{t("Manage course", "إدارة المقرر")}</Link></Button>
         </div>
       </Card>
-    </Link>
   );
 }
 

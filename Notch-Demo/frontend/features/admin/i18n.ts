@@ -33,6 +33,8 @@ export const AR: Record<string, string> = {
   "Collapse sidebar": "طي القائمة الجانبية",
   "Expand sidebar": "توسيع القائمة الجانبية",
   Appearance: "المظهر",
+  "Switch to light mode": "التبديل إلى المظهر الفاتح",
+  "Switch to dark mode": "التبديل إلى المظهر الداكن",
   "System appearance": "مظهر النظام",
   Light: "فاتح",
   Dark: "داكن",
