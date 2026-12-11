@@ -59,6 +59,32 @@ class OnboardingDraftRequest(StrictSerializer):
     draft = serializers.JSONField()
 
 
+class PersonalizationRequest(StrictSerializer):
+    automatic = serializers.BooleanField(required=False)
+    locks = serializers.ListField(child=serializers.ChoiceField(choices=["style", "detail", "language"]),
+                                  max_length=3, required=False)
+
+    def validate(self, data):
+        if not data:
+            raise serializers.ValidationError("Send automatic, locks or both.")
+        return data
+
+
+class PreferenceChoiceRequest(StrictSerializer):
+    signal = serializers.ChoiceField(choices=["style", "detail", "language", "activity"])
+    value = serializers.CharField(max_length=24)
+
+    def validate(self, data):
+        from .personalization import SIGNALS
+        if data["value"] not in SIGNALS[data["signal"]]:
+            raise serializers.ValidationError({"value": ["Not a choice for this signal."]})
+        return data
+
+
+class EmptyRequest(StrictSerializer):
+    pass
+
+
 class OnboardingCompleteRequest(StrictSerializer):
     pass
 

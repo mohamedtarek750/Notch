@@ -26,13 +26,17 @@ from .onboarding import (
     validate_draft,
 )
 from .parsers import BoundedJSONParser
+from .personalization import personalization_for, record_choice, reset, save_settings
 from .serializers import (
     ConsentRequest,
+    EmptyRequest,
     EraseRequest,
     LoginRequest,
-    PreferencesRequest,
-    OnboardingDraftRequest,
     OnboardingCompleteRequest,
+    OnboardingDraftRequest,
+    PersonalizationRequest,
+    PreferenceChoiceRequest,
+    PreferencesRequest,
 )
 from .services import ROLES, accept_consent, erase_my_data, withdraw_consent
 from .throttling import client_ip, login_attempt
@@ -214,6 +218,43 @@ class OnboardingView(AccountAPIView):
         return Response(onboarding_for(request.user))
 
 
+def require_student(user):
+    if me_for(user, require_active_membership=True).get("role") != "student":
+        from rest_framework.exceptions import PermissionDenied
+        raise PermissionDenied("Personalization is available to students only.")
+
+
+class PersonalizationView(AccountAPIView):
+    """Phase 7: what NOTCH learned from the learner's explicit choices, and the learner's controls over it."""
+
+    def get(self, request):
+        require_student(request.user)
+        return Response(personalization_for(request.user))
+
+    def put(self, request):
+        require_student(request.user)
+        save_settings(request.user, validated(PersonalizationRequest, request))
+        return Response(personalization_for(request.user))
+
+
+class PersonalizationChoiceView(AccountAPIView):
+    """Count one explicit lesson choice (D-LS1). Nothing is stored while automatic personalization is off."""
+
+    def post(self, request):
+        require_student(request.user)
+        data = validated(PreferenceChoiceRequest, request)
+        recorded = record_choice(request.user, data["signal"], data["value"])
+        return Response({"recorded": recorded})
+
+
+class PersonalizationResetView(AccountAPIView):
+    def post(self, request):
+        require_student(request.user)
+        validated(EmptyRequest, request)
+        reset(request.user)
+        return Response(personalization_for(request.user))
+
+
 class OnboardingCompleteView(AccountAPIView):
     def post(self, request):
         if me_for(request.user, require_active_membership=True).get("role") != "student":
@@ -256,6 +297,7 @@ class MyDataView(AccountAPIView):
             "learners": [{"learner_id": str(row.pk), "course_id": row.course_id, "status": row.status} for row in learners],
             "consents": [{"course_id": row.course_id, "status": row.status, "form_version": row.form_version,
                           "consented_at": _timestamp(row.consented_at), "withdrawn_at": _timestamp(row.withdrawn_at)} for row in consents],
+            "personalization": personalization_for(account),
             "event_counts": {}, "mastery": [],  # T-06 adds learning-table aggregates.
         })
 

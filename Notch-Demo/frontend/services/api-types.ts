@@ -35,6 +35,17 @@ export type OnboardingAnswers = {
 /** Every answer is optional; a missing answer means NOTCH decides. `skipped` lists questions passed over. */
 export type OnboardingDraft = Partial<OnboardingAnswers> & { skipped?: (keyof OnboardingAnswers)[] };
 export type OnboardingState = { draft: OnboardingDraft; completed: boolean };
+/** Phase 7 (D-LS1): counts of explicit lesson choices, the learned defaults, and the learner's controls. */
+export type PreferenceSignalName = "style" | "detail" | "language" | "activity";
+export type LearnableKey = "style" | "detail" | "language";
+export type Personalization = {
+  automatic: boolean;
+  locks: LearnableKey[];
+  signals: { signal: PreferenceSignalName; value: string; count: number; last_day: string }[];
+  learned: Partial<{ style: Exclude<TutorStyle, "default">; detail: TutorDetail; language: "ar" | "en" }>;
+  learn_after: number;
+  policy_version: string;
+};
 export type Semester = "fall" | "spring" | "summer";
 /** An academic term as every API returns it. Labels are built from semester and year (lib/academic-term). */
 export type AcademicTerm = { id: string; code: string; semester: Semester; year: number; name: Bilingual; is_current: boolean };

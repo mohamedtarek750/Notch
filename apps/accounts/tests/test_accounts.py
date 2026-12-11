@@ -117,12 +117,18 @@ ENDPOINTS = [
     ("put", "/api/v1/me/onboarding", {"draft": {"learning_language": "english"}}, 401, 200),
     # Every answer is optional (D-LS2): an empty questionnaire completes with automatic defaults.
     ("post", "/api/v1/me/onboarding/complete", {}, 401, 200),
+    # Phase 7 personalization: students only, like onboarding.
+    ("get", "/api/v1/me/personalization", None, 401, 200),
+    ("put", "/api/v1/me/personalization", {"automatic": True}, 401, 200),
+    ("post", "/api/v1/me/personalization/choices", {"signal": "style", "value": "analogy"}, 401, 200),
+    ("post", "/api/v1/me/personalization/reset", {}, 401, 200),
     ("post", "/api/v1/consent", {
         "course_id": "T03-A", "action": "accept", "form_version": "2026-11",
     }, 401, 200),
 ]
 
-STUDENT_ONLY = {"/api/v1/me/onboarding", "/api/v1/me/onboarding/complete"}
+STUDENT_ONLY = {"/api/v1/me/onboarding", "/api/v1/me/onboarding/complete", "/api/v1/me/personalization",
+                "/api/v1/me/personalization/choices", "/api/v1/me/personalization/reset"}
 
 
 @pytest.mark.parametrize("role", [None, "student", "instructor", "advisor"])

@@ -9,6 +9,7 @@ import { api } from "@/services/api-client";
 import type { OnboardingDraft } from "@/services/api-types";
 import { useStudentPortal } from "@/features/student/portal/store";
 import { allQuestions, chooseAnswer, hasAnswer, isSelected, resetAnswer, skipUnanswered, steps, type Question } from "./onboarding-questions";
+import { PersonalizationSettings } from "./personalization-settings";
 import { ApiFeedback, useLiveSession } from "./workspace";
 
 /**
@@ -98,5 +99,6 @@ export function LiveStudentPreferences({ firstAccess = false }: { firstAccess?: 
             {firstAccess && <Button asChild variant="outline"><Link href="/student">{t("Continue to home", "المتابعة إلى الصفحة الرئيسية")}</Link></Button>}
           </div>
         </form>}
+    {!firstAccess && <PersonalizationSettings />}
   </Card>;
 }

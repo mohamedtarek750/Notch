@@ -96,14 +96,24 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
     return () => window.removeEventListener("keydown", onKey);
   }, [focus, settings]);
   const presentation = me.preferences?.presentation;
-  const [style, setStyle] = useState<TutorStyle>(presentation ? preferredStyle[presentation] : "default");
   // Saved preferences give the defaults; a Personalize choice overrides them for this lesson only (null = default).
   const saved = useRemote("onboarding-preferences", 0, () => api.onboarding());
   const defaults = explanationDefaults(saved.data?.draft);
+  // Phase 7: a value the learner chose repeatedly becomes the default (unless turned off or locked in Settings).
+  const personalization = useRemote("personalization", 0, () => api.personalization());
+  const learned = personalization.data?.learned ?? {};
+  const [styleOverride, setStyle] = useState<TutorStyle | null>(null);
   const [detailOverride, setDetail] = useState<TutorDetail | null>(null);
   const [languageOverride, setExplanationLanguage] = useState<"ar" | "en" | "" | null>(null);
-  const detail = detailOverride ?? defaults.detail;
-  const explanationLanguage = languageOverride ?? defaults.language;
+  const style = styleOverride ?? learned.style ?? (presentation ? preferredStyle[presentation] : "default");
+  const detail = detailOverride ?? learned.detail ?? defaults.detail;
+  const explanationLanguage = languageOverride ?? learned.language ?? defaults.language;
+  const learnedShown = (["style", "detail", "language"] as const).filter(key => learned[key] !== undefined
+    && { style: styleOverride, detail: detailOverride, language: languageOverride }[key] === null);
+  // Only explicit choices are counted (D-LS1); a failed count never blocks learning.
+  const recordChoice = (signal: "style" | "detail" | "language" | "activity", value: string) => {
+    if (online) api.recordChoice(signal, value).catch(() => undefined);
+  };
   const [course, setCourse] = useState<{ code: string; title: string }>({ code: courseId, title: courseId });
   const shown = useRef(new Set<string>());
 
@@ -307,22 +317,23 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
         {settings && <div className={styles.popover} role="dialog" aria-label={t("Personalize", "تخصيص")}>
           <h2>{t("Personalize", "تخصيص")}</h2>
           <p>{t("Choose how explanations are presented.", "اختر طريقة عرض الشرح.")}</p>
-          <StylePicker id={styleId} value={style} onChange={setStyle} tp={tp} />
+          <StylePicker id={styleId} value={style} onChange={value => { setStyle(value); if (value !== "default") recordChoice("style", value); }} tp={tp} />
           <label>{t("Level of detail", "مستوى التفصيل")}
-            <select value={detail} onChange={event => setDetail(event.target.value as TutorDetail)} data-testid="personalize-detail">
+            <select value={detail} onChange={event => { setDetail(event.target.value as TutorDetail); recordChoice("detail", event.target.value); }} data-testid="personalize-detail">
               <option value="brief">{t("Brief", "موجز")}</option>
               <option value="standard">{t("Standard", "متوسط")}</option>
               <option value="detailed">{t("Detailed", "مفصّل")}</option>
             </select>
           </label>
           <label>{t("Explanation language", "لغة الشرح")}
-            <select value={explanationLanguage} onChange={event => setExplanationLanguage(event.target.value as "ar" | "en" | "")} data-testid="personalize-language">
+            <select value={explanationLanguage} onChange={event => { setExplanationLanguage(event.target.value as "ar" | "en" | ""); if (event.target.value) recordChoice("language", event.target.value); }} data-testid="personalize-language">
               <option value="">{t("Same as the interface", "مثل لغة الواجهة")}</option>
               <option value="en">English</option>
               <option value="ar">العربية</option>
             </select>
           </label>
-          <button type="button" disabled={style === "default" && detailOverride === null && languageOverride === null} onClick={() => { setStyle("default"); setDetail(null); setExplanationLanguage(null); }}>{t("Return to default", "العودة إلى الافتراضي")}</button>
+          {learnedShown.length > 0 && <p data-testid="personalize-learned">{t("Some defaults here were learned from choices you made often. You can turn this off or lock your own answers in Settings.", "بعض الإعدادات الافتراضية هنا تعلّمها نوتش من اختيارات كررتها. يمكنك إيقاف ذلك أو تثبيت إجاباتك في الإعدادات.")}</p>}
+          <button type="button" disabled={styleOverride === null && detailOverride === null && languageOverride === null} onClick={() => { setStyle(null); setDetail(null); setExplanationLanguage(null); }}>{t("Return to default", "العودة إلى الافتراضي")}</button>
           <button type="button" onClick={() => setSettings(false)}>{t("Close", "إغلاق")}</button>
         </div>}
         <div className={styles.lesson}>
@@ -362,7 +373,8 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
               {teaching && <div className={styles.actions}><Link className={styles.primary} href={teaching}>{t(`Open it in ${foundation.taught_in!.title.en}`, `افتحه في مقرر ${foundation.taught_in!.title.ar}`)}</Link></div>}
             </div> : <>
             <div hidden={activePhase !== "explanation"} data-testid="learning-explanation">
-              {practiceConcept && <LiveTeacher key={`teach:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} concept={practiceConcept} disabled={!online} style={style} detail={detail} explanationLanguage={explanationLanguage || undefined} onCheck={() => setActivePhase("understanding-check")} onAnswered={() => setRefresh(n => n + 1)}
+              {practiceConcept && <LiveTeacher key={`teach:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} concept={practiceConcept} disabled={!online} style={style} detail={detail} explanationLanguage={explanationLanguage || undefined} onCheck={() => { recordChoice("activity", "understanding_check"); setActivePhase("understanding-check"); }} onAnswered={() => setRefresh(n => n + 1)}
+                onActivity={value => recordChoice("activity", value)}
                 onDetour={() => { setCheck(null); setRefresh(n => n + 1); }} refresh={refresh} />}
             </div>
             <section hidden={activePhase !== "understanding-check"} className={styles.check} aria-labelledby="practice-title" data-testid="learning-understanding-check">
