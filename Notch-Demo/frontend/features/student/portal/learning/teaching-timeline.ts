@@ -31,6 +31,22 @@ export function shownSegment(entries: TimelineEntry[], view: { at: string; index
   return chosen && chosen !== latest ? { entry: chosen, revisiting: true } : { entry: latest, revisiting: false };
 }
 
+/** Status turns the server writes, as the learner reads them (English, Arabic). Unknown kinds keep their text. */
+export const STATUS_TEXT: Record<string, [string, string]> = {
+  interrupted: ["You interrupted the segment being prepared.", "قاطعت الجزء الذي كان قيد التحضير."],
+  detour_start: ["You started a short check of a prerequisite.", "بدأت فحصاً قصيراً لمتطلب سابق."],
+  detour_declined: ["You chose to keep learning here.", "اخترت أن تتابع التعلّم هنا."],
+  detour_return: ["You came back from the prerequisite check.", "عدت من فحص المتطلب السابق."],
+};
+export function statusText(turn: Turn): [string, string] | null {
+  if (turn.kind === "checkpoint") {
+    const correct = (turn as Turn & { is_correct?: boolean }).is_correct;
+    return correct ? ["Checkpoint answered correctly.", "أُجيب عن سؤال التحقق إجابة صحيحة."]
+      : ["Checkpoint answered; the answer was not correct.", "أُجيب عن سؤال التحقق، والإجابة غير صحيحة."];
+  }
+  return STATUS_TEXT[turn.kind] ?? null;
+}
+
 /** The teaching state the server reports, as the learner reads it (English, Arabic). */
 export const STATE_LABELS: Record<TeachingState, [string, string]> = {
   initializing: ["Preparing the lesson", "تحضير الدرس"],

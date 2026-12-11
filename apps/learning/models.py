@@ -247,6 +247,8 @@ class TeachingSession(models.Model):
     checkpoint = models.JSONField(default=dict, blank=True)
     # Phase 4: how many reveal steps of the current canvas the learner has opened (see teaching_canvas.MAX_REVEAL).
     reveal_step = models.PositiveSmallIntegerField(default=0)
+    # Phase 6: the diagnosis detour offered from the session (episode, the state to return to, when it was handled).
+    detour = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
 
