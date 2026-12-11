@@ -81,7 +81,7 @@ Ordered by the brief's §18 priorities.
 | B7 | Diagnosis parameters still unresolved (`diagnosis.UNRESOLVED`) | Reactive detours would use them more often | Keep `d43-provisional-1`; add reactive trigger only after ≥2 independent wrong answers in the session on the same objective, as a proposal for approval |
 | B8 | New page or route | AGENTS.md: no new pages unless the owner asks | Resolved by D-LS6 |
 | B9 | New event types | D9 minimal events | Add `teaching_checkpoint`, `lab_interaction`, `preference_changed` only after privacy review; none carry text or duration |
-| B10 | Question bank coverage | The `stale_source` generation bug leaves 9–11 concepts per course without practice items, so embedded checkpoints are missing there | Fix the evidence ordering bug first (separate PR, already diagnosed) |
+| B10 | Question bank coverage | The `stale_source` generation bug leaves 9–11 concepts per course without practice items, so embedded checkpoints are missing there | Fix first (separate PR). Cause: "Retry failed concepts" built the plan from settings read back from jsonb (key order easy, hard, medium); the reference plans in schema order (easy, medium, hard), so the engine refused every retry as `stale_source` |
 | B11 | Hosting limits | Free Neon tier (suspends on idle; quota) and Gemini 503 and rate limits | Keep polling at the current 1.5 s only while waiting; no background generation from the Studio |
 
 ## 4. Proposed architecture
@@ -140,7 +140,7 @@ Each phase is one branch and PR, with tests, a handover note and screenshots, me
 
 | Phase | Scope | Depends on |
 |---|---|---|
-| 0 | Fix the question-generation evidence ordering bug | — |
+| 0 | Fix the question-generation retry plan order bug | — |
 | 1 | Onboarding v2 and skip; preferences page update | B2, B3 |
 | 2 | Studio shell: collapsible panels, Focus Mode, timeline UI | B8 |
 | 3 | Teaching state machine, interrupt, scored checkpoints from the bank | Phase 0 |
