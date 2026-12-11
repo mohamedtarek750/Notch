@@ -272,6 +272,22 @@ test("learning page writes send only contracted keys (no answer text, timing or 
   ]);
 });
 
+test("studio events send only the contracted keys of their type (Phase 8)", async () => {
+  const calls: { path: string; body: unknown }[] = [];
+  const api = createApiClient({ readCookie: () => "csrftoken=token", fetch: async (path, init) => {
+    calls.push({ path: String(path), body: JSON.parse(String(init?.body)) });
+    return json({ recorded: false });
+  } });
+  await api.studioEvent("CET351", { event_type: "preference_changed", preference: "style", value: "analogy", text: "private", duration_ms: 4 } as never, 11);
+  await api.studioEvent("CET351", { event_type: "lab_interaction", teaching_session_id: "s1", lab_id: "function-derivative", action: "used", seconds: 3 } as never, 12);
+  await api.studioEvent("CET351", { event_type: "teaching_checkpoint", teaching_session_id: "s1", delivery_id: "d1" }, 13);
+  assert.deepEqual(calls, [
+    { path: "/api/v1/courses/CET351/learning/studio-events", body: { event_type: "preference_changed", preference: "style", value: "analogy", client_sequence: 11 } },
+    { path: "/api/v1/courses/CET351/learning/studio-events", body: { event_type: "lab_interaction", teaching_session_id: "s1", lab_id: "function-derivative", action: "used", client_sequence: 12 } },
+    { path: "/api/v1/courses/CET351/learning/studio-events", body: { event_type: "teaching_checkpoint", teaching_session_id: "s1", delivery_id: "d1", client_sequence: 13 } },
+  ]);
+});
+
 test("tutor forwards style and objective_id only when given and returns the job on 202", async () => {
   const bodies: unknown[] = [];
   const api = createApiClient({ readCookie: () => "csrftoken=token", fetch: async (_path, init) => { bodies.push(JSON.parse(String(init?.body))); return json({ id: "job-1", kind: "tutor_answer", status: "queued" }, 202); } });

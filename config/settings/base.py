@@ -114,6 +114,8 @@ NOTCH_TENANT_ID = os.getenv("NOTCH_TENANT_ID", "notch")
 AUTH_USER_MODEL = "accounts.Account"
 CONSENT_VERSION = os.getenv("CONSENT_VERSION", "2026-11")
 WITHDRAWAL_POLICY = os.getenv("WITHDRAWAL_POLICY", "delink")  # delink | delete | retain (D14)
+# Learning Studio events (B9): teaching_checkpoint, lab_interaction, preference_changed. Off until the privacy review approves them.
+STUDIO_EVENTS = os.getenv("STUDIO_EVENTS", "off") == "on"
 LOGIN_MAX_FAILURES = 5
 LOGIN_FAILURE_WINDOW_SECONDS = 15 * 60
 TRUSTED_PROXY_HOPS = int(os.getenv("TRUSTED_PROXY_HOPS", "0"))  # 0: client IP is REMOTE_ADDR; N: Nth entry from the right of X-Forwarded-For (D26)

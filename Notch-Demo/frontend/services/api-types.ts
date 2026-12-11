@@ -374,6 +374,13 @@ export type DiagnosisList = { active: DiagnosisEpisode | null; episodes: Diagnos
 export type DiagnosisStart = { target_objective_id: string; prerequisite_objective_id: string; trigger?: "proactive" | "reactive"; parent_id?: string };
 export type DiagnosisAction = "evaluate" | "reassess" | "exit";
 export type ExplanationShownRequest = { job_id: string; objective_id: string; style: TutorStyle; regenerated?: boolean; client_sequence: number };
+/** Phase 8 (B9): Learning Studio events. Ids and fixed choices only: no text, no duration. Kept only while the server enables them. */
+export type LabAction = "opened" | "used" | "asked";
+export type StudioEvent =
+  | { event_type: "teaching_checkpoint"; teaching_session_id: string; delivery_id: string }
+  | { event_type: "lab_interaction"; teaching_session_id: string; lab_id: string; action: LabAction }
+  | { event_type: "preference_changed"; preference: "style" | "detail" | "language"; value: string };
+export type StudioEventResult = { recorded: boolean; event_id?: string; duplicate?: boolean };
 export type ExplanationShownResult = { event_id: string; duplicate: boolean };
 
 /** GET /me/roadmap: the student's assigned published curriculum. Academic status is never mastery. */

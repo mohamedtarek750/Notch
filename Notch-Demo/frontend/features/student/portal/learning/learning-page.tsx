@@ -111,6 +111,10 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
   const learnedShown = (["style", "detail", "language"] as const).filter(key => learned[key] !== undefined
     && { style: styleOverride, detail: detailOverride, language: languageOverride }[key] === null);
   // Only explicit choices are counted (D-LS1); a failed count never blocks learning.
+  // Phase 8 (B9): one event per explicit lesson preference change; kept only once the privacy review enabled it.
+  const reportPreference = (preference: "style" | "detail" | "language", value: string) => {
+    if (online) api.studioEvent(courseId, { event_type: "preference_changed", preference, value }, nextClientSequence()).catch(() => undefined);
+  };
   const recordChoice = (signal: "style" | "detail" | "language" | "activity", value: string) => {
     if (online) api.recordChoice(signal, value).catch(() => undefined);
   };
@@ -317,16 +321,16 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
         {settings && <div className={styles.popover} role="dialog" aria-label={t("Personalize", "تخصيص")}>
           <h2>{t("Personalize", "تخصيص")}</h2>
           <p>{t("Choose how explanations are presented.", "اختر طريقة عرض الشرح.")}</p>
-          <StylePicker id={styleId} value={style} onChange={value => { setStyle(value); if (value !== "default") recordChoice("style", value); }} tp={tp} />
+          <StylePicker id={styleId} value={style} onChange={value => { setStyle(value); reportPreference("style", value); if (value !== "default") recordChoice("style", value); }} tp={tp} />
           <label>{t("Level of detail", "مستوى التفصيل")}
-            <select value={detail} onChange={event => { setDetail(event.target.value as TutorDetail); recordChoice("detail", event.target.value); }} data-testid="personalize-detail">
+            <select value={detail} onChange={event => { setDetail(event.target.value as TutorDetail); reportPreference("detail", event.target.value); recordChoice("detail", event.target.value); }} data-testid="personalize-detail">
               <option value="brief">{t("Brief", "موجز")}</option>
               <option value="standard">{t("Standard", "متوسط")}</option>
               <option value="detailed">{t("Detailed", "مفصّل")}</option>
             </select>
           </label>
           <label>{t("Explanation language", "لغة الشرح")}
-            <select value={explanationLanguage} onChange={event => { setExplanationLanguage(event.target.value as "ar" | "en" | ""); if (event.target.value) recordChoice("language", event.target.value); }} data-testid="personalize-language">
+            <select value={explanationLanguage} onChange={event => { setExplanationLanguage(event.target.value as "ar" | "en" | ""); if (event.target.value) { reportPreference("language", event.target.value); recordChoice("language", event.target.value); } }} data-testid="personalize-language">
               <option value="">{t("Same as the interface", "مثل لغة الواجهة")}</option>
               <option value="en">English</option>
               <option value="ar">العربية</option>

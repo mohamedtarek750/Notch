@@ -234,6 +234,90 @@
           "type": "boolean"
         }
       }
+    },
+    {
+      "title": "teaching_checkpoint",
+      "description": "Learning Studio Phase 8 (B9): a graded checkpoint opened in a teaching session. Its outcome stays on the answer_submitted event of the same delivery. Recorded only while STUDIO_EVENTS is on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "teaching_session_id",
+        "delivery_id"
+      ],
+      "properties": {
+        "teaching_session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "delivery_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    {
+      "title": "lab_interaction",
+      "description": "Learning Studio Phase 8 (B9): an instructor-enabled lab was opened, first used, or asked about. No parameter value, frame, text or time. Recorded only while STUDIO_EVENTS is on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "teaching_session_id",
+        "lab_id",
+        "action"
+      ],
+      "properties": {
+        "teaching_session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "lab_id": {
+          "enum": [
+            "function-derivative",
+            "activation-gradient"
+          ]
+        },
+        "action": {
+          "enum": [
+            "opened",
+            "used",
+            "asked"
+          ]
+        }
+      }
+    },
+    {
+      "title": "preference_changed",
+      "description": "Learning Studio Phase 8 (B9): an explicit change in the lesson's Personalize menu. Recorded only while STUDIO_EVENTS is on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "preference",
+        "value"
+      ],
+      "properties": {
+        "preference": {
+          "enum": [
+            "style",
+            "detail",
+            "language"
+          ]
+        },
+        "value": {
+          "enum": [
+            "analogy",
+            "step_by_step",
+            "worked_example",
+            "real_world",
+            "summary",
+            "default",
+            "brief",
+            "standard",
+            "detailed",
+            "en",
+            "ar"
+          ]
+        }
+      }
     }
   ]
 }

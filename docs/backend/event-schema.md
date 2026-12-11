@@ -9,7 +9,7 @@ Table `nb_interaction_event` (see `data-model.md`). Payload whitelist: [schemas/
 | `event_id` | server-generated UUID |
 | `learner_id` | resolved from the session; never taken from the request |
 | `course_id`, `session_id` | from path / open learning session |
-| `event_type` | `answer_submitted`, `hint_requested`, `resource_opened`, `review_rated`, `diagnosis_outcome`, `prerequisite_warning`, `explanation_shown` (D43) |
+| `event_type` | `answer_submitted`, `hint_requested`, `resource_opened`, `review_rated`, `diagnosis_outcome`, `prerequisite_warning`, `explanation_shown` (D43), `teaching_checkpoint`, `lab_interaction`, `preference_changed` (Learning Studio Phase 8; written only while `STUDIO_EVENTS=on`, which waits for the B9 privacy review) |
 | `occurred_at` | client time, must be within ±24 h of server time else the server substitutes `received_at` and sets `payload`-external flag `clock_skewed=true` |
 | `received_at` | server UTC |
 | `schema_version` | `"1.0"` |
