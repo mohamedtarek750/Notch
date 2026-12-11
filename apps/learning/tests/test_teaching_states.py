@@ -4,9 +4,20 @@ import pytest
 
 from apps.accounts.models import Preference
 from apps.jobs.models import EngineJob
-from apps.learning.models import Delivery, InteractionEvent, MasterySnapshot, TeachingSession
+from apps.learning.models import (
+    Delivery,
+    InteractionEvent,
+    MasterySnapshot,
+    TeachingSession,
+)
 from apps.learning.teaching import TRANSITIONS, segment_state
-from apps.learning.tests.test_learning_page import COURSE, ROOT, TARGET, learner_of, student  # noqa: F401
+from apps.learning.tests.test_learning_page import (  # noqa: F401
+    COURSE,
+    ROOT,
+    TARGET,
+    learner_of,
+    student,
+)
 
 pytestmark = pytest.mark.django_db
 TEACHING = ROOT + "teaching"
