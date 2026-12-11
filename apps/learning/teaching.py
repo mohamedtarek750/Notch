@@ -33,7 +33,11 @@ from apps.learning.api import (
 )
 from apps.learning.learning_page import ClosedRequest, active_learner, load_course
 from apps.learning.models import Delivery, InteractionEvent, TeachingSession
-from apps.learning.teaching_canvas import apply_canvas_interaction, last_reveal_step, validated_canvas
+from apps.learning.teaching_canvas import (
+    apply_canvas_interaction,
+    last_reveal_step,
+    validated_canvas,
+)
 from apps.reference.records import RecordRepository
 
 MAX_NODES = 8
