@@ -63,7 +63,7 @@ function DemoInstructorCourses() {
   return <div className="mx-auto max-w-[1440px] animate-fade-in">
     <CoursesHero t={(en, ar) => t([en, ar])} count={assigned.length} action={<InstructorSwitcher />} />
     <CourseControls t={(en, ar) => t([en, ar])} count={assigned.length} query={query} onQuery={setQuery} sort={sort} onSort={setSort} />
-    {filtered.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{filtered.map(course => <InstructorCourseCard key={course.id} course={course} />)}</div> : <CourseResults t={(en, ar) => t([en, ar])} count={assigned.length} clear={() => setQuery("")} />}
+    {filtered.length ? <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3">{filtered.map(course => <InstructorCourseCard key={course.id} course={course} />)}</div> : <CourseResults t={(en, ar) => t([en, ar])} count={assigned.length} clear={() => setQuery("")} />}
   </div>;
 }
 
@@ -77,6 +77,6 @@ function LiveInstructorCourses() {
   return <div className="mx-auto max-w-[1440px] animate-fade-in">
     <CoursesHero t={t} count={courses.length} term={currentTerm ? <CurrentTermBadge language={language} /> : undefined} />
     <CourseControls t={t} count={courses.length} query={query} onQuery={setQuery} sort={sort} onSort={setSort} teacher={me.name[language]} />
-    {filtered.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{filtered.map(course => <LiveCourseCard key={course.id} course={course} />)}</div> : <CourseResults t={t} count={courses.length} clear={() => setQuery("")} />}
+    {filtered.length ? <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3">{filtered.map(course => <LiveCourseCard key={course.id} course={course} />)}</div> : <CourseResults t={t} count={courses.length} clear={() => setQuery("")} />}
   </div>;
 }

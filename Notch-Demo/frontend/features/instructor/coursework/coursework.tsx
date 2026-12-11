@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
 import { ChevronDown, ClipboardList, FilePlus2, ListChecks, UserCheck } from "lucide-react";
@@ -39,9 +40,9 @@ export function Coursework({ courseId }: { courseId?: string } = {}) {
       .sort((a, b) => b.date.localeCompare(a.date))[0];
     cw.goTo({ tab: "attendance", ...(session ? { session: session.id } : {}) });
   };
-  const create = (kind: "quiz" | "assessment" | "assignment") => {
+  const createHref = (kind: "quiz" | "assessment" | "assignment") => {
     const target = courseId ?? (cw.course === "all" ? scope[0]?.id : cw.course);
-    if (target) router.push(`/instructor/courses/${encodeURIComponent(target)}/coursework/create?type=${kind}`);
+    return target ? `/instructor/courses/${encodeURIComponent(target)}/coursework/create?type=${kind}` : undefined;
   };
 
   return (
@@ -59,9 +60,12 @@ export function Coursework({ courseId }: { courseId?: string } = {}) {
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content align="end" sideOffset={8} className="z-40 min-w-48 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-raised">
-                <DropdownMenu.Item asChild><button type="button" onClick={() => create("quiz")} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm outline-none data-[highlighted]:bg-secondary data-[highlighted]:text-primary"><ListChecks aria-hidden="true" />{t("Quiz", "اختبار قصير")}</button></DropdownMenu.Item>
-                <DropdownMenu.Item asChild><button type="button" onClick={() => create("assessment")} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm outline-none data-[highlighted]:bg-secondary data-[highlighted]:text-primary"><ClipboardList aria-hidden="true" />{t("Assessment", "تقييم")}</button></DropdownMenu.Item>
-                <DropdownMenu.Item asChild><button type="button" onClick={() => create("assignment")} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm outline-none data-[highlighted]:bg-secondary data-[highlighted]:text-primary"><FilePlus2 aria-hidden="true" />{t("Assignment", "واجب")}</button></DropdownMenu.Item>
+                {(["quiz", "assessment", "assignment"] as const).map((kind) => {
+                  const href = createHref(kind);
+                  const label = kind === "quiz" ? t("Quiz", "اختبار قصير") : kind === "assessment" ? t("Assessment", "تقييم") : t("Assignment", "واجب");
+                  const Icon = kind === "quiz" ? ListChecks : kind === "assessment" ? ClipboardList : FilePlus2;
+                  return <DropdownMenu.Item key={kind} asChild><Link prefetch href={href ?? "#"} aria-disabled={!href} onClick={event => { if (!href) event.preventDefault(); }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm outline-none data-[highlighted]:bg-secondary data-[highlighted]:text-primary data-[disabled]:pointer-events-none data-[disabled]:opacity-50"><Icon aria-hidden="true" />{label}</Link></DropdownMenu.Item>;
+                })}
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
@@ -88,7 +92,7 @@ export function Coursework({ courseId }: { courseId?: string } = {}) {
             ? <LiveActivities creating={false} onCreated={() => {}} />
             : selectedTab === "communication"
               ? <Communication cw={cw} />
-              : <Assignments cw={cw} onCreate={() => create("assignment")} />}
+              : <Assignments cw={cw} onCreate={() => { const href = createHref("assignment"); if (href) router.push(href); }} />}
       </div>
       {!live && <Compose cw={cw} />}
     </div>

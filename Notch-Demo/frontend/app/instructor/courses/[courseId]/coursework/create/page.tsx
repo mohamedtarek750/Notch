@@ -15,5 +15,5 @@ async function Content({ params }: Props) {
 }
 
 export default function Page(props: Props) {
-  return <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-muted" />}><Content {...props} /></Suspense>;
+  return <Suspense fallback={<div className="space-y-5" role="status" aria-label="Loading coursework form"><div className="h-8 w-56 animate-pulse rounded-lg bg-muted" /><div className="h-4 w-72 max-w-full animate-pulse rounded bg-muted" /><div className="h-40 animate-pulse rounded-xl bg-muted" /></div>}><Content {...props} /></Suspense>;
 }

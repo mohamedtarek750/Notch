@@ -38,6 +38,7 @@ export function CourseworkCreatePage({ courseId }: { courseId: string }) {
   const params = useSearchParams();
   const requested = params.get("type");
   const initialKind: ActivityKind = requested === "quiz" ? "quiz" : requested === "assessment" ? "exam" : "assignment";
+  const demoKind: AssignmentKind = requested === "quiz" || requested === "assessment" ? requested : "assignment";
   const { t, assigned, language } = useInstructor();
   // Live mode reads the instructor's courses from the API; the demo list holds only the sample courses.
   const liveCourse = live?.courses.find((item) => item.id === courseId);
@@ -52,7 +53,7 @@ export function CourseworkCreatePage({ courseId }: { courseId: string }) {
   }
   const course = assigned.find((item) => item.id === courseId);
   if (!course) return unavailable;
-  return <DemoCreate key={course.id} courseId={course.id as CourseId} />;
+  return <DemoCreate key={`${course.id}:${demoKind}`} courseId={course.id as CourseId} kind={demoKind} />;
 }
 
 function LiveCreatePage({ courseId, courseTitle, initialKind }: { courseId: string; courseTitle: string; initialKind: ActivityKind }) {
@@ -67,11 +68,8 @@ function LiveCreatePage({ courseId, courseTitle, initialKind }: { courseId: stri
   </main>;
 }
 
-function DemoCreate({ courseId }: { courseId: CourseId }) {
+function DemoCreate({ courseId, kind }: { courseId: CourseId; kind: AssignmentKind }) {
   const router = useRouter();
-  const params = useSearchParams();
-  const requested = params.get("type");
-  const kind: AssignmentKind = requested === "quiz" || requested === "assessment" ? requested : "assignment";
   const { t, pick, language, assigned, content, date, num } = useInstructor();
   const course = assigned.find((item) => item.id === courseId)!;
   const upsert = useInstructorPortal((s) => s.upsert);
