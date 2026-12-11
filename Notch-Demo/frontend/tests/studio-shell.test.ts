@@ -1,0 +1,61 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DEFAULT_LAYOUT, FOCUS_CLOSED, layoutKey, openPanels, parseLayout, togglePanel } from "../features/student/portal/learning/studio-layout";
+import { shownSegment, timelineEntries } from "../features/student/portal/learning/teaching-timeline";
+import type { TeachingSession } from "../services/api-types";
+
+test("a saved layout is read per learner and anything malformed falls back to both panels open", () => {
+  assert.notEqual(layoutKey("a"), layoutKey("b"));
+  assert.deepEqual(parseLayout(null), DEFAULT_LAYOUT);
+  assert.deepEqual(parseLayout("not json"), DEFAULT_LAYOUT);
+  assert.deepEqual(parseLayout("[true]"), DEFAULT_LAYOUT);
+  assert.deepEqual(parseLayout("null"), DEFAULT_LAYOUT);
+  assert.deepEqual(parseLayout(JSON.stringify({ roadmapCollapsed: "yes", supportCollapsed: 1 })), DEFAULT_LAYOUT);
+  assert.deepEqual(parseLayout(JSON.stringify({ roadmapCollapsed: true, supportCollapsed: false, extra: 1 })), { roadmapCollapsed: true, supportCollapsed: false });
+});
+
+test("outside Focus Mode a toggle is saved and each panel collapses independently", () => {
+  let saved = DEFAULT_LAYOUT;
+  assert.deepEqual(openPanels(saved, false, FOCUS_CLOSED), { roadmap: true, support: true });
+  ({ saved } = togglePanel(saved, false, FOCUS_CLOSED, "roadmap"));
+  assert.deepEqual(openPanels(saved, false, FOCUS_CLOSED), { roadmap: false, support: true });
+  ({ saved } = togglePanel(saved, false, FOCUS_CLOSED, "support"));
+  assert.deepEqual(openPanels(saved, false, FOCUS_CLOSED), { roadmap: false, support: false });
+  ({ saved } = togglePanel(saved, false, FOCUS_CLOSED, "roadmap"));
+  assert.deepEqual(saved, { roadmapCollapsed: false, supportCollapsed: true });
+});
+
+test("Focus Mode hides both panels, opens the tutor on request and never changes the saved layout", () => {
+  const saved = { roadmapCollapsed: false, supportCollapsed: false };
+  assert.deepEqual(openPanels(saved, true, FOCUS_CLOSED), { roadmap: false, support: false });
+  const next = togglePanel(saved, true, FOCUS_CLOSED, "support");
+  assert.equal(next.saved, saved, "a Focus Mode toggle is temporary");
+  assert.deepEqual(openPanels(next.saved, true, next.inFocus), { roadmap: false, support: true });
+  // Leaving Focus Mode restores the learner's saved layout.
+  assert.deepEqual(openPanels(next.saved, false, next.inFocus), { roadmap: true, support: true });
+});
+
+const turns: TeachingSession["turns"] = [
+  { role: "teacher", kind: "introduction", text: "First", strategy: "direct" },
+  { role: "student", kind: "ask", text: "Why?" },
+  { role: "teacher", kind: "ask", text: "Because" },
+  { role: "system", kind: "unavailable", text: "Unavailable" },
+  { role: "teacher", kind: "future_kind", text: "Latest" },
+];
+
+test("the timeline lists teacher segments in order with what prompted each one", () => {
+  const entries = timelineEntries(turns);
+  assert.deepEqual(entries.map(e => [e.index, e.turn.text, e.label[0]]), [
+    [0, "First", "Introduction"], [1, "Because", "Answer to your question"], [2, "Latest", "Teaching segment"]]);
+  assert.deepEqual(timelineEntries([]), []);
+});
+
+test("a revisited segment is shown only for the session version it was chosen in", () => {
+  const entries = timelineEntries(turns);
+  assert.deepEqual(shownSegment(entries, null, "t1"), { entry: entries[2], revisiting: false });
+  assert.deepEqual(shownSegment(entries, { at: "t1", index: 0 }, "t1"), { entry: entries[0], revisiting: true });
+  assert.deepEqual(shownSegment(entries, { at: "t1", index: 0 }, "t2"), { entry: entries[2], revisiting: false }, "a new segment returns to the latest");
+  assert.deepEqual(shownSegment(entries, { at: "t1", index: 2 }, "t1"), { entry: entries[2], revisiting: false });
+  assert.deepEqual(shownSegment(entries, { at: "t1", index: 9 }, "t1"), { entry: entries[2], revisiting: false });
+  assert.deepEqual(shownSegment([], null, undefined), { entry: null, revisiting: false });
+});

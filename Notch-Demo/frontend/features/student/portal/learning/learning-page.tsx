@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { ListTree, MessageSquare } from "lucide-react";
 import { selectAppearance, useAppearance } from "@/components/layout/appearance";
 import { api } from "@/services/api-client";
 import { nextClientSequence } from "@/services/practice-session";
@@ -21,6 +22,7 @@ import { PracticeCard } from "./practice-card";
 import { explanationDefaults } from "./preference-defaults";
 import { SessionSummaryPanel } from "./session-summary";
 import { UI, reasonText } from "./strings";
+import { FOCUS_CLOSED, openPanels, togglePanel, useStudioLayout, type FocusPanels, type StudioPanel } from "./studio-layout";
 import { StylePicker } from "./tutor-shared";
 import { ApiFeedback, useLearningSession as useLiveSession } from "./session";
 
@@ -72,6 +74,27 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
   const [panel, setPanel] = useState<"roadmap" | "learning" | "support">("learning");
   const [tab, setTab] = useState<"chat" | "content">("chat");
   const [settings, setSettings] = useState(false);
+  // Studio shell: collapsed side panels are saved per learner in this browser; Focus Mode is temporary.
+  const { saved: layout, save: saveLayout } = useStudioLayout(me.id);
+  const [focus, setFocus] = useState(false);
+  const [inFocus, setInFocus] = useState<FocusPanels>(FOCUS_CLOSED);
+  const open = openPanels(layout, focus, inFocus);
+  function toggle(target: StudioPanel) {
+    const next = togglePanel(layout, focus, inFocus, target);
+    if (next.saved !== layout) saveLayout(next.saved);
+    setInFocus(next.inFocus);
+  }
+  function setFocusMode(on: boolean) { setFocus(on); setInFocus(FOCUS_CLOSED); }
+  // Escape leaves Focus Mode (it first closes the Personalize panel when that is open).
+  useEffect(() => {
+    if (!focus) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (settings) setSettings(false); else { setFocus(false); setInFocus(FOCUS_CLOSED); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [focus, settings]);
   const presentation = me.preferences?.presentation;
   const [style, setStyle] = useState<TutorStyle>(presentation ? preferredStyle[presentation] : "default");
   // Saved preferences give the defaults; a Personalize choice overrides them for this lesson only (null = default).
@@ -215,18 +238,23 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
   const back = t("← My Courses", "→ مقرراتي");
   const panels = [["roadmap", t("Roadmap", "خريطة المحاضرة")], ["learning", t("Learning", "التعلّم")], ["support", t("Chat / Content", "المحادثة / المحتوى")]] as const;
 
-  return <section className={styles.shell} aria-label={t("Lecture learning", "تعلّم المحاضرة")} data-testid="learning-workspace">
+  return <section className={styles.shell} aria-label={t("Lecture learning", "تعلّم المحاضرة")} data-testid="learning-workspace" data-focus={focus ? "on" : undefined}>
     {!online && <OfflineNotice />}
     <div className={styles.topline}>
       <Link href="/student/courses">{back}</Link>
       <span><bdi>{course.code}</bdi> / {lectureTitle}</span>
+      <button type="button" className={styles.desktopOnly} aria-pressed={focus} aria-keyshortcuts={focus ? "Escape" : undefined} onClick={() => setFocusMode(!focus)} data-testid="focus-mode">{t("Focus Mode", "وضع التركيز")}</button>
       <button type="button" onClick={() => selectAppearance(appearance === "dark" ? "light" : "dark")}>{appearance === "dark" ? t("Light theme", "المظهر الفاتح") : t("Midnight theme", "المظهر الداكن")}</button>
     </div>
     <div className={styles.mobileNav} aria-label={t("Learning panels", "لوحات التعلّم")}>
       {panels.map(([id, label]) => <button key={id} type="button" aria-current={panel === id ? "page" : undefined} onClick={() => setPanel(id)}>{label}</button>)}
     </div>
-    <div className={styles.columns} data-panel={panel}>
+    {focus && <p className={styles.focusNote} role="status">{t("Focus Mode: the roadmap and chat are hidden. Open either from the side, or press Escape to leave.", "وضع التركيز: الخريطة والمحادثة مخفيتان. افتح أيّاً منهما من الجانب، أو اضغط Escape للخروج.")}</p>}
+    <div className={styles.columns} data-panel={panel} data-roadmap={open.roadmap ? "open" : "collapsed"} data-support={open.support ? "open" : "collapsed"}>
       <nav className={styles.roadmap} aria-label={t("Lecture roadmap", "خريطة المحاضرة")}>
+        <button type="button" className={styles.rail} onClick={() => toggle("roadmap")} aria-label={t("Show roadmap", "إظهار خريطة المحاضرة")} title={t("Show roadmap", "إظهار خريطة المحاضرة")} data-testid="show-roadmap"><ListTree size={18} aria-hidden="true" /></button>
+        <div className={styles.panelBody}>
+        <button type="button" className={styles.panelToggle} onClick={() => toggle("roadmap")} data-testid="hide-roadmap">{t("Hide roadmap", "إخفاء الخريطة")}</button>
         <small>{lecture ? lecture.session_type === "lab" ? t("Lab", "معمل") : lecture.session_type === "tutorial" ? t("Tutorial", "جلسة تعليمية") : t("Lecture", "محاضرة") : t("Course", "مقرر")}</small>
         <h2>{lectureTitle}</h2>
         <progress aria-label={t("Learning position", "موضع التعلم")} max={steps.length || 1} value={at >= 0 ? at + 1 : 0} />
@@ -267,7 +295,8 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
           </li>)}</ol>
         </details>}
         {lecture && <div className={styles.actions}><button type="button" className={styles.summaryLink} aria-pressed={showSummary} onClick={openSummary} data-testid="open-session-summary">{t("Session summary", "ملخص الجلسة")}</button></div>}
-                {advice && gapTarget && <p className={styles.warning}>{t("Review the prerequisite", "راجع المتطلب السابق")}: <bdi dir="ltr">{gapTarget.label.en}</bdi></p>}
+        {advice && gapTarget && <p className={styles.warning}>{t("Review the prerequisite", "راجع المتطلب السابق")}: <bdi dir="ltr">{gapTarget.label.en}</bdi></p>}
+        </div>
       </nav>
 
       <div className={styles.learning}>
@@ -351,15 +380,21 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
       </div>
 
       <aside className={styles.support} aria-label={t("Learning support", "دعم التعلّم")}>
-        <div className={styles.tabs} role="tablist">
-          <button type="button" role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")}>{t("Chat", "المحادثة")}</button>
-          <button type="button" role="tab" aria-selected={tab === "content"} onClick={() => setTab("content")}>{t("Content", "المحتوى")}</button>
+        <button type="button" className={styles.rail} onClick={() => toggle("support")} aria-label={t("Show chat and content", "إظهار المحادثة والمحتوى")} title={t("Show chat and content", "إظهار المحادثة والمحتوى")} data-testid="show-support"><MessageSquare size={18} aria-hidden="true" /></button>
+        <div className={styles.panelBody}>
+        <div className={styles.supportHead}>
+          <div className={styles.tabs} role="tablist">
+            <button type="button" role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")}>{t("Chat", "المحادثة")}</button>
+            <button type="button" role="tab" aria-selected={tab === "content"} onClick={() => setTab("content")}>{t("Content", "المحتوى")}</button>
+          </div>
+          <button type="button" className={styles.panelToggle} onClick={() => toggle("support")} data-testid="hide-support">{t("Hide", "إخفاء")}</button>
         </div>
         {tab === "chat"
           ? <LessonChat key={practiceConcept?.objective_id ?? "none"} courseId={courseId} concept={practiceConcept} disabled={!online} />
           : lecture
             ? <LectureDocument url={`/api/v1/courses/${encodeURIComponent(courseId)}/lectures/${encodeURIComponent(lecture.key)}/document`} title={lecture.title} />
             : <div className={styles.content}><p>{t("Open a lecture from the Lectures tab to read its file here.", "افتح محاضرة من تبويب المحاضرات لقراءة ملفها هنا.")}</p></div>}
+        </div>
       </aside>
     </div>
   </section>;

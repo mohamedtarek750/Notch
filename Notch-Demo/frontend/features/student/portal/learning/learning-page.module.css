@@ -262,3 +262,31 @@
 @media (prefers-reduced-motion: reduce) {
   .shell button, .plotPoint { transition: none; }
 }
+/* Studio shell (Phase 2): collapsible side panels, Focus Mode and the teaching timeline. */
+.rail, .panelToggle { display: none; }
+.supportHead { display: flex; align-items: flex-end; gap: 10px; }
+.supportHead .tabs { flex: 1; }
+.focusNote { margin: 8px 20px 0; color: var(--notch-muted); font-size: 12px; }
+@media (min-width: 851px) {
+  .panelToggle { display: flex; width: fit-content; margin: 0 0 12px; padding: 4px 10px; border: 1px solid var(--notch-line); border-radius: 9px; background: transparent; color: var(--notch-muted); font: inherit; font-size: 12px; cursor: pointer; }
+  .supportHead .panelToggle { margin: 0 0 8px; }
+  .support .panelBody { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+  .columns[data-roadmap=collapsed] { grid-template-columns: 44px minmax(0, 1fr) 300px; }
+  .columns[data-support=collapsed] { grid-template-columns: 210px minmax(0, 1fr) 44px; }
+  .columns[data-roadmap=collapsed][data-support=collapsed] { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+  .columns[data-roadmap=collapsed] .roadmap, .columns[data-support=collapsed] .support { padding: 18px 0; }
+  .columns[data-roadmap=collapsed] .roadmap > .panelBody, .columns[data-support=collapsed] .support > .panelBody { display: none; }
+  .columns[data-roadmap=collapsed] .roadmap > .rail, .columns[data-support=collapsed] .support > .rail {
+    display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--notch-line); border-radius: 10px; background: var(--notch-surface); color: var(--notch-ink); cursor: pointer;
+  }
+  .shell[data-focus=on] .lesson { margin-inline: auto; }
+}
+@media (max-width: 850px) { .desktopOnly { display: none; } }
+.topline button[aria-pressed=true] { border-color: var(--notch-primary); background: var(--notch-accent-soft); color: var(--notch-accent-text); font-weight: 650; }
+.timeline h3 { margin: 0 0 6px; font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--notch-muted); }
+.timeline ol { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.timeline button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--notch-line); border-radius: 999px; background: transparent; color: var(--notch-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.timeline button > span:first-child { font-weight: 700; }
+.timeline button[aria-current=step] { border-color: var(--notch-primary); background: var(--notch-accent-soft); color: var(--notch-accent-text); }
+.revisiting { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 8px 12px; border-inline-start: 2px solid var(--notch-primary); color: var(--notch-muted); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .timeline button { transition: none; } }
