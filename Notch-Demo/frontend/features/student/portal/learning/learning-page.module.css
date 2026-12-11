@@ -291,3 +291,17 @@
 .revisiting { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 8px 12px; border-inline-start: 2px solid var(--notch-primary); color: var(--notch-muted); font-size: 13px; }
 .checkpoint { padding: 14px 16px; border: 1px solid var(--notch-line); border-inline-start: 3px solid var(--notch-primary); border-radius: 12px; background: var(--notch-surface); }
 @media (prefers-reduced-motion: reduce) { .timeline button { transition: none; } }
+.revealBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; color: var(--notch-muted); }
+.revealed { animation: revealIn 220ms ease-out; }
+@keyframes revealIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .revealed { animation: none; } }
+.annotation { margin: 10px 0 0; padding: 6px 10px; border-inline-start: 2px solid var(--notch-primary); background: light-dark(#f6f2fb, #1d1826); font-size: 13px; line-height: 1.5; }
+.codeBlock { margin: 0; overflow-x: auto; padding: 12px 14px; border-radius: 10px; background: light-dark(#f4f2f7, #15121b); font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; text-align: left; }
+.whiteboard { margin: 0; overflow-x: auto; }
+.shell .whiteboard svg, .whiteboard svg { width: 100%; min-width: 480px; max-width: 672px; max-height: none; height: auto; background: light-dark(#fbfaf7, #17141d); border-radius: 10px; }
+.whiteboard { min-width: 0; }
+.whiteboardShape rect, .whiteboardShape ellipse { fill: light-dark(#ffffff, #221d2c); stroke: var(--notch-primary); stroke-width: 2; }
+.whiteboardShape[data-shape="note"] rect { fill: light-dark(#fff6d8, #3a321c); stroke: #c9a227; }
+.whiteboardShape text { fill: currentColor; font: 600 13px system-ui, sans-serif; }
+.whiteboardArrow { stroke: var(--notch-muted); stroke-width: 2; }
+.whiteboardArrowHead { fill: var(--notch-muted); }

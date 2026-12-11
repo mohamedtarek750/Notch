@@ -9,6 +9,14 @@ MAX_BINDINGS = 12
 MAX_ITEMS = 12
 MAX_EXPRESSION_INSTRUCTIONS = 32
 MAX_EXPRESSION_STACK = 16
+# Reveal order runs 0..MAX_REVEAL; a canvas without `reveal` fields shows every component at once.
+MAX_REVEAL = 5
+MAX_CODE_LINES = 12
+MAX_SHAPES = 8
+MAX_ARROWS = 12
+DIAGRAM_COLUMNS = 6
+DIAGRAM_ROWS = 4
+SHAPES = ("box", "circle", "note")
 _BINARY = {
     "add", "subtract", "multiply", "divide", "min", "max",
     "less_than", "less_than_or_equal", "greater_than", "greater_than_or_equal", "equal",
@@ -282,6 +290,32 @@ def _apply_bindings(canvas, values):
     return {**canvas, "primitives": primitives}
 
 
+def _valid_diagram(shapes, arrows):
+    """A whiteboard: labelled shapes on a small grid (one per cell) joined by arrows between shape indexes."""
+    if (not isinstance(shapes, list) or not 1 <= len(shapes) <= MAX_SHAPES
+            or not isinstance(arrows, list) or len(arrows) > MAX_ARROWS):
+        return False
+    cells = set()
+    for shape in shapes:
+        if (not isinstance(shape, dict) or set(shape) != {"shape", "label", "x", "y"} or shape["shape"] not in SHAPES
+                or not _label(shape["label"], 60)
+                or type(shape["x"]) is not int or not 0 <= shape["x"] < DIAGRAM_COLUMNS
+                or type(shape["y"]) is not int or not 0 <= shape["y"] < DIAGRAM_ROWS
+                or (shape["x"], shape["y"]) in cells):
+            return False
+        cells.add((shape["x"], shape["y"]))
+    return all(isinstance(arrow, list) and len(arrow) == 2 and arrow[0] != arrow[1]
+               and all(type(index) is int and 0 <= index < len(shapes) for index in arrow) for arrow in arrows)
+
+
+def last_reveal_step(canvas):
+    """The highest reveal step a composable canvas uses; 0 when everything shows at once."""
+    if not isinstance(canvas, dict) or canvas.get("kind") != "composable":
+        return 0
+    return max([part["reveal"] for part in canvas.get("primitives", [])
+                if isinstance(part, dict) and type(part.get("reveal")) is int] or [0])
+
+
 def _valid(primitive):
     if (not isinstance(primitive, dict) or not _identifier(primitive.get("id"))
             or not _label(primitive.get("title"))):
@@ -295,6 +329,8 @@ def _valid(primitive):
         "table": {"rows"},
         "matrix": {"rows"},
         "slider": {"min", "max", "step", "value"},
+        "code": {"lines"},
+        "diagram": {"shapes", "arrows"},
     }.get(kind)
     if fields is None:
         return False
@@ -302,6 +338,14 @@ def _valid(primitive):
     if "highlighted" in primitive:
         allowed.add("highlighted")
         if type(primitive["highlighted"]) is not bool:
+            return False
+    if "reveal" in primitive:
+        allowed.add("reveal")
+        if type(primitive["reveal"]) is not int or not 0 <= primitive["reveal"] <= MAX_REVEAL:
+            return False
+    if "note" in primitive:
+        allowed.add("note")
+        if not _label(primitive["note"]):
             return False
     if kind == "slider" and "variable_id" in primitive:
         allowed.add("variable_id")
@@ -324,6 +368,13 @@ def _valid(primitive):
     if kind == "array":
         values = primitive["values"]
         return isinstance(values, list) and 1 <= len(values) <= MAX_ITEMS and all(_cell(value) for value in values)
+    if kind == "code":
+        lines = primitive["lines"]
+        return (isinstance(lines, list) and 1 <= len(lines) <= MAX_CODE_LINES
+                and all(isinstance(line, str) and len(line) <= 160 for line in lines)
+                and any(line.strip() for line in lines))
+    if kind == "diagram":
+        return _valid_diagram(primitive["shapes"], primitive["arrows"])
     if kind in ("table", "matrix"):
         rows = primitive["rows"]
         return (isinstance(rows, list) and 1 <= len(rows) <= 8

@@ -147,6 +147,9 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
   const teacherTurns = session?.turns.filter(turn => turn.role === "teacher") ?? [];
   const timeline = timelineEntries(session?.turns ?? []);
   const { entry: shown, revisiting } = shownSegment(timeline, view, session?.updated_at);
+  // Progressive reveal of the current board; a server that does not report it shows the whole board.
+  const lastStep = session?.last_reveal_step ?? 0;
+  const revealStep = Math.min(session?.reveal_step ?? lastStep, lastStep);
   const shownTurn = shown?.turn;
   const interrupted = session?.turns.at(-1)?.kind === "ask";
   const waiting = !!session?.waiting;
@@ -219,7 +222,19 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
           {!!shownTurn.citations?.length && <p className="text-xs text-muted-foreground">{t("Course sources", "مصادر المقرر")}: {shownTurn.citations.join(", ")}</p>}</div>}
         {session.pending_question && !revisiting && <p className={styles.teachingQuestion}>{t("Open teaching question", "سؤال التدريس المفتوح")}: {session.pending_question}</p>}
         {displayedComposableCanvas && !revisiting && <TeachingPrimitives canvas={displayedComposableCanvas} disabled={locked || assessing}
-          onSlider={previewInteraction} onCommit={(id, value) => void interact(id, value)} />}
+          onSlider={previewInteraction} onCommit={(id, value) => void interact(id, value)} revealed={revealStep} />}
+        {displayedComposableCanvas && !revisiting && lastStep > 0 && <div className={styles.revealBar} data-testid="board-reveal">
+          <span role="status">{t("Board step", "خطوة السبورة")} {revealStep + 1} / {lastStep + 1}</span>
+          {revealStep < lastStep && <>
+            <Button size="sm" variant="outline" disabled={locked || assessing} onClick={() => void act("reveal")}>{t("Reveal next step", "اكشف الخطوة التالية")}</Button>
+            <Button size="sm" variant="ghost" disabled={locked || assessing} onClick={() => void act("reveal", undefined, lastStep)}>{t("Show the whole board", "اعرض السبورة كاملة")}</Button>
+          </>}
+          {revealStep > 0 && revealStep >= lastStep && <Button size="sm" variant="ghost" disabled={locked || assessing} onClick={() => void act("reveal", undefined, 0)}>{t("Replay from the first step", "أعد العرض من الخطوة الأولى")}</Button>}
+        </div>}
+        {revisiting && shownTurn?.board && <div className="space-y-2" data-testid="segment-board">
+          <p className="text-xs text-muted-foreground">{t("The board from this segment (read only).", "سبورة هذا الجزء (للقراءة فقط).")}</p>
+          <TeachingPrimitives canvas={shownTurn.board} disabled onSlider={() => {}} onCommit={() => {}} />
+        </div>}
         {session.turns.length > 1 && <details className="rounded-xl border bg-card p-4 text-sm">
           <summary className="cursor-pointer font-semibold">{t("Teaching conversation", "محادثة التدريس")} · {session.turns.length}</summary>
           <ol className="mt-3 space-y-3">{session.turns.map((turn, index) => <li key={`${index}:${turn.kind}`} className="border-t pt-2">

@@ -33,7 +33,11 @@ from apps.learning.api import (
 )
 from apps.learning.learning_page import ClosedRequest, active_learner, load_course
 from apps.learning.models import Delivery, InteractionEvent, TeachingSession
-from apps.learning.teaching_canvas import apply_canvas_interaction, validated_canvas
+from apps.learning.teaching_canvas import (
+    apply_canvas_interaction,
+    last_reveal_step,
+    validated_canvas,
+)
 from apps.reference.records import RecordRepository
 
 MAX_NODES = 8
@@ -48,7 +52,10 @@ NEXT_ACTIONS = frozenset({"explain", "ask", "investigate", "reflect"})
 STATES = ("initializing", "explaining", "demonstrating", "exploring", "awaiting_response", "feedback",
           "assessing", "remediating", "completed")
 TEACHING_STATES = frozenset({"explaining", "demonstrating", "exploring", "awaiting_response", "feedback"})
-TEACHING_ACTIONS = frozenset({"ask", "respond", "continue", "focus", "return", "interact", "checkpoint", "complete"})
+TEACHING_ACTIONS = frozenset({"ask", "respond", "continue", "focus", "return", "interact", "reveal", "checkpoint",
+                              "complete"})
+# Each recent teacher segment keeps its own board so the timeline can show it again; older boards are dropped.
+BOARD_HISTORY = 8
 TRANSITIONS = {
     "initializing": frozenset({"continue"}),
     **{state: TEACHING_ACTIONS for state in TEACHING_STATES},
@@ -125,6 +132,13 @@ def interaction_context(canvas):
         elif part["kind"] in ("table", "matrix"):
             item["rows"] = [[value[:24] if isinstance(value, str) else value for value in row[:4]]
                             for row in part["rows"][:4]]
+        elif part["kind"] == "code":
+            item["lines"] = [line[:60] for line in part["lines"][:6]]
+        elif part["kind"] == "diagram":
+            item["shapes"] = [shape["label"][:24] for shape in part["shapes"]]
+            item["arrows"] = part["arrows"][:12]
+        if "reveal" in part:
+            item["reveal"] = part["reveal"]
         components.append(item)
     return json.dumps({"active": canvas["active"], "components": components}, ensure_ascii=False, separators=(",", ":"))[:1200]
 
@@ -141,7 +155,8 @@ class TeachingQuery(ClosedRequest):
 
 
 class TeachingAction(ClosedRequest):
-    action = serializers.ChoiceField(choices=("ask", "respond", "continue", "focus", "return", "interact", "checkpoint", "complete"))
+    action = serializers.ChoiceField(choices=("ask", "respond", "continue", "focus", "return", "interact", "reveal",
+                                              "checkpoint", "complete"))
     text = serializers.CharField(max_length=1000, required=False, allow_blank=False)
     index = serializers.IntegerField(min_value=0, max_value=MAX_NODES - 1, required=False)
     component_id = serializers.CharField(max_length=160, required=False)
@@ -186,7 +201,9 @@ def response_data(session):
             "next_action": last_teacher.get("next_action"),
             "waiting": session.pending_job_id is not None,
             "updated_at": session.updated_at, "check_recommended": any(turn.get("role") == "teacher" for turn in session.turns),
-            "state": session.state, "checkpoint": checkpoint_data(session)}
+            "state": session.state, "checkpoint": checkpoint_data(session),
+            "reveal_step": min(session.reveal_step, last_reveal_step(session.canvas)),
+            "last_reveal_step": last_reveal_step(session.canvas)}
 
 
 def checkpoint_data(session):
@@ -282,13 +299,15 @@ def sync_job(user, session):
                 if session.pending_action != "ask":
                     session.pending_question = teaching["informal_question"].strip()[:500]
             session.state = segment_state(session.pending_action, teaching, canvas)
-            session.turns = (session.turns + [{"role": "teacher", "kind": session.pending_action,
+            session.reveal_step = 0
+            session.turns = (keep_recent_boards(session.turns) + [{"role": "teacher", "kind": session.pending_action,
                 "job_id": str(job.pk),
                 "text": text,
                 "citations": answer.get("citations", []), "sections": body.get("sections", []),
                 **({"strategy": teaching["strategy"], "next_action": teaching["next_action"],
                     "response_interpretation": teaching["response_interpretation"]}
-                   if teaching else {})}])
+                   if teaching else {}),
+                **({"board": canvas} if canvas and canvas.get("kind") == "composable" else {})}])
         else:
             session.turns = (session.turns + [{"role": "system", "kind": "unavailable",
                 "text": "The teacher could not provide a grounded segment for this objective."}])
@@ -298,8 +317,16 @@ def sync_job(user, session):
     session.pending_job_id = None
     session.pending_action = ""
     session.updated_at = timezone.now()
-    session.save(update_fields=["plan", "turns", "canvas", "focus_index", "strategy", "state",
+    session.save(update_fields=["plan", "turns", "canvas", "focus_index", "strategy", "state", "reveal_step",
                                 "pending_question", "pending_job_id", "pending_action", "updated_at"])
+
+
+def keep_recent_boards(turns):
+    """Drop the stored board from teacher turns older than the newest BOARD_HISTORY - 1 (a new one follows)."""
+    boards = [index for index, turn in enumerate(turns) if turn.get("role") == "teacher" and "board" in turn]
+    stale = set(boards[:max(0, len(boards) - (BOARD_HISTORY - 1))])
+    return [{key: value for key, value in turn.items() if key != "board"} if index in stale else turn
+            for index, turn in enumerate(turns)]
 
 
 def issue(user, session, question, action, *, locale=None, style=None, detail=None):
@@ -492,6 +519,17 @@ class TeachingActionView(AccountAPIView):
             session.updated_at = timezone.now()
             session.save(update_fields=["canvas", "turns", "updated_at"])
             return Response({"session": response_data(session)})
+        if action == "reveal":
+            # Progressive reveal of the current board: one step further, or to a given step (never past the last).
+            index = data.get("index", session.reveal_step + 1)
+            if "text" in data or "component_id" in data or "value" in data:
+                raise ValidationError({"action": ["A reveal accepts only an index."]})
+            if not 0 <= index <= last_reveal_step(session.canvas):
+                raise ValidationError({"index": ["Choose a step of the current board."]})
+            session.reveal_step = index
+            session.updated_at = timezone.now()
+            session.save(update_fields=["reveal_step", "updated_at"])
+            return Response({"session": response_data(session)})
         if action == "focus":
             index = data.get("index")
             if index is None or index >= len(session.canvas.get("nodes", session.canvas.get("primitives", []))):
@@ -508,7 +546,7 @@ class TeachingActionView(AccountAPIView):
         if action in ("continue", "return") and text:
             raise ValidationError({"text": ["This action does not accept text."]})
         if action != "focus" and "index" in data:
-            raise ValidationError({"index": ["Only a focus action accepts an index."]})
+            raise ValidationError({"index": ["Only a focus or reveal action accepts an index."]})
         if "component_id" in data or "value" in data:
             raise ValidationError({"action": ["Only a canvas interaction accepts component data."]})
         if session.pending_job_id:

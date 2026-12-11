@@ -20,20 +20,32 @@ export type TeachingBinding =
   | { component_id: string; target: "rows"; rows: CanvasCell[][] }
   | { component_id: string; target: "values"; values: CanvasCell[] }
   | { component_id: string; target: "highlighted"; expression: CanvasExpression };
-export type TeachingPrimitive = { id: string; title: string; evidence_ids: string[]; highlighted?: boolean } & (
+export type DiagramShape = { shape: "box" | "circle" | "note"; label: string; x: number; y: number };
+/** `reveal` orders progressive reveal (0 shows first); `note` is a short cited annotation drawn beside the component. */
+export type TeachingPrimitive = { id: string; title: string; evidence_ids: string[]; highlighted?: boolean; reveal?: number; note?: string } & (
   | { kind: "expression"; expression: string }
   | { kind: "plot"; points: [number, number][] }
   | { kind: "graph"; nodes: string[]; edges: [number, number][] }
   | { kind: "array"; values: (string | number)[] }
   | { kind: "table" | "matrix"; rows: (string | number)[][] }
   | { kind: "slider"; min: number; max: number; step: number; value: number; variable_id?: string }
+  | { kind: "code"; lines: string[] }
+  | { kind: "diagram"; shapes: DiagramShape[]; arrows: [number, number][] }
 );
 export type ComposableTeachingCanvas = {
   kind: "composable"; version: 2; active: number; primitives: TeachingPrimitive[];
   variables?: CanvasVariable[]; bindings?: TeachingBinding[];
 };
-const KINDS = ["expression", "plot", "graph", "array", "table", "matrix", "slider"];
+const KINDS = ["expression", "plot", "graph", "array", "table", "matrix", "slider", "code", "diagram"];
 const MAX_PRIMITIVES = 6;
+/** Reveal steps run 0..MAX_REVEAL; a canvas without `reveal` fields shows everything at once. */
+export const MAX_REVEAL = 5;
+const MAX_CODE_LINES = 12;
+const MAX_SHAPES = 8;
+const MAX_ARROWS = 12;
+const DIAGRAM_COLUMNS = 6;
+const DIAGRAM_ROWS = 4;
+const SHAPES = ["box", "circle", "note"];
 const MAX_VARIABLES = 12;
 const MAX_BINDINGS = 12;
 const MAX_EXPRESSION_INSTRUCTIONS = 32;
@@ -51,6 +63,8 @@ const common = {
   kind: { type: "string", enum: [...KINDS] },
   evidence_ids: { type: "array", minItems: 1, items: { type: "string", minLength: 1, maxLength: 200 } },
   highlighted: { type: "boolean" },
+  reveal: { type: "integer", minimum: 0, maximum: MAX_REVEAL },
+  note: { type: "string", minLength: 1, maxLength: 160 },
 };
 const boundedNumber = { type: "number", minimum: -10000, maximum: 10000 };
 const strictObject = (properties: Record<string, unknown>, required = Object.keys(properties)) => ({
@@ -123,6 +137,8 @@ const primitiveFields = (kind: string) => {
     case "table":
     case "matrix": return ["rows"];
     case "slider": return ["min", "max", "step", "value"];
+    case "code": return ["lines"];
+    case "diagram": return ["shapes", "arrows"];
     default: return [];
   }
 };
@@ -158,6 +174,14 @@ export const PRIMITIVE_SCHEMA = {
       min: boundedNumber, max: boundedNumber, step: boundedNumber, value: boundedNumber,
       variable_id: { type: "string", minLength: 1, maxLength: 48 },
     }, ["min", "max", "step", "value"]),
+    primitive("code", { lines: { type: "array", minItems: 1, maxItems: MAX_CODE_LINES, items: { type: "string", maxLength: 160 } } }, ["lines"]),
+    primitive("diagram", {
+      shapes: { type: "array", minItems: 1, maxItems: MAX_SHAPES, items: strictObject({
+        shape: { type: "string", enum: SHAPES }, label: { type: "string", minLength: 1, maxLength: 60 },
+        x: { type: "integer", minimum: 0, maximum: DIAGRAM_COLUMNS - 1 }, y: { type: "integer", minimum: 0, maximum: DIAGRAM_ROWS - 1 },
+      }) },
+      arrows: { type: "array", maxItems: MAX_ARROWS, items: { type: "array", minItems: 2, maxItems: 2, items: { type: "integer", minimum: 0, maximum: MAX_SHAPES - 1 } } },
+    }, ["shapes", "arrows"]),
   ],
 };
 export const CANVAS_SCHEMA = strictObject({
@@ -357,10 +381,15 @@ function validateCanvas(raw: unknown): Canvas | null {
   for (const primitive of primitives) {
     if (!record(primitive) || !identifier(primitive.id) || !text(primitive.title) || !KINDS.includes(primitive.kind as string) ||
         ids.has(primitive.id) || (Object.hasOwn(primitive, "highlighted") && typeof primitive.highlighted !== "boolean")) return null;
+    if (Object.hasOwn(primitive, "reveal") && (!Number.isInteger(primitive.reveal) ||
+        (primitive.reveal as number) < 0 || (primitive.reveal as number) > MAX_REVEAL)) return null;
+    if (Object.hasOwn(primitive, "note") && !text(primitive.note)) return null;
     ids.add(primitive.id);
     const fields = primitiveFields(primitive.kind as string);
     const allowed = ["id", "title", "kind", "evidence_ids", ...fields,
       ...(Object.hasOwn(primitive, "highlighted") ? ["highlighted"] : []),
+      ...(Object.hasOwn(primitive, "reveal") ? ["reveal"] : []),
+      ...(Object.hasOwn(primitive, "note") ? ["note"] : []),
       ...(primitive.kind === "slider" && Object.hasOwn(primitive, "variable_id") ? ["variable_id"] : [])];
     if (!keys(primitive, allowed)) return null;
     if (primitive.kind === "expression" && !text(primitive.expression)) return null;
@@ -378,6 +407,10 @@ function validateCanvas(raw: unknown): Canvas | null {
         (!Array.isArray(primitive.rows) || primitive.rows.length < 1 || primitive.rows.length > 8 ||
           !primitive.rows.every(row => Array.isArray(row) && row.length > 0 && row.length <= 8 &&
             row.length === (primitive.rows as unknown[][])[0].length && row.every(cell)))) return null;
+    if (primitive.kind === "code" && (!Array.isArray(primitive.lines) || primitive.lines.length < 1 ||
+        primitive.lines.length > MAX_CODE_LINES || !primitive.lines.every(line => typeof line === "string" && line.length <= 160) ||
+        !primitive.lines.some(line => (line as string).trim()))) return null;
+    if (primitive.kind === "diagram" && !validDiagram(primitive.shapes, primitive.arrows)) return null;
     if (primitive.kind === "slider") {
       const { min, max, step, value } = primitive;
       if (!number(min) || !number(max) || !number(step) || !number(value) ||
@@ -415,6 +448,28 @@ function validateCanvas(raw: unknown): Canvas | null {
   if (!values || !validateBindings(bindings, primitives, values)) return null;
   const canvas = raw as Canvas;
   return evaluateBindings(canvas, values);
+}
+
+function validDiagram(shapes: unknown, arrows: unknown) {
+  if (!Array.isArray(shapes) || shapes.length < 1 || shapes.length > MAX_SHAPES ||
+      !Array.isArray(arrows) || arrows.length > MAX_ARROWS) return false;
+  const cells = new Set<string>();
+  for (const shape of shapes) {
+    if (!record(shape) || !keys(shape, ["shape", "label", "x", "y"]) || !SHAPES.includes(shape.shape as string) ||
+        !text(shape.label) || shape.label.length > 60 ||
+        !Number.isInteger(shape.x) || (shape.x as number) < 0 || (shape.x as number) >= DIAGRAM_COLUMNS ||
+        !Number.isInteger(shape.y) || (shape.y as number) < 0 || (shape.y as number) >= DIAGRAM_ROWS) return false;
+    const cellKey = `${shape.x}:${shape.y}`;
+    if (cells.has(cellKey)) return false;
+    cells.add(cellKey);
+  }
+  return arrows.every(arrow => Array.isArray(arrow) && arrow.length === 2 && arrow[0] !== arrow[1] &&
+    arrow.every(index => Number.isInteger(index) && index >= 0 && index < shapes.length));
+}
+
+/** The highest reveal step used by a canvas (0 when every component shows at once). */
+export function lastRevealStep(canvas: { primitives: { reveal?: unknown }[] }) {
+  return Math.max(0, ...canvas.primitives.map(part => typeof part.reveal === "number" ? part.reveal : 0));
 }
 
 function validateBindings(bindings: Record<string, unknown>[], primitives: Record<string, unknown>[], values: Map<string, Value>) {
@@ -503,6 +558,11 @@ export const SIMPLE_CANVAS_SCHEMA = strictObject({
     primitive("matrix", { rows: plainRows }, ["rows"]),
     primitive("slider", { min: { type: "number" }, max: { type: "number" }, step: { type: "number" }, value: { type: "number" } },
       ["min", "max", "step", "value"]),
+    primitive("code", { lines: { type: "array", items: { type: "string" } } }, ["lines"]),
+    primitive("diagram", {
+      shapes: { type: "array", items: strictObject({ shape: { type: "string", enum: SHAPES }, label: { type: "string" }, x: { type: "integer" }, y: { type: "integer" } }) },
+      arrows: { type: "array", items: { type: "array", items: { type: "integer" } } },
+    }, ["shapes", "arrows"]),
   ] } },
 }, ["kind", "version", "active", "primitives"]);
 
