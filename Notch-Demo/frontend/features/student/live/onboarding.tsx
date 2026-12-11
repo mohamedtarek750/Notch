@@ -127,7 +127,7 @@ export function LiveStudentOnboarding() {
         </div>
       </fieldset>)}
     </div>
-    <p className="mt-5 text-xs leading-5 text-muted-foreground">Your selections guide future recommendations. They don't determine ability or change your academic progress. Technical terms remain in English, and available languages depend on course materials.</p>
+    <p className="mt-5 text-xs leading-5 text-muted-foreground">Your selections guide future recommendations. They don&apos;t determine ability or change your academic progress. Technical terms remain in English, and available languages depend on course materials.</p>
     {error && <p role="alert" className="mt-5 rounded-lg border border-danger/30 bg-danger-soft p-3 text-sm text-danger-ink">{error}</p>}
     {notice && <p role="status" className="mt-5 text-sm text-success-ink">{notice}</p>}
     <footer className="mt-8 flex items-center justify-between gap-3 border-t pt-5">
