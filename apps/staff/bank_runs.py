@@ -253,7 +253,7 @@ def start(account, course, data):
             "open": 0,
             "transfer": data["kinds"]["transfer"],
         },
-        difficulty={key: data["difficulty"][key] for key in ("easy", "medium", "hard")},
+        difficulty={key: data["difficulty"][key] for key in bank.LEVEL_ORDER},
         perConcept=data["per_concept"],
         styleNotes=style["style_notes"],
         exemplars=style["exemplars"],
