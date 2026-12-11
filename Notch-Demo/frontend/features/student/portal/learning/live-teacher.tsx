@@ -47,11 +47,13 @@ function stepFlow(canvas: TeachingCanvas, focus: number, onFocus: (index: number
 }
 
 /** Live, learner-owned teaching state; the existing Chat and formal check remain independent. */
-export function LiveTeacher({ courseId, concept, disabled, style, detail, explanationLanguage, onCheck, onAnswered, onDetour, refresh = 0 }: {
+export function LiveTeacher({ courseId, concept, disabled, style, detail, explanationLanguage, onCheck, onAnswered, onDetour, onActivity, refresh = 0 }: {
   courseId: string; concept: ConceptState; disabled?: boolean; style: TutorStyle; detail: TutorDetail;
   explanationLanguage?: "ar" | "en"; onCheck: () => void; onAnswered?: () => void;
   /** Phase 6: the learner started or left a prerequisite check from the session; the page shows or hides it. */
   onDetour?: () => void;
+  /** Phase 7: an activity the learner explicitly chose (counted for personalization, D-LS1). */
+  onActivity?: (activity: "lab" | "checkpoint") => void;
   /** Bumped by the page when learning evidence changed (a check closed, for example); the session is read again. */
   refresh?: number;
 }) {
@@ -270,7 +272,7 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold">{t("Labs from your instructor", "مختبرات من مدرّس المقرر")}</span>
             {labs.map(id => <Button key={id} size="sm" variant={openLab === id ? "default" : "outline"} aria-pressed={openLab === id}
-              onClick={() => setOpenLab(openLab === id ? null : id)}>{id === "function-derivative" ? t("Function and derivative explorer", "مستكشف الدالة والمشتقة") : t("Activation and gradient-step lab", "مختبر التنشيط وخطوة التدرّج")}</Button>)}
+              onClick={() => { if (openLab !== id) onActivity?.("lab"); setOpenLab(openLab === id ? null : id); }}>{id === "function-derivative" ? t("Function and derivative explorer", "مستكشف الدالة والمشتقة") : t("Activation and gradient-step lab", "مختبر التنشيط وخطوة التدرّج")}</Button>)}
           </div>
           {openLab && labs.includes(openLab) && <LabPanel key={openLab} id={openLab} disabled={busy || !!disabled}
             onAsk={text => void act("ask", text)} />}
@@ -311,7 +313,7 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
             <Button size="sm" disabled={locked} onClick={() => void act("continue")}>{t("Next teaching segment", "جزء التدريس التالي")}<ArrowRight aria-hidden="true" /></Button>
             <Button variant="outline" size="sm" disabled={busy || !!disabled} onClick={() => { setInputMode("ask"); }}>{t("Interrupt with a question", "قاطع بسؤال")}</Button>
             {interrupted && <Button variant="outline" size="sm" disabled={locked} onClick={() => void act("return")}>{t("Return to objective", "العودة إلى الهدف")}</Button>}
-            <Button variant="outline" size="sm" disabled={locked} onClick={() => void act("checkpoint")}>{t("Graded checkpoint", "سؤال تحقق محسوب")}</Button>
+            <Button variant="outline" size="sm" disabled={locked} onClick={() => { onActivity?.("checkpoint"); void act("checkpoint"); }}>{t("Graded checkpoint", "سؤال تحقق محسوب")}</Button>
             {state !== "completed" && <Button variant="outline" size="sm" disabled={locked} onClick={() => void act("complete")}>{t("Finish this session", "إنهاء الجلسة")}</Button>}
           </div>
           <form className="space-y-2" onSubmit={event => { event.preventDefault(); if (draft.trim()) void act(mode, draft.trim()); }}>

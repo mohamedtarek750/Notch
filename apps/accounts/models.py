@@ -120,9 +120,29 @@ class Preference(models.Model):
     ui_language = models.CharField(max_length=2, null=True, blank=True, choices=[("ar", "ar"), ("en", "en")])
     onboarding_draft = models.JSONField(default=dict, blank=True)
     onboarding_completed_at = models.DateTimeField(null=True, blank=True)
+    # Phase 7 (D-LS1): learned defaults from counted explicit choices. Off stops recording and using them;
+    # a locked key always uses the learner's own answer.
+    auto_personalization = models.BooleanField(default=True)
+    personalization_locks = models.JSONField(default=list, blank=True)
 
     class Meta:
         db_table = "nb_preference"
+
+
+class PreferenceSignal(models.Model):
+    """D-LS1: how often the learner explicitly chose one value. Only a count and the UTC day of the last
+    choice are kept: no durations, no answers, no finer timestamps, no inferred learning style."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    account = models.ForeignKey(Account, on_delete=models.CASCADE, related_name="preference_signals")
+    signal = models.CharField(max_length=16)
+    value = models.CharField(max_length=24)
+    count = models.PositiveIntegerField(default=0)
+    last_day = models.DateField()
+
+    class Meta:
+        db_table = "nb_preference_signal"
+        constraints = [models.UniqueConstraint(fields=["account", "signal", "value"], name="nb_preference_signal_one")]
 
 
 class LoginThrottle(models.Model):

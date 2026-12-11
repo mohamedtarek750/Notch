@@ -3,7 +3,7 @@ import { redirectExpiredSession } from "./session-redirect";
 import { studentHomePreviewResponse } from "./student-home-preview";
 import type { BankDashboard, BankItem, BankOptions, BankRun, BankSection, DraftMix, SavedExamStyle } from "./api-types";
 import type { LearningActivity, LearningHistory, LearningOverview, LearningQuery, Planner, PlannerQuery, Roadmap } from "./api-types";
-import type { LabId, LabSettings, OnboardingDraft, OnboardingState, TeachingActionName, TeachingDetourDecision } from "./api-types";
+import type { LabId, LabSettings, LearnableKey, OnboardingDraft, OnboardingState, Personalization, PreferenceSignalName, TeachingActionName, TeachingDetourDecision } from "./api-types";
 import type { DiagnosisAction, DiagnosisEpisode, DiagnosisList, DiagnosisStart } from "./api-types";
 import type { LearningPositions, ResumeDestination, SavePosition, SessionSummary, TeachingSession, TutorDetail, TutorStyle } from "./api-types";
 import type { ExplanationShownRequest, ExplanationShownResult, LearningReadiness, LearningStructure, NextActivity, PrerequisiteWarningRequest, PrerequisiteWarningResult, AdvisorStudentView, ExamPlan, Readiness, SurveyAnswers, GraphProposal, Dashboard, ConceptDetailData, Announcement, BankDraft, BankReview, BuildAction, BuildCreate, BuildHistory, ConfidenceOverview, ConfidenceState, EdgeReview, GraphRelease, Job, TutorAnswer, TutorRequest, AttemptRequest, AttemptResult, Caseload, Course, CourseSettings, Faculty, HintRequest, HintResult, Item, LectureMaterial, Material, Me, Page, PageReview, Path, PracticeRequest, StudyMap } from "./api-types";
@@ -96,6 +96,11 @@ export function createApiClient(options: ClientOptions = {}) {
       request<NonNullable<Me["preferences"]>>("/me/preferences", "PUT", preferences),
     onboarding: () => request<OnboardingState>("/me/onboarding"),
     saveOnboardingDraft: (draft: OnboardingDraft) => request<OnboardingState>("/me/onboarding", "PUT", { draft }),
+    /** Phase 7: learned lesson defaults. Choices are counted only while automatic personalization is on. */
+    personalization: () => request<Personalization>("/me/personalization"),
+    savePersonalization: (input: { automatic?: boolean; locks?: LearnableKey[] }) => request<Personalization>("/me/personalization", "PUT", input),
+    recordChoice: (signal: PreferenceSignalName, value: string) => request<{ recorded: boolean }>("/me/personalization/choices", "POST", { signal, value }),
+    resetPersonalization: () => request<Personalization>("/me/personalization/reset", "POST", {}),
     completeOnboarding: () => request<OnboardingState>("/me/onboarding/complete", "POST", {}),
     courses: (cursor?: string) => request<Page<Course>>(withCursor("/courses", cursor)),
     faculties: () => request<Faculty[]>("/catalog/faculties"),

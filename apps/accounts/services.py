@@ -14,7 +14,7 @@ from apps.reference.models import RefCourseAccess, RefMembership, RefUser
 from apps.reference.records import RecordRepository
 
 from .hooks import get_erase_learner_hook
-from .models import Account, AuditEvent, ConsentRecord, Learner
+from .models import Account, AuditEvent, ConsentRecord, Learner, PreferenceSignal
 from .privacy import CONSENT_AUDIT_ACTIONS, utc_day
 
 ROLES = {"student", "instructor", "advisor"}
@@ -213,6 +213,8 @@ def erase_my_data(account):
     get_erase_learner_hook()
     for learner in Learner.objects.select_for_update().filter(account=account).order_by("pk"):
         erase_learner(learner)
+    # Phase 7: counts of explicit choices are account-level learning data and go with the erasure.
+    PreferenceSignal.objects.filter(account=account).delete()
     # An actor/account-keyed audit in this transaction would expose exactly the
     # same xmin as the erased learner. Keep only an anonymous operation receipt.
     audit(None, "data.erase", "consent", "all")

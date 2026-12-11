@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { applyCanvasInteraction } from "../../services/teaching-canvas-core";
-import type { ComposableTeachingCanvas, ConceptState, DiagnosisEpisode, Item, TeachingSession } from "../../services/api-types";
+import type { ComposableTeachingCanvas, ConceptState, DiagnosisEpisode, Item, Personalization, TeachingSession } from "../../services/api-types";
 import type { CanvasExpression } from "../../services/teaching-canvas-core";
 
 const name = { en: "Test person", ar: "شخص الاختبار" };
@@ -59,7 +59,7 @@ const openEpisode: DiagnosisEpisode = { id: "ep-1", target, prerequisite: functi
   outcome: null, reassessment: null, exit_reason: null, answers: { diagnosing: 0, remediating: 0, reassessing: 0 }, nested_candidates: [],
   policy_version: "d43-provisional-1", created_at: "2026-12-07T10:10:00Z", closed_at: null };
 const wrongCheckpoint = { role: "system" as const, kind: "checkpoint", text: "Checkpoint answered; the answer was not correct." };
-async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boards?: boolean; labs?: TeachingSession["labs"]; detour?: boolean } = {}) {
+async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boards?: boolean; labs?: TeachingSession["labs"]; detour?: boolean; personalization?: Personalization } = {}) {
   const seen: { method: string; path: string; body?: Record<string, unknown> }[] = [];
   let saved: TeachingSession | null = null;
   let episode: DiagnosisEpisode | null = null;
@@ -73,6 +73,8 @@ async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boar
     if (path === "/auth/csrf") return route.fulfill({ status: 204, headers: { "Set-Cookie": "csrftoken=token; Path=/; SameSite=Lax" } });
     if (path === "/me") return json(me);
     if (path === "/me/onboarding") return json({ draft: null });
+    if (path === "/me/personalization" && options.personalization) return json(options.personalization);
+    if (path === "/me/personalization/choices") return json({ recorded: true });
     if (path === "/courses") return json({ items: [course], next_cursor: null });
     if (path === "/courses/C1/path") return json({ next: { next_objective_id: "o-k3", reason_code: "continue" }, objectives: [] });
     if (path === "/courses/C1/learning/structure") return json(structure);
@@ -442,4 +444,31 @@ test("Detour: the learner can come back from the check at any time", async ({ pa
   await expect(page.getByTestId("prerequisite-check")).toHaveCount(0);
   await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toBeVisible();
   expect(seen.filter(call => call.body?.action === "detour").map(call => call.body?.decision)).toEqual(["accept", "return"]);
+});
+
+test("Personalization: learned defaults start the lesson, and only explicit choices are counted", async ({ page }) => {
+  const seen = await mockStudioApi(page, { labs: ["function-derivative"], personalization: {
+    automatic: true, locks: [], learn_after: 3, policy_version: "ls-counts-v1", learned: { detail: "brief", language: "ar" },
+    signals: [{ signal: "detail", value: "brief", count: 3, last_day: "2026-12-10" }, { signal: "language", value: "ar", count: 4, last_day: "2026-12-10" }] } });
+  await page.goto("/student/courses/C1/lectures/L2");
+  const teacher = page.getByRole("region", { name: "Interactive teacher" });
+  await teacher.getByRole("button", { name: "Start teaching" }).click();
+  await expect(teacher.getByTestId("composable-teaching-canvas")).toBeVisible();
+  const started = seen.find(call => call.method === "POST" && call.path === "/courses/C1/learning/teaching");
+  expect(started?.body).toMatchObject({ locale: "ar", detail: "brief" });
+  const choices = () => seen.filter(call => call.path === "/me/personalization/choices").map(call => call.body);
+  expect(choices()).toEqual([]);
+
+  await page.getByRole("button", { name: "Personalize" }).click();
+  const dialog = page.getByRole("dialog", { name: "Personalize" });
+  await expect(dialog.getByTestId("personalize-learned")).toBeVisible();
+  await expect(dialog.getByTestId("personalize-detail")).toHaveValue("brief");
+  await dialog.getByTestId("personalize-detail").selectOption("detailed");
+  await dialog.getByTestId("personalize-language").selectOption("");
+  await dialog.getByRole("button", { name: "Return to default" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await teacher.getByTestId("teaching-labs").getByRole("button", { name: "Function and derivative explorer" }).click();
+  await teacher.getByTestId("teaching-labs").getByRole("button", { name: "Function and derivative explorer" }).click();
+  // "Same as the interface", returning to default and closing a lab are not choices.
+  await expect.poll(choices).toEqual([{ signal: "detail", value: "detailed" }, { signal: "activity", value: "lab" }]);
 });
