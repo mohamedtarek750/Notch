@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LABS, normalizeParams, type LabFrame as Frame, type LabId, type LabParams } from "@/services/labs";
 import { useLearningSession } from "./session";
@@ -34,8 +34,11 @@ function FramePlot({ frame, title }: { frame: Frame; title: string }) {
   </figure>;
 }
 
-/** One instructor-enabled lab. It runs only in the browser; nothing is sent unless the learner asks the teacher. */
-export function LabPanel({ id, disabled, onAsk }: { id: LabId; disabled: boolean; onAsk: (text: string) => void }) {
+/** One instructor-enabled lab. It runs only in the browser: no value is sent unless the learner asks the teacher
+ * (Phase 8 reports only that the lab was used, once, by its id). */
+export function LabPanel({ id, disabled, onAsk, onUse }: { id: LabId; disabled: boolean; onAsk: (text: string) => void;
+  /** Called once, on the learner's first change of a control or frame (Phase 8 lab_interaction "used"). */
+  onUse?: () => void }) {
   const { t, language } = useLearningSession();
   const lab = LABS[id];
   const locale = language === "ar" ? "ar" : "en";
@@ -46,18 +49,23 @@ export function LabPanel({ id, disabled, onAsk }: { id: LabId; disabled: boolean
   const frame = frames[current];
   const description = lab.describe(frame, current, locale);
   const label = (words: { en: string; ar: string }) => locale === "ar" ? words.ar : words.en;
-  const change = (name: string, value: number | string) => { setParams(previous => normalizeParams(lab.params, { ...previous, [name]: value })); setIndex(0); };
+  const uid = useId();
+  const used = useRef(false);
+  const markUsed = () => { if (!used.current) { used.current = true; onUse?.(); } };
+  const change = (name: string, value: number | string) => { markUsed(); setParams(previous => normalizeParams(lab.params, { ...previous, [name]: value })); setIndex(0); };
+  const step = (to: number) => { markUsed(); setIndex(to); };
   return <section className={`${styles.lab} space-y-3`} aria-label={label(lab.title)} data-testid={`lab-${id}`}>
     <h3 className="font-semibold">{label(lab.title)}</h3>
     <p className="text-sm text-muted-foreground">{label(lab.summary)}</p>
     <div className="grid gap-3 sm:grid-cols-3">
-      {lab.params.map(param => <label key={param.name} className="block space-y-1 text-sm">
+      {/* htmlFor: without it the label would name the <output> (its first labelable child), not the control. */}
+      {lab.params.map(param => <label key={param.name} htmlFor={`${uid}-${param.name}`} className="block space-y-1 text-sm">
         <span>{label(param.label)}{param.kind === "number" && <>: <output>{number(params[param.name] as number)}</output></>}</span>
         {param.kind === "choice"
-          ? <select value={params[param.name] as string} onChange={event => change(param.name, event.target.value)} className="w-full rounded-lg border bg-background px-2 py-1.5">
+          ? <select id={`${uid}-${param.name}`} value={params[param.name] as string} onChange={event => change(param.name, event.target.value)} className="w-full rounded-lg border bg-background px-2 py-1.5">
               {param.options.map(option => <option key={option.value} value={option.value}>{label(option.label)}</option>)}
             </select>
-          : <input type="range" min={param.min} max={param.max} step={param.step} value={params[param.name] as number}
+          : <input id={`${uid}-${param.name}`} type="range" min={param.min} max={param.max} step={param.step} value={params[param.name] as number}
               onChange={event => change(param.name, Number(event.target.value))} className="w-full accent-violet-400" />}
       </label>)}
     </div>
@@ -67,9 +75,9 @@ export function LabPanel({ id, disabled, onAsk }: { id: LabId; disabled: boolean
     </dl>
     <p role="status" className="text-sm">{description}</p>
     <div className="flex flex-wrap items-center gap-2">
-      <Button size="sm" variant="outline" disabled={current === 0} onClick={() => setIndex(current - 1)}>{t("Previous frame", "الإطار السابق")}</Button>
+      <Button size="sm" variant="outline" disabled={current === 0} onClick={() => step(current - 1)}>{t("Previous frame", "الإطار السابق")}</Button>
       <span className="text-sm text-muted-foreground">{t("Frame", "الإطار")} {current + 1} / {frames.length}</span>
-      <Button size="sm" variant="outline" disabled={current === frames.length - 1} onClick={() => setIndex(current + 1)}>{t("Next frame", "الإطار التالي")}</Button>
+      <Button size="sm" variant="outline" disabled={current === frames.length - 1} onClick={() => step(current + 1)}>{t("Next frame", "الإطار التالي")}</Button>
       <Button size="sm" disabled={disabled} onClick={() => onAsk(t(`In the ${lab.title.en}: ${lab.describe(frame, current, "en")} Can you explain what this shows?`,
         `في ${lab.title.ar}: ${lab.describe(frame, current, "ar")} هل يمكنك شرح ما يوضحه هذا؟`))}>{t("Ask the teacher about this", "اسأل المدرّس عن هذا")}</Button>
     </div>

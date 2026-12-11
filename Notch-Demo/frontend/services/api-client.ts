@@ -6,7 +6,7 @@ import type { LearningActivity, LearningHistory, LearningOverview, LearningQuery
 import type { LabId, LabSettings, LearnableKey, OnboardingDraft, OnboardingState, Personalization, PreferenceSignalName, TeachingActionName, TeachingDetourDecision } from "./api-types";
 import type { DiagnosisAction, DiagnosisEpisode, DiagnosisList, DiagnosisStart } from "./api-types";
 import type { LearningPositions, ResumeDestination, SavePosition, SessionSummary, TeachingSession, TutorDetail, TutorStyle } from "./api-types";
-import type { ExplanationShownRequest, ExplanationShownResult, LearningReadiness, LearningStructure, NextActivity, PrerequisiteWarningRequest, PrerequisiteWarningResult, AdvisorStudentView, ExamPlan, Readiness, SurveyAnswers, GraphProposal, Dashboard, ConceptDetailData, Announcement, BankDraft, BankReview, BuildAction, BuildCreate, BuildHistory, ConfidenceOverview, ConfidenceState, EdgeReview, GraphRelease, Job, TutorAnswer, TutorRequest, AttemptRequest, AttemptResult, Caseload, Course, CourseSettings, Faculty, HintRequest, HintResult, Item, LectureMaterial, Material, Me, Page, PageReview, Path, PracticeRequest, StudyMap } from "./api-types";
+import type { ExplanationShownRequest, ExplanationShownResult, StudioEvent, StudioEventResult, LearningReadiness, LearningStructure, NextActivity, PrerequisiteWarningRequest, PrerequisiteWarningResult, AdvisorStudentView, ExamPlan, Readiness, SurveyAnswers, GraphProposal, Dashboard, ConceptDetailData, Announcement, BankDraft, BankReview, BuildAction, BuildCreate, BuildHistory, ConfidenceOverview, ConfidenceState, EdgeReview, GraphRelease, Job, TutorAnswer, TutorRequest, AttemptRequest, AttemptResult, Caseload, Course, CourseSettings, Faculty, HintRequest, HintResult, Item, LectureMaterial, Material, Me, Page, PageReview, Path, PracticeRequest, StudyMap } from "./api-types";
 
 /** `?from=&to=&course_id=&view=&limit=` for GET /me/planner; omitted values use the server defaults. */
 export const plannerQuery = (query: PlannerQuery) => {
@@ -41,6 +41,15 @@ export class ApiError extends Error {
 }
 
 type ClientOptions = { fetch?: typeof fetch; readCookie?: () => string };
+/** Phase 8: only the contracted keys of each event type are sent, whatever else the caller passes. */
+function studioEventBody(event: StudioEvent, client_sequence: number) {
+  switch (event.event_type) {
+    case "teaching_checkpoint": return { event_type: event.event_type, teaching_session_id: event.teaching_session_id, delivery_id: event.delivery_id, client_sequence };
+    case "lab_interaction": return { event_type: event.event_type, teaching_session_id: event.teaching_session_id, lab_id: event.lab_id, action: event.action, client_sequence };
+    case "preference_changed": return { event_type: event.event_type, preference: event.preference, value: event.value, client_sequence };
+  }
+}
+
 export function createApiClient(options: ClientOptions = {}) {
   const send = options.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
   const cookie = options.readCookie ?? (() => typeof document === "undefined" ? "" : document.cookie);
@@ -181,6 +190,7 @@ export function createApiClient(options: ClientOptions = {}) {
     prerequisiteWarning: (courseId: string, input: PrerequisiteWarningRequest) => request<PrerequisiteWarningResult>(`${coursePath(courseId)}/learning/prerequisite-warnings`, "POST", {
       target_objective_id: input.target_objective_id, prerequisite_objective_id: input.prerequisite_objective_id, decision: input.decision, client_sequence: input.client_sequence,
     }),
+    studioEvent: (courseId: string, event: StudioEvent, clientSequence: number) => request<StudioEventResult>(`${coursePath(courseId)}/learning/studio-events`, "POST", studioEventBody(event, clientSequence)),
     explanationShown: (courseId: string, input: ExplanationShownRequest) => request<ExplanationShownResult>(`${coursePath(courseId)}/learning/explanations`, "POST", {
       job_id: input.job_id, objective_id: input.objective_id, style: input.style, regenerated: input.regenerated ?? false, client_sequence: input.client_sequence,
     }),

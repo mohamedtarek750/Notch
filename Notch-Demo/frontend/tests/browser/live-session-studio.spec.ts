@@ -75,6 +75,7 @@ async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boar
     if (path === "/me/onboarding") return json({ draft: null });
     if (path === "/me/personalization" && options.personalization) return json(options.personalization);
     if (path === "/me/personalization/choices") return json({ recorded: true });
+    if (path === "/courses/C1/learning/studio-events") return json({ recorded: false });
     if (path === "/courses") return json({ items: [course], next_cursor: null });
     if (path === "/courses/C1/path") return json({ next: { next_objective_id: "o-k3", reason_code: "continue" }, objectives: [] });
     if (path === "/courses/C1/learning/structure") return json(structure);
@@ -302,6 +303,10 @@ test("Teaching states: a graded checkpoint pauses the teacher, counts once and h
   expect(attempts).toHaveLength(1);
   expect(attempts[0].body).toMatchObject({ delivery_id: "cp-1", selected_option_id: "a", context: "practice" });
   expect(seen.filter(call => call.body?.action === "checkpoint")).toHaveLength(1);
+  // Phase 8 (B9): the opened checkpoint is reported by its ids only; its outcome stays with the answer event.
+  const reported = seen.filter(call => call.path === "/courses/C1/learning/studio-events" && call.body?.event_type === "teaching_checkpoint");
+  expect(reported.map(call => Object.keys(call.body ?? {}).sort())).toEqual([["client_sequence", "delivery_id", "event_type", "teaching_session_id"]]);
+  expect(reported[0].body).toMatchObject({ teaching_session_id: "studio-session", delivery_id: "cp-1" });
 
   // After a reload the answered checkpoint shows its outcome and never opens a second question.
   await page.reload();
@@ -363,7 +368,8 @@ test("Labs: only the labs the instructor enabled for this concept appear, run in
   await lab.getByRole("button", { name: "Next frame" }).click();
   await expect(status).toContainText("With h = 0.5 the secant slope is 2.5");
   await expect(lab.getByText("Frame 2 / 5")).toBeVisible();
-  // Changing a parameter recomputes in the browser and starts again from the first frame; nothing is sent.
+  // Changing a parameter recomputes in the browser and starts again from the first frame; no value is sent
+  // (the one "used" event went with the first frame step above).
   const before = seen.length;
   await lab.getByRole("slider").nth(3).press("ArrowRight");
   await expect(status).toContainText("at x₀ = 1.25");
@@ -379,6 +385,15 @@ test("Labs: only the labs the instructor enabled for this concept appear, run in
   await labs.getByRole("button", { name: "Activation and gradient-step lab" }).click();
   await expect(teacher.getByTestId("lab-function-derivative")).toHaveCount(0);
   await expect(teacher.getByTestId("lab-activation-gradient").getByRole("img")).toBeVisible();
+
+  // Phase 8 (B9): each lab reports only its id and what was done, once per kind; never a value, text or time.
+  const events = seen.filter(call => call.path === "/courses/C1/learning/studio-events").map(call => call.body);
+  expect(events.map(event => { const { client_sequence: sequence, ...rest } = event ?? {}; expect(typeof sequence).toBe("number"); return rest; })).toEqual([
+    { event_type: "lab_interaction", teaching_session_id: "studio-session", lab_id: "function-derivative", action: "opened" },
+    { event_type: "lab_interaction", teaching_session_id: "studio-session", lab_id: "function-derivative", action: "used" },
+    { event_type: "lab_interaction", teaching_session_id: "studio-session", lab_id: "function-derivative", action: "asked" },
+    { event_type: "lab_interaction", teaching_session_id: "studio-session", lab_id: "activation-gradient", action: "opened" },
+  ]);
 });
 
 test("Labs: a session without enabled labs shows no lab controls", async ({ page }) => {
@@ -471,4 +486,73 @@ test("Personalization: learned defaults start the lesson, and only explicit choi
   await teacher.getByTestId("teaching-labs").getByRole("button", { name: "Function and derivative explorer" }).click();
   // "Same as the interface", returning to default and closing a lab are not choices.
   await expect.poll(choices).toEqual([{ signal: "detail", value: "detailed" }, { signal: "activity", value: "lab" }]);
+});
+
+/** Controls inside `scope` that a screen reader would announce without a name. */
+async function unnamedControls(scope: import("@playwright/test").Locator) {
+  return scope.evaluate(root => [...root.querySelectorAll("button, input, select, textarea, [role=switch]")].filter(element => {
+    const control = element as HTMLInputElement;
+    const labelled = control.getAttribute("aria-labelledby")?.split(" ").map(id => document.getElementById(id)?.textContent ?? "").join("");
+    const name = control.getAttribute("aria-label") || labelled || [...(control.labels ?? [])].map(label => label.textContent).join("") || (control.tagName === "BUTTON" ? control.textContent : "");
+    return !name?.trim();
+  }).map(element => element.outerHTML.slice(0, 120)));
+}
+
+test("Arabic: the teacher, its labs and the prerequisite offer read right to left, with named controls and numbers kept left to right", async ({ page }) => {
+  const seen = await mockStudioApi(page, { labs: ["function-derivative"], detour: true });
+  await page.goto("/student/courses/C1/lectures/L2");
+  // In live mode the language is kept in memory only; the learner switches it with the portal's own control.
+  await page.getByRole("button", { name: "Switch to Arabic" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+  const teacher = page.getByRole("region", { name: "المدرّس التفاعلي" });
+  await teacher.getByRole("button", { name: "ابدأ التدريس" }).click();
+
+  const offer = teacher.getByRole("region", { name: "فحص مقترح لمتطلب سابق" });
+  await expect(offer).toContainText("لم تُصب في 2 من أسئلة التحقق في هذه الجلسة. تعتمد هذه الفكرة على الدوال");
+  await expect(offer.getByRole("button", { name: "افحص المتطلب السابق" })).toBeVisible();
+  await expect(offer.getByRole("button", { name: "تابع التعلّم هنا" })).toBeVisible();
+  // The offered check is a choice: declining it keeps the lesson (and is reachable from the keyboard).
+  await offer.getByRole("button", { name: "تابع التعلّم هنا" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(offer).toHaveCount(0);
+  expect(seen.filter(call => call.body?.action === "detour").map(call => call.body?.decision)).toEqual(["decline"]);
+
+  const labs = teacher.getByTestId("teaching-labs");
+  await expect(labs).toContainText("مختبرات من مدرّس المقرر");
+  await labs.getByRole("button", { name: "مستكشف الدالة والمشتقة" }).click();
+  const lab = teacher.getByTestId("lab-function-derivative");
+  await expect(lab.getByRole("heading", { level: 3 })).not.toHaveText("");
+  // Plots and readings are numbers: they stay left to right inside the right-to-left page.
+  await expect(lab.locator("figure")).toHaveAttribute("dir", "ltr");
+  for (const reading of await lab.locator("dd").all()) await expect(reading).toHaveAttribute("dir", "ltr");
+  await expect(lab.getByRole("button", { name: "الإطار التالي" })).toBeVisible();
+  await expect(lab.getByRole("button", { name: "اسأل المدرّس عن هذا" })).toBeVisible();
+  // Sliders are labelled (by the browser's own name computation) and move with the keyboard.
+  await expect(lab.getByRole("slider", { name: /النقطة x₀/ })).toBeVisible();
+  const slider = lab.getByRole("slider").first();
+  await slider.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(lab.locator("p[role=status]")).not.toHaveText("");
+
+  expect(await unnamedControls(teacher)).toEqual([]);
+  // Nothing on the page scrolls sideways in Arabic.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("Arabic: the Personalize menu reports a changed preference by name and value only", async ({ page }) => {
+  const seen = await mockStudioApi(page);
+  await page.goto("/student/courses/C1/lectures/L2");
+  await page.getByRole("button", { name: "Switch to Arabic" }).click();
+  await page.getByRole("button", { name: "تخصيص", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "تخصيص" });
+  expect(await unnamedControls(dialog)).toEqual([]);
+  await dialog.getByTestId("personalize-detail").selectOption("detailed");
+  await dialog.getByTestId("personalize-language").selectOption("en");
+  await expect.poll(() => seen.filter(call => call.path === "/courses/C1/learning/studio-events").length).toBe(2);
+  const events = seen.filter(call => call.path === "/courses/C1/learning/studio-events").map(call => call.body);
+  expect(events.map(event => { const { client_sequence: sequence, ...rest } = event ?? {}; expect(typeof sequence).toBe("number"); return rest; })).toEqual([
+    { event_type: "preference_changed", preference: "detail", value: "detailed" },
+    { event_type: "preference_changed", preference: "language", value: "en" },
+  ]);
 });

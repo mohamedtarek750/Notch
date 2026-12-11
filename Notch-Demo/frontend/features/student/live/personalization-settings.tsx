@@ -70,21 +70,22 @@ export function PersonalizationSettings() {
         </label>)}
       </fieldset>
       <div className="space-y-2">
-        <h3 className="text-sm font-medium">{t("What NOTCH counted", "ما عدّه نوتش")}</h3>
+        <h3 id="personalization-counted" className="text-sm font-medium">{t("What NOTCH counted", "ما عدّه نوتش")}</h3>
         {data.signals.length === 0
           ? <p className="text-sm text-muted-foreground">{t("Nothing yet.", "لا شيء بعد.")}</p>
-          : <table className="w-full text-sm">
+          : <table className="w-full text-sm" aria-labelledby="personalization-counted">
               <thead><tr className="text-start text-muted-foreground"><th scope="col" className="p-1 text-start font-normal">{t("Choice", "الاختيار")}</th><th scope="col" className="p-1 text-start font-normal">{t("Times", "المرات")}</th><th scope="col" className="p-1 text-start font-normal">{t("Last day", "آخر يوم")}</th></tr></thead>
               <tbody>{data.signals.map(signal => <tr key={`${signal.signal}:${signal.value}`} className="border-t">
                 <td className="p-1">{tp(SIGNAL_LABELS[signal.signal] ?? [signal.signal, signal.signal])}: {valueLabel(signal.value)}</td>
-                <td className="p-1" dir="ltr">{signal.count}</td>
-                <td className="p-1" dir="ltr">{signal.last_day}</td>
+                <td className="p-1"><bdi dir="ltr">{signal.count}</bdi></td>
+                <td className="p-1"><bdi dir="ltr">{signal.last_day}</bdi></td>
               </tr>)}</tbody>
             </table>}
         <p className="text-xs text-muted-foreground">{t(`A choice becomes a default after ${data.learn_after} times, and only when you chose it more often than anything else.`, `يصبح الاختيار افتراضياً بعد ${data.learn_after} مرات، وفقط إذا اخترته أكثر من أي خيار آخر.`)}</p>
       </div>
       <Button variant="outline" disabled={busy || data.signals.length === 0} onClick={() => void run(() => api.resetPersonalization(), t("NOTCH forgot what it learned.", "نسي نوتش ما تعلّمه."))}>{t("Forget what NOTCH learned", "انسَ ما تعلّمه نوتش")}</Button>
-      {status && <p role="status" className="text-sm">{status}</p>}
+      {/* Always present, so screen readers announce each new message. */}
+      <p role="status" className="text-sm">{status}</p>
     </>}
   </section>;
 }

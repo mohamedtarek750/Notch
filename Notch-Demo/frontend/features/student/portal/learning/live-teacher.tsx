@@ -5,7 +5,8 @@ import { ArrowRight, BookOpen, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "@/services/api-client";
-import type { ComposableTeachingCanvas, ConceptState, Item, LabId, TeachingActionName, TeachingCanvas, TeachingDetourDecision, TeachingNextAction, TeachingSession, TeachingStrategy, TutorDetail, TutorStyle } from "@/services/api-types";
+import type { ComposableTeachingCanvas, ConceptState, Item, LabAction, LabId, TeachingActionName, TeachingCanvas, TeachingDetourDecision, TeachingNextAction, TeachingSession, TeachingStrategy, TutorDetail, TutorStyle } from "@/services/api-types";
+import { nextClientSequence } from "@/services/practice-session";
 import { updateTeachingCanvas } from "@/services/teaching-canvas";
 import { SECTION_TITLES } from "./explanation-sections";
 import { LabPanel } from "./lab-frame";
@@ -70,6 +71,17 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
   const committedValues = useRef(new Map<string, number>());
   const objectiveId = concept.objective_id;
 
+  // Phase 8 (B9): ids and fixed choices only; the server keeps them only once the privacy review enabled them.
+  function reportLab(sessionId: string, lab: LabId, action: LabAction) {
+    api.studioEvent(courseId, { event_type: "lab_interaction", teaching_session_id: sessionId, lab_id: lab, action }, nextClientSequence()).catch(() => undefined);
+  }
+  /** A checkpoint is reported when this action opened it (a repeated request returns the same open question). */
+  function reportCheckpoint(result: TeachingSession, before: string | undefined) {
+    const deliveryId = result.checkpoint?.delivery_id;
+    if (!deliveryId || deliveryId === before) return;
+    api.studioEvent(courseId, { event_type: "teaching_checkpoint", teaching_session_id: result.id, delivery_id: deliveryId }, nextClientSequence()).catch(() => undefined);
+  }
+
   useEffect(() => {
     let active = true;
     api.teachingSession(courseId, objectiveId).then(result => { if (active) { setSession(result.session); setLoading(false); } })
@@ -118,6 +130,7 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
     try {
       const result = await api.teachingAction(courseId, session.id, { action, ...(textValue ? { text: textValue } : {}), ...(index === undefined ? {} : { index }) });
       setSession(result.session);
+      if (action === "checkpoint") reportCheckpoint(result.session, session.checkpoint?.delivery_id);
       if (textValue) { setDraft(""); setInputMode("respond"); }
       setBusy(false);
     } catch {
@@ -272,10 +285,11 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold">{t("Labs from your instructor", "مختبرات من مدرّس المقرر")}</span>
             {labs.map(id => <Button key={id} size="sm" variant={openLab === id ? "default" : "outline"} aria-pressed={openLab === id}
-              onClick={() => { if (openLab !== id) onActivity?.("lab"); setOpenLab(openLab === id ? null : id); }}>{id === "function-derivative" ? t("Function and derivative explorer", "مستكشف الدالة والمشتقة") : t("Activation and gradient-step lab", "مختبر التنشيط وخطوة التدرّج")}</Button>)}
+              onClick={() => { if (openLab !== id) { onActivity?.("lab"); reportLab(session.id, id, "opened"); } setOpenLab(openLab === id ? null : id); }}>{id === "function-derivative" ? t("Function and derivative explorer", "مستكشف الدالة والمشتقة") : t("Activation and gradient-step lab", "مختبر التنشيط وخطوة التدرّج")}</Button>)}
           </div>
           {openLab && labs.includes(openLab) && <LabPanel key={openLab} id={openLab} disabled={busy || !!disabled}
-            onAsk={text => void act("ask", text)} />}
+            onUse={() => reportLab(session.id, openLab, "used")}
+            onAsk={text => { reportLab(session.id, openLab, "asked"); void act("ask", text); }} />}
         </div>}
         {revisiting && shownTurn?.board && <div className="space-y-2" data-testid="segment-board">
           <p className="text-xs text-muted-foreground">{t("The board from this segment (read only).", "سبورة هذا الجزء (للقراءة فقط).")}</p>

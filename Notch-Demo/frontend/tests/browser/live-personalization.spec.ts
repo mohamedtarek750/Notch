@@ -50,3 +50,34 @@ test("Settings: the learner sees every count, turns learning off, locks a key an
     { method: "POST", path: "/me/personalization/reset", body: {} },
   ]);
 });
+
+test("Settings in Arabic: the card reads right to left, its controls are named and counts stay left to right", async ({ page }) => {
+  const state: Personalization = {
+    automatic: true, locks: [], learn_after: 3, policy_version: "ls-counts-v1", learned: { detail: "brief" },
+    signals: [{ signal: "detail", value: "brief", count: 3, last_day: "2026-12-10" }],
+  };
+  await page.route("**/api/v1/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace("/api/v1", "");
+    const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+    if (path === "/auth/csrf") return route.fulfill({ status: 204, headers: { "Set-Cookie": "csrftoken=token; Path=/; SameSite=Lax" } });
+    if (path === "/me") return json(me);
+    if (path === "/me/onboarding") return json({ draft: {}, completed: true });
+    if (path === "/me/personalization") return json(state);
+    return json({ code: "not_mocked" }, 404);
+  });
+  await page.goto("/student/st18");
+  await page.getByRole("button", { name: "Switch to Arabic" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  const card = page.getByTestId("personalization-settings");
+  await expect(card.getByRole("heading", { name: "التخصيص التلقائي" })).toBeVisible();
+  await expect(card.getByRole("switch", { name: "تعلّم إعدادات دروسي الافتراضية من اختياراتي" })).toBeChecked();
+  await expect(card.getByRole("checkbox", { name: /مستوى التفصيل/ })).toBeVisible();
+  await expect(card.getByRole("group", { name: "استخدم إجابتي دائماً في" })).toBeVisible();
+  const table = card.getByRole("table", { name: "ما عدّه نوتش" });
+  await expect(table.getByRole("row", { name: /مستوى التفصيل: موجز/ })).toBeVisible();
+  // Counts and dates sit in left-to-right isolates; the cells themselves follow the page direction.
+  await expect(table.locator("td bdi[dir=ltr]")).toHaveText(["3", "2026-12-10"]);
+  await expect(table.locator("td").nth(1)).not.toHaveAttribute("dir", "ltr");
+  await expect(card.getByRole("button", { name: "انسَ ما تعلّمه نوتش" })).toBeEnabled();
+});
