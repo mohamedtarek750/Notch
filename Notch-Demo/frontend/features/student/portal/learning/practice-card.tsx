@@ -1,19 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { api, ApiError } from "@/services/api-client";
+import { api, ApiError, type ApiClient } from "@/services/api-client";
 import { episodeClient } from "./diagnosis-state";
 import { createPracticeSession, itemChoices, separateWorkedSteps } from "@/services/practice-session";
 import type { AttemptResult, HintResult, Item } from "@/services/api-types";
 import { ApiFeedback, useLearningSession as useLiveSession } from "./session";
 
 /** Practice for one objective. Keyed by objective by the caller; switching language keeps its state.
- * With `episodeId`, items are issued through the diagnosis episode, so they are bound to its current stage. */
-export function PracticeCard({ courseId, objectiveId, onAnswered, disabled, episodeId }: { courseId: string; objectiveId: string; onAnswered?: () => void; disabled?: boolean; episodeId?: string }) {
+ * With `episodeId`, items are issued through the diagnosis episode, so they are bound to its current stage.
+ * With `client`, items come from that source (a teaching checkpoint); `single` asks one question only and
+ * `autoStart` opens it at once. Answers and hints always go through the normal attempt and hint services. */
+export function PracticeCard({ courseId, objectiveId, onAnswered, disabled, episodeId, client, single, autoStart }: { courseId: string; objectiveId: string; onAnswered?: () => void; disabled?: boolean; episodeId?: string; client?: Pick<ApiClient, "next" | "attempt" | "hint">; single?: boolean; autoStart?: boolean }) {
   const { t, text } = useLiveSession();
-  const [session] = useState(() => createPracticeSession(courseId, episodeId ? episodeClient(episodeId) : api));
+  const [session] = useState(() => createPracticeSession(courseId, client ?? (episodeId ? episodeClient(episodeId) : api)));
   const [item, setItem] = useState<Item | null>(null);
   const [selected, setSelected] = useState("");
   const [hint, setHint] = useState<HintResult | null>(null);
@@ -32,6 +34,13 @@ export function PracticeCard({ courseId, objectiveId, onAnswered, disabled, epis
       setItem(nextItem); setSelected(""); setHint(null); setResult(null);
     });
   }
+  const started = useRef(false);
+  useEffect(() => {
+    if (!autoStart || started.current) return;
+    started.current = true;
+    void next();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- opens the first item once on mount
+  }, [autoStart]);
   const pendingAnswer = session.hasPendingAttempt();
   const pendingHint = session.hasPendingHint();
   const choices = item ? itemChoices(item) : [];
@@ -65,7 +74,7 @@ export function PracticeCard({ courseId, objectiveId, onAnswered, disabled, epis
           <h2 className="font-semibold">{result.is_correct ? t("Correct!", "إجابة صحيحة!") : t("Keep practising", "واصل التدريب")}</h2>
           {result.feedback && <p>{text(result.feedback)}</p>}
           {result.correct_option_id && <p>{t("Correct answer", "الإجابة الصحيحة")}: {choices?.find(choice => choice.id === result.correct_option_id) ? text(choices.find(choice => choice.id === result.correct_option_id)!.text) : result.correct_option_id}</p>}
-          <Button disabled={busy || disabled} onClick={next}>{t("Next question", "السؤال التالي")}</Button>
+          {!single && <Button disabled={busy || disabled} onClick={next}>{t("Next question", "السؤال التالي")}</Button>}
         </div>}
       </CardContent>
     </Card>}

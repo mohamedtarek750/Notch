@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { applyCanvasInteraction } from "../../services/teaching-canvas-core";
-import type { ComposableTeachingCanvas, TeachingSession } from "../../services/api-types";
+import type { ComposableTeachingCanvas, Item, TeachingSession } from "../../services/api-types";
 import type { CanvasExpression } from "../../services/teaching-canvas-core";
 
 const name = { en: "Test person", ar: "شخص الاختبار" };
@@ -42,7 +42,8 @@ function session(canvas = canvasAt(3)): TeachingSession {
     updated_at: "2026-12-07T10:00:00Z", check_recommended: true,
   };
 }
-async function mockStudioApi(page: Page) {
+const checkpointItem: Item = { delivery_id: "cp-1", objective_id: "o-k3", kind: "choice", prompt: { en: "Which output does f(4) give?", ar: "ما ناتج f(4)؟" }, options: [{ id: "a", text: { en: "Eight", ar: "ثمانية" } }, { id: "b", text: { en: "Six", ar: "ستة" } }], hints_available: 0 };
+async function mockStudioApi(page: Page, options: { slowContinue?: boolean } = {}) {
   const seen: { method: string; path: string; body?: Record<string, unknown> }[] = [];
   let saved: TeachingSession | null = null;
   await page.route("**/api/v1/**", async route => {
@@ -71,13 +72,25 @@ async function mockStudioApi(page: Page) {
         const updated = applyCanvasInteraction(saved.canvas as ComposableTeachingCanvas, String(body.component_id), Number(body.value));
         if (updated) saved = { ...saved, canvas: updated, updated_at: "2026-12-07T10:01:00Z" };
       } else if (body?.action === "ask") {
-        saved = { ...saved, pending_question: String(body.text), turns: [...saved.turns, { role: "student", kind: "ask", text: String(body.text) }], updated_at: "2026-12-07T10:02:00Z" };
+        // Asking while a segment is being prepared interrupts it: the server cancels that job.
+        const turns = saved.waiting ? [...saved.turns, { role: "system" as const, kind: "interrupted", text: "" }] : saved.turns;
+        saved = { ...saved, waiting: false, state: "awaiting_response", pending_question: String(body.text), turns: [...turns, { role: "student", kind: "ask", text: String(body.text) }], updated_at: "2026-12-07T10:02:00Z" };
+      } else if (body?.action === "continue" && options.slowContinue) {
+        saved = { ...saved, waiting: true, updated_at: "2026-12-07T10:04:00Z" };
+      } else if (body?.action === "checkpoint") {
+        saved = { ...saved, state: "assessing", checkpoint: { delivery_id: "cp-1", answered: false, item: checkpointItem }, updated_at: "2026-12-07T10:05:00Z" };
+      } else if (body?.action === "complete") {
+        saved = { ...saved, state: "completed", updated_at: "2026-12-07T10:07:00Z" };
       } else if (body?.action === "continue") {
         saved = { ...saved, turns: [...saved.turns, { role: "teacher", kind: "continue", text: "Doubling the input doubles the output.", citations: ["e1"], strategy: "worked_example", next_action: "reflect", response_interpretation: "not_assessed" }], updated_at: "2026-12-07T10:04:00Z" };
       } else if (body?.action === "return") {
         saved = { ...saved, pending_question: undefined, turns: [...saved.turns, { role: "teacher", kind: "return", text: "Return to the objective." }], updated_at: "2026-12-07T10:03:00Z" };
       }
       return json({ session: saved });
+    }
+    if (path.endsWith("/attempts") && saved?.checkpoint) {
+      saved = { ...saved, state: "feedback", checkpoint: { delivery_id: "cp-1", answered: true, is_correct: true }, turns: [...saved.turns, { role: "system", kind: "checkpoint", text: "Checkpoint answered.", is_correct: true } as TeachingSession["turns"][number]], updated_at: "2026-12-07T10:06:00Z" };
+      return json({ event_id: "cp-event", duplicate: false, is_correct: true, correct_option_id: "a", feedback: { en: "Doubling four gives eight.", ar: "ضعف الأربعة ثمانية." }, mastery: 0.4 });
     }
     if (path === "/courses/C1/learning/position") return json({ current: null, recent: [] });
     if (path === "/courses/C1/announcements") return json({ items: [], next_cursor: null });
@@ -207,4 +220,48 @@ test("Studio shell collapses each side panel per learner, keeps the tutor reacha
   await teacher.getByRole("button", { name: "Back to the latest segment" }).click();
   await expect(teacher.getByTestId("teacher-segment")).toContainText("Doubling the input doubles the output.");
   await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toBeVisible();
+});
+
+test("Teaching states: a graded checkpoint pauses the teacher, counts once and hands back; a question interrupts a pending segment", async ({ page }) => {
+  const seen = await mockStudioApi(page, { slowContinue: true });
+  await page.goto("/student/courses/C1/lectures/L2");
+  const teacher = page.getByRole("region", { name: "Interactive teacher" });
+  await teacher.getByRole("button", { name: "Start teaching" }).click();
+  await expect(teacher.getByTestId("teaching-state")).toHaveText("Now: Explaining");
+
+  // A question while the next segment is still being prepared interrupts it instead of waiting.
+  await teacher.getByRole("button", { name: "Next teaching segment" }).click();
+  await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toBeDisabled();
+  const ask = teacher.getByRole("textbox", { name: "Interrupt with a question" });
+  await expect(ask).toBeEnabled();
+  await ask.fill("Is f linear?");
+  await teacher.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(teacher.getByText("Open teaching question: Is f linear?")).toBeVisible();
+  await expect(teacher.getByTestId("teaching-state")).toHaveText("Now: Waiting for your answer");
+  await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toBeEnabled();
+
+  // The graded checkpoint shows one bank question; the teacher's own actions are hidden meanwhile.
+  await teacher.getByRole("button", { name: "Graded checkpoint" }).click();
+  const checkpoint = teacher.getByTestId("teaching-checkpoint");
+  await expect(checkpoint.getByText("Which output does f(4) give?")).toBeVisible();
+  await expect(teacher.getByTestId("teaching-state")).toHaveText("Now: Graded checkpoint");
+  await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toHaveCount(0);
+  await expect(teacher.getByRole("textbox")).toHaveCount(0);
+  await checkpoint.getByRole("radio", { name: "Eight" }).check();
+  await checkpoint.getByRole("button", { name: "Check answer" }).click();
+  await expect(checkpoint.getByText("Doubling four gives eight.")).toBeVisible();
+  await expect(checkpoint.getByRole("button", { name: "Next question" })).toHaveCount(0);
+  await expect(teacher.getByTestId("teaching-state")).toHaveText("Now: Feedback");
+  const attempts = seen.filter(call => call.path.endsWith("/attempts"));
+  expect(attempts).toHaveLength(1);
+  expect(attempts[0].body).toMatchObject({ delivery_id: "cp-1", selected_option_id: "a", context: "practice" });
+  expect(seen.filter(call => call.body?.action === "checkpoint")).toHaveLength(1);
+
+  // After a reload the answered checkpoint shows its outcome and never opens a second question.
+  await page.reload();
+  await expect(checkpoint.getByText("You answered this checkpoint correctly.")).toBeVisible();
+  await expect(checkpoint.getByRole("radio")).toHaveCount(0);
+  expect(seen.filter(call => call.body?.action === "checkpoint")).toHaveLength(1);
+  await checkpoint.getByRole("button", { name: "Continue teaching" }).click();
+  await expect.poll(() => seen.filter(call => call.body?.action === "continue").length).toBe(2);
 });

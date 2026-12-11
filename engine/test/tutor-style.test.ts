@@ -37,3 +37,10 @@ test("focus concept comes from the published graph by bank or bare id, else none
   assert.equal(focusConcept(undefined, "c:k1"), undefined);
   assert.equal(focusConcept(graph, null), undefined);
 });
+
+test("D-LS3: the tutor payload accepts Egyptian Arabic as the only dialect", () => {
+  const schema = load("tutor_answer", "payload");
+  assert.deepEqual(errors({ ...BASE, locale: "ar", dialect: "egyptian" }, schema), []);
+  assert.notDeepEqual(errors({ ...BASE, locale: "ar", dialect: "levantine" }, schema), []);
+  assert.notDeepEqual(errors({ ...BASE, locale: "ar", dialect: "" }, schema), []);
+});

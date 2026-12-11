@@ -3,7 +3,7 @@ import { redirectExpiredSession } from "./session-redirect";
 import { studentHomePreviewResponse } from "./student-home-preview";
 import type { BankDashboard, BankItem, BankOptions, BankRun, BankSection, DraftMix, SavedExamStyle } from "./api-types";
 import type { LearningActivity, LearningHistory, LearningOverview, LearningQuery, Planner, PlannerQuery, Roadmap } from "./api-types";
-import type { OnboardingDraft, OnboardingState } from "./api-types";
+import type { OnboardingDraft, OnboardingState, TeachingActionName } from "./api-types";
 import type { DiagnosisAction, DiagnosisEpisode, DiagnosisList, DiagnosisStart } from "./api-types";
 import type { LearningPositions, ResumeDestination, SavePosition, SessionSummary, TeachingSession, TutorDetail, TutorStyle } from "./api-types";
 import type { ExplanationShownRequest, ExplanationShownResult, LearningReadiness, LearningStructure, NextActivity, PrerequisiteWarningRequest, PrerequisiteWarningResult, AdvisorStudentView, ExamPlan, Readiness, SurveyAnswers, GraphProposal, Dashboard, ConceptDetailData, Announcement, BankDraft, BankReview, BuildAction, BuildCreate, BuildHistory, ConfidenceOverview, ConfidenceState, EdgeReview, GraphRelease, Job, TutorAnswer, TutorRequest, AttemptRequest, AttemptResult, Caseload, Course, CourseSettings, Faculty, HintRequest, HintResult, Item, LectureMaterial, Material, Me, Page, PageReview, Path, PracticeRequest, StudyMap } from "./api-types";
@@ -166,7 +166,7 @@ export function createApiClient(options: ClientOptions = {}) {
     teachingSession: (courseId: string, objectiveId: string) => request<{ session: TeachingSession | null }>(`${coursePath(courseId)}/learning/teaching?${new URLSearchParams({ objective_id: objectiveId })}`),
     startTeaching: (courseId: string, input: { objective_id: string; locale?: "ar" | "en"; style?: TutorStyle; detail?: TutorDetail }) =>
       request<{ session: TeachingSession }>(`${coursePath(courseId)}/learning/teaching`, "POST", input),
-    teachingAction: (courseId: string, sessionId: string, input: { action: "ask" | "respond" | "continue" | "focus" | "return" | "interact"; text?: string; index?: number; component_id?: string; value?: number }) =>
+    teachingAction: (courseId: string, sessionId: string, input: { action: TeachingActionName; text?: string; index?: number; component_id?: string; value?: number }) =>
       request<{ session: TeachingSession }>(`${coursePath(courseId)}/learning/teaching/${encodeURIComponent(sessionId)}/actions`, "POST", input),
     learningReadiness: (courseId: string, objectiveId: string) => request<LearningReadiness>(`${coursePath(courseId)}/learning/readiness?${new URLSearchParams({ objective_id: objectiveId })}`),
     nextActivity: (courseId: string, objectiveId?: string) => request<NextActivity>(`${coursePath(courseId)}/learning/next${objectiveId ? `?${new URLSearchParams({ objective_id: objectiveId })}` : ""}`),

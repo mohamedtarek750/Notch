@@ -738,6 +738,9 @@ def official_tutor_payload(user, course_id, objective_id, question, *, locale="e
         "style": style, "objective_id": objective_id,
         "purpose": "official", "release_id": release_id, "concept_id": concept.id,
         "structured": True, "detail": detail,
+        # D-LS3: a learner who chose Egyptian Arabic gets explanations in it. Scored items are never rewritten.
+        **({"dialect": "egyptian"} if locale == "ar" and preference
+           and (preference.onboarding_draft or {}).get("learning_language") == "egyptian_arabic" else {}),
     }
 
 

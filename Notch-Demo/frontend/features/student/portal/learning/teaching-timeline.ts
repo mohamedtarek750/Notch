@@ -1,4 +1,4 @@
-import type { TeachingSession } from "@/services/api-types";
+import type { TeachingSession, TeachingState } from "@/services/api-types";
 
 type Turn = TeachingSession["turns"][number];
 
@@ -30,3 +30,16 @@ export function shownSegment(entries: TimelineEntry[], view: { at: string; index
   const chosen = entries[view.index];
   return chosen && chosen !== latest ? { entry: chosen, revisiting: true } : { entry: latest, revisiting: false };
 }
+
+/** The teaching state the server reports, as the learner reads it (English, Arabic). */
+export const STATE_LABELS: Record<TeachingState, [string, string]> = {
+  initializing: ["Preparing the lesson", "تحضير الدرس"],
+  explaining: ["Explaining", "شرح"],
+  demonstrating: ["Worked demonstration", "عرض مثال محلول"],
+  exploring: ["Exploring", "استكشاف"],
+  awaiting_response: ["Waiting for your answer", "بانتظار إجابتك"],
+  feedback: ["Feedback", "تعليق على إجابتك"],
+  assessing: ["Graded checkpoint", "سؤال تحقق محسوب"],
+  remediating: ["Reviewing a prerequisite", "مراجعة متطلب سابق"],
+  completed: ["Finished", "انتهى"],
+};

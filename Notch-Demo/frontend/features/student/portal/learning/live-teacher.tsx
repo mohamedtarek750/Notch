@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "@/services/api-client";
-import type { ComposableTeachingCanvas, ConceptState, TeachingCanvas, TeachingNextAction, TeachingSession, TeachingStrategy, TutorDetail, TutorStyle } from "@/services/api-types";
+import type { ComposableTeachingCanvas, ConceptState, Item, TeachingActionName, TeachingCanvas, TeachingNextAction, TeachingSession, TeachingStrategy, TutorDetail, TutorStyle } from "@/services/api-types";
 import { updateTeachingCanvas } from "@/services/teaching-canvas";
 import { SECTION_TITLES } from "./explanation-sections";
-import { shownSegment, timelineEntries } from "./teaching-timeline";
+import { PracticeCard } from "./practice-card";
+import { STATE_LABELS, shownSegment, timelineEntries } from "./teaching-timeline";
 import { TeachingPrimitives } from "./teaching-primitives";
 import { useLearningSession } from "./session";
 import styles from "./learning-page.module.css";
@@ -45,9 +46,9 @@ function stepFlow(canvas: TeachingCanvas, focus: number, onFocus: (index: number
 }
 
 /** Live, learner-owned teaching state; the existing Chat and formal check remain independent. */
-export function LiveTeacher({ courseId, concept, disabled, style, detail, explanationLanguage, onCheck }: {
+export function LiveTeacher({ courseId, concept, disabled, style, detail, explanationLanguage, onCheck, onAnswered }: {
   courseId: string; concept: ConceptState; disabled?: boolean; style: TutorStyle; detail: TutorDetail;
-  explanationLanguage?: "ar" | "en"; onCheck: () => void;
+  explanationLanguage?: "ar" | "en"; onCheck: () => void; onAnswered?: () => void;
 }) {
   const { t, text, language } = useLearningSession();
   const [session, setSession] = useState<TeachingSession | null>(null);
@@ -85,8 +86,8 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
     if (!session?.waiting) return;
     const timer = setInterval(() => {
       void api.teachingSession(courseId, objectiveId).then(result => {
-        if (result.session) { setSession(result.session); if (!result.session.waiting) setBusy(false); }
-      }).catch(() => { clearInterval(timer); setBusy(false); setError(language === "ar" ? "تعذر على المدرّس إكمال هذا الجزء. حاول لاحقاً." : "The teacher could not finish this segment. Retry shortly."); });
+        if (result.session) setSession(result.session);
+      }).catch(() => { clearInterval(timer); setError(language === "ar" ? "تعذر على المدرّس إكمال هذا الجزء. حاول لاحقاً." : "The teacher could not finish this segment. Retry shortly."); });
     }, 1500);
     return () => clearInterval(timer);
   }, [courseId, objectiveId, session?.waiting, language]);
@@ -98,20 +99,20 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
       const result = await api.startTeaching(courseId, { objective_id: objectiveId, locale: explanationLanguage ?? language,
         style, detail });
       setSession(result.session);
-      if (!result.session.waiting) setBusy(false);
+      setBusy(false);
     } catch {
       setBusy(false); setError(t("The teacher could not start. Check your access or try again.", "تعذر بدء التدريس. تحقق من صلاحيتك أو حاول مجدداً."));
     }
   }
 
-  async function act(action: "ask" | "respond" | "continue" | "focus" | "return", textValue?: string, index?: number) {
+  async function act(action: Exclude<TeachingActionName, "interact">, textValue?: string, index?: number) {
     if (!session || busy || disabled) return;
     setBusy(true); setError("");
     try {
       const result = await api.teachingAction(courseId, session.id, { action, ...(textValue ? { text: textValue } : {}), ...(index === undefined ? {} : { index }) });
       setSession(result.session);
-      if (textValue) setDraft("");
-      if (!result.session.waiting) setBusy(false);
+      if (textValue) { setDraft(""); setInputMode("respond"); }
+      setBusy(false);
     } catch {
       setBusy(false); setError(t("That teaching action could not be saved. Try again.", "تعذر حفظ إجراء التدريس. حاول مجدداً."));
     }
@@ -148,12 +149,42 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
   const { entry: shown, revisiting } = shownSegment(timeline, view, session?.updated_at);
   const shownTurn = shown?.turn;
   const interrupted = session?.turns.at(-1)?.kind === "ask";
+  const waiting = !!session?.waiting;
+  // Actions that need the teacher wait for the segment being prepared; a question can interrupt it.
+  const locked = busy || !!disabled || waiting;
+  const state = session?.state ?? (teacherTurns.length ? "explaining" : "initializing");
+  const assessing = state === "assessing";
+  const mode = waiting ? "ask" : inputMode;
+  const checkpoint = session?.checkpoint ?? null;
+  // A checkpoint answered in this view stays on screen with its result until the learner moves on.
+  const [answeredHere, setAnsweredHere] = useState<string | null>(null);
+  const sessionId = session?.id;
+  // The practice card keeps the client it mounts with (one per delivery); the question it opens is the
+  // one already delivered, and only a missing one is asked for again (the server returns the same delivery).
+  const openItem = checkpoint && !checkpoint.answered ? checkpoint.item : undefined;
+  const checkpointClient = useMemo(() => sessionId ? {
+    next: async (): Promise<Item> => {
+      if (openItem) return openItem;
+      const result = await api.teachingAction(courseId, sessionId, { action: "checkpoint" });
+      setSession(result.session);
+      const item = result.session.checkpoint?.item;
+      if (!item) throw new Error(t("This question is no longer available.", "لم يعد هذا السؤال متاحاً."));
+      return item;
+    },
+    attempt: api.attempt, hint: api.hint,
+  } : null, [courseId, sessionId, t, openItem]);
+  async function checkpointAnswered(deliveryId: string) {
+    setAnsweredHere(deliveryId);
+    onAnswered?.();
+    try { const result = await api.teachingSession(courseId, objectiveId); if (result.session) setSession(result.session); } catch { /* the next action resyncs */ }
+  }
   return <Card as="section" aria-label={t("Interactive teacher", "المدرّس التفاعلي")} className={`${styles.teacher} overflow-hidden p-0`}>
     <div className="border-b border-violet-500/20 px-5 py-5 sm:px-7">
       <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[.18em] text-violet-400"><Sparkles size={16} aria-hidden="true" />{t("NOTCH Teacher", "مدرّس نوتش")}</p>
       <h2 className="sr-only">{t("Learn with NOTCH Teacher", "تعلّم مع مدرّس نوتش")}</h2>
       {process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_INTERACTIVE_TEACHER_PREVIEW === "1" && <p className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300">Development preview · scripted teaching content, not live AI</p>}
       <p className="mt-2 text-sm text-muted-foreground">{t("Grounded teaching · informal responses do not change mastery.", "تدريس مستند إلى المقرر · الإجابات غير الرسمية لا تغيّر الإتقان.")}</p>
+      {session && <p className="mt-1 text-xs font-semibold text-violet-400" data-testid="teaching-state">{t("Now", "الآن")}: {t(...STATE_LABELS[state])}</p>}
     </div>
     <div className="space-y-5 p-5 sm:p-7">
       {loading && <p role="status" className="text-muted-foreground">{t("Loading your teaching session…", "جار تحميل جلسة التدريس…")}</p>}
@@ -178,7 +209,7 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
           {t(`Reviewing segment ${shown.index + 1} of ${timeline.length}. The canvas and the open question belong to the latest segment.`, `تراجع الجزء ${shown.index + 1} من ${timeline.length}. مساحة التدريس والسؤال المفتوح يخصّان أحدث جزء.`)}
           <Button size="sm" variant="outline" onClick={() => setView(null)}>{t("Back to the latest segment", "العودة إلى أحدث جزء")}</Button>
         </p>}
-        {canvas && !revisiting && stepFlow(canvas, session.focus_index, index => { void act("focus", undefined, index); }, busy || !!disabled, t)}
+        {canvas && !revisiting && stepFlow(canvas, session.focus_index, index => { void act("focus", undefined, index); }, locked || assessing, t)}
         {shownTurn && <div className={`${styles.teacherExplanation} space-y-2`} data-testid="teacher-segment"><h3 className="sr-only">{t("Teacher", "المدرّس")}</h3>
           {shownTurn.strategy && <p className="text-xs text-muted-foreground">
             {t("Approach", "الأسلوب")}: {t(...STRATEGY_LABELS[shownTurn.strategy])}
@@ -187,7 +218,7 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
           <p className="whitespace-pre-line text-sm leading-relaxed">{shownTurn.text}</p>
           {!!shownTurn.citations?.length && <p className="text-xs text-muted-foreground">{t("Course sources", "مصادر المقرر")}: {shownTurn.citations.join(", ")}</p>}</div>}
         {session.pending_question && !revisiting && <p className={styles.teachingQuestion}>{t("Open teaching question", "سؤال التدريس المفتوح")}: {session.pending_question}</p>}
-        {displayedComposableCanvas && !revisiting && <TeachingPrimitives canvas={displayedComposableCanvas} disabled={busy || !!disabled}
+        {displayedComposableCanvas && !revisiting && <TeachingPrimitives canvas={displayedComposableCanvas} disabled={locked || assessing}
           onSlider={previewInteraction} onCommit={(id, value) => void interact(id, value)} />}
         {session.turns.length > 1 && <details className="rounded-xl border bg-card p-4 text-sm">
           <summary className="cursor-pointer font-semibold">{t("Teaching conversation", "محادثة التدريس")} · {session.turns.length}</summary>
@@ -198,22 +229,40 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
         </details>}
         {!session.waiting && teacherTurns.length === 0 && <div className="space-y-3 rounded-xl border bg-card p-4">
           <p role="alert" className="text-sm">{t("The teacher could not prepare this segment. Your session is saved, so you can try again.", "تعذّر على المدرّس تحضير هذا الجزء. جلستك محفوظة، ويمكنك المحاولة مرة أخرى.")}</p>
-          <Button size="sm" disabled={busy || disabled} onClick={() => void act("continue")}>{t("Try again", "حاول مرة أخرى")}<ArrowRight aria-hidden="true" /></Button>
+          <Button size="sm" disabled={locked} onClick={() => void act("continue")}>{t("Try again", "حاول مرة أخرى")}<ArrowRight aria-hidden="true" /></Button>
         </div>}
-        {teacherTurns.length > 0 && !revisiting && <>
+        {checkpoint && checkpointClient && !revisiting && <section className={`${styles.checkpoint} space-y-3`} aria-label={t("Graded checkpoint", "سؤال تحقق محسوب")} data-testid="teaching-checkpoint">
+          <h3 className="font-semibold">{t("Graded checkpoint", "سؤال تحقق محسوب")}</h3>
+          <p className="text-sm text-muted-foreground">{t("One question from the course's approved question bank. Your answer counts toward your mastery. The teacher waits until you answer or leave the question.", "سؤال واحد من بنك أسئلة المقرر المعتمد، وتُحتسب إجابتك في مستوى إتقانك. ينتظر المدرّس حتى تجيب أو تغادر السؤال.")}</p>
+          {checkpoint.unavailable
+            ? <p role="status">{t("This question is no longer available. Leave it and continue the lesson.", "لم يعد هذا السؤال متاحاً. غادره وتابع الدرس.")}</p>
+            : (!checkpoint.answered || answeredHere === checkpoint.delivery_id)
+              ? <PracticeCard key={checkpoint.delivery_id} courseId={courseId} objectiveId={objectiveId} client={checkpointClient} single autoStart disabled={disabled}
+                  onAnswered={() => { void checkpointAnswered(checkpoint.delivery_id); }} />
+              : <p role="status">{checkpoint.is_correct ? t("You answered this checkpoint correctly.", "أجبت عن سؤال التحقق إجابة صحيحة.") : t("You answered this checkpoint. The teacher will revisit the idea.", "أجبت عن سؤال التحقق، وسيعيد المدرّس تناول الفكرة.")}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" disabled={busy || disabled} onClick={() => void act("continue")}>{t("Next teaching segment", "جزء التدريس التالي")}<ArrowRight aria-hidden="true" /></Button>
-            <Button variant="outline" size="sm" disabled={busy || disabled} onClick={() => { setInputMode("ask"); }}>{t("Interrupt with a question", "قاطع بسؤال")}</Button>
-            {interrupted && <Button variant="outline" size="sm" disabled={busy || disabled} onClick={() => void act("return")}>{t("Return to objective", "العودة إلى الهدف")}</Button>}
+            {checkpoint.answered
+              ? <Button size="sm" disabled={locked} onClick={() => void act("continue")}>{t("Continue teaching", "تابع التدريس")}<ArrowRight aria-hidden="true" /></Button>
+              : <Button variant="outline" size="sm" disabled={locked} onClick={() => void act("return")}>{t("Leave the question", "غادر السؤال")}</Button>}
           </div>
-          <form className="space-y-2" onSubmit={event => { event.preventDefault(); if (draft.trim()) void act(inputMode, draft.trim()); }}>
-            <label htmlFor="teaching-response" className="text-sm font-semibold">{inputMode === "ask" ? t("Ask the teacher", "اسأل المدرّس") : t("Respond to the teaching question", "أجب عن سؤال التدريس")}</label>
-            <textarea id="teaching-response" rows={2} maxLength={1000} value={draft} onChange={event => setDraft(event.target.value)} disabled={busy || disabled}
+        </section>}
+        {teacherTurns.length > 0 && !revisiting && !assessing && !checkpoint && <>
+          {state === "completed" && <p role="status" className="text-sm text-muted-foreground">{t("You finished this teaching session. You can continue or ask a question at any time.", "أنهيت جلسة التدريس هذه. يمكنك المتابعة أو طرح سؤال في أي وقت.")}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={locked} onClick={() => void act("continue")}>{t("Next teaching segment", "جزء التدريس التالي")}<ArrowRight aria-hidden="true" /></Button>
+            <Button variant="outline" size="sm" disabled={busy || !!disabled} onClick={() => { setInputMode("ask"); }}>{t("Interrupt with a question", "قاطع بسؤال")}</Button>
+            {interrupted && <Button variant="outline" size="sm" disabled={locked} onClick={() => void act("return")}>{t("Return to objective", "العودة إلى الهدف")}</Button>}
+            <Button variant="outline" size="sm" disabled={locked} onClick={() => void act("checkpoint")}>{t("Graded checkpoint", "سؤال تحقق محسوب")}</Button>
+            {state !== "completed" && <Button variant="outline" size="sm" disabled={locked} onClick={() => void act("complete")}>{t("Finish this session", "إنهاء الجلسة")}</Button>}
+          </div>
+          <form className="space-y-2" onSubmit={event => { event.preventDefault(); if (draft.trim()) void act(mode, draft.trim()); }}>
+            <label htmlFor="teaching-response" className="text-sm font-semibold">{mode === "ask" ? (waiting ? t("Interrupt with a question", "قاطع بسؤال") : t("Ask the teacher", "اسأل المدرّس")) : t("Respond to the teaching question", "أجب عن سؤال التدريس")}</label>
+            <textarea id="teaching-response" rows={2} maxLength={1000} value={draft} onChange={event => setDraft(event.target.value)} disabled={busy || !!disabled || (mode === "respond" && state === "completed")}
               className="w-full rounded-xl border bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-ring" />
-            <Button type="submit" disabled={busy || disabled || !draft.trim()}>{inputMode === "ask" ? t("Ask", "اسأل") : t("Send informal response", "أرسل إجابة غير رسمية")}</Button>
+            <Button type="submit" disabled={busy || !!disabled || !draft.trim() || (mode === "respond" && (waiting || state === "completed"))}>{mode === "ask" ? t("Ask", "اسأل") : t("Send informal response", "أرسل إجابة غير رسمية")}</Button>
           </form>
           {session.check_recommended && <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm">
-            <span className="text-muted-foreground">{t("Ready to check your understanding? Only the separate formal check can produce eligible assessment evidence.", "هل أنت مستعد لاختبار فهمك؟ الاختبار الرسمي المنفصل وحده قد ينتج أدلة تقييم مؤهلة.")}</span>
+            <span className="text-muted-foreground">{t("Ready to check your understanding? Answer one graded question here, or open the full understanding check. Informal answers to the teacher never count.", "هل أنت مستعد لاختبار فهمك؟ أجب عن سؤال تحقق محسوب هنا، أو افتح اختبار الفهم الكامل. الإجابات غير الرسمية للمدرّس لا تُحتسب أبداً.")}</span>
             <Button variant="outline" onClick={onCheck}>{t("Open understanding check", "افتح اختبار الفهم")}</Button>
           </div>}
         </>}

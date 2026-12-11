@@ -134,6 +134,8 @@ const PRACTICE = { needs_support: "developing", developing: "developing", profic
  * ask on the hint ladder. Strictness, presentation, style, focus concept (D44) and mastery bands come
  * from the payload.
  */
+export const EGYPTIAN_ARABIC = "Write the explanation in natural Egyptian colloquial Arabic. Keep technical terms, formulas and any quoted course text exactly as they appear in the evidence, and never restate a graded question in another wording.";
+
 const tutorAnswer: Handler = async (job, { tenantId, model }) => {
   const p = job.payload;
   const ctx = await actor(job, tenantId, p.locale === "en" ? "en" : "ar");
@@ -259,6 +261,8 @@ const tutorAnswer: Handler = async (job, { tenantId, model }) => {
     system: SYSTEM_POLICY,
     payload: {
       language: p.locale,
+      // D-LS3: Egyptian Arabic for explanations only; quoted course terms and evidence stay as written.
+      ...(p.dialect === "egyptian" && p.locale === "ar" ? { languageVariety: EGYPTIAN_ARABIC } : {}),
       style: tutorStyle(p.style, p.preferences.presentation),
       ...(structured ? { detail: detailInstruction(p.detail), sections: "split the answer into the given section kinds; every section cites the evidence it uses" } : {}),
       ...(teaching ? {

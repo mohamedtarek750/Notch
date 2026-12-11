@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_LAYOUT, FOCUS_CLOSED, layoutKey, openPanels, parseLayout, togglePanel } from "../features/student/portal/learning/studio-layout";
-import { shownSegment, timelineEntries } from "../features/student/portal/learning/teaching-timeline";
+import { STATE_LABELS, shownSegment, timelineEntries } from "../features/student/portal/learning/teaching-timeline";
 import type { TeachingSession } from "../services/api-types";
 
 test("a saved layout is read per learner and anything malformed falls back to both panels open", () => {
@@ -58,4 +58,14 @@ test("a revisited segment is shown only for the session version it was chosen in
   assert.deepEqual(shownSegment(entries, { at: "t1", index: 2 }, "t1"), { entry: entries[2], revisiting: false });
   assert.deepEqual(shownSegment(entries, { at: "t1", index: 9 }, "t1"), { entry: entries[2], revisiting: false });
   assert.deepEqual(shownSegment([], null, undefined), { entry: null, revisiting: false });
+});
+
+test("every teaching state the server can report has an English and an Arabic label", () => {
+  const states = ["initializing", "explaining", "demonstrating", "exploring", "awaiting_response", "feedback", "assessing", "remediating", "completed"] as const;
+  assert.deepEqual(Object.keys(STATE_LABELS).sort(), [...states].sort());
+  for (const state of states) {
+    const [en, ar] = STATE_LABELS[state];
+    assert.ok(en.trim() && ar.trim(), state);
+    assert.match(ar, /[؀-ۿ]/, `${state} has Arabic text`);
+  }
 });

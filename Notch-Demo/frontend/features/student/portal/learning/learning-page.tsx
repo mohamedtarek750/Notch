@@ -358,7 +358,7 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
               {teaching && <div className={styles.actions}><Link className={styles.primary} href={teaching}>{t(`Open it in ${foundation.taught_in!.title.en}`, `افتحه في مقرر ${foundation.taught_in!.title.ar}`)}</Link></div>}
             </div> : <>
             <div hidden={activePhase !== "explanation"} data-testid="learning-explanation">
-              {practiceConcept && <LiveTeacher key={`teach:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} concept={practiceConcept} disabled={!online} style={style} detail={detail} explanationLanguage={explanationLanguage || undefined} onCheck={() => setActivePhase("understanding-check")} />}
+              {practiceConcept && <LiveTeacher key={`teach:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} concept={practiceConcept} disabled={!online} style={style} detail={detail} explanationLanguage={explanationLanguage || undefined} onCheck={() => setActivePhase("understanding-check")} onAnswered={() => setRefresh(n => n + 1)} />}
             </div>
             <section hidden={activePhase !== "understanding-check"} className={styles.check} aria-labelledby="practice-title" data-testid="learning-understanding-check">
               <h2 id="practice-title">{t("Understanding check", "اختبار الفهم")}{check && <> · <bdi dir="ltr">{check.prerequisite.label.en}</bdi></>}</h2>
