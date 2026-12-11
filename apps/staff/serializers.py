@@ -108,6 +108,15 @@ class ExamStyleRequest(StrictSerializer):
     )
 
 
+class LabApprovalRequest(StrictSerializer):
+    concept_id = serializers.CharField(max_length=160)
+    lab_id = serializers.ChoiceField(choices=("function-derivative", "activation-gradient"))
+
+
+class LabSettingsRequest(StrictSerializer):
+    approvals = serializers.ListField(child=LabApprovalRequest(), max_length=400)
+
+
 class BankReviewRequest(StrictSerializer):
     ids = serializers.ListField(
         child=serializers.CharField(max_length=200), max_length=600

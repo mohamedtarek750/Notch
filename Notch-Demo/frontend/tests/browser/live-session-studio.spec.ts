@@ -53,7 +53,7 @@ const whiteboard: ComposableTeachingCanvas = {
       arrows: [[0, 1], [1, 2]] },
   ],
 };
-async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boards?: boolean } = {}) {
+async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boards?: boolean; labs?: TeachingSession["labs"] } = {}) {
   const seen: { method: string; path: string; body?: Record<string, unknown> }[] = [];
   let saved: TeachingSession | null = null;
   await page.route("**/api/v1/**", async route => {
@@ -78,6 +78,7 @@ async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boar
     if (path === "/courses/C1/learning/teaching" && request.method() === "GET") return json({ session: saved });
     if (path === "/courses/C1/learning/teaching" && request.method() === "POST") {
       saved = session();
+      if (options.labs) saved = { ...saved, labs: options.labs };
       if (options.boards) saved = { ...saved, canvas: whiteboard, reveal_step: 0, last_reveal_step: 2, turns: saved.turns.map(turn => ({ ...turn, board: whiteboard })) };
       return json({ session: saved }, 201);
     }
@@ -317,4 +318,47 @@ test("Whiteboard: a board reveals step by step, survives a reload, and an earlie
   await expect(earlier.getByRole("img", { name: /Whiteboard: Input x/ })).toBeVisible();
   await expect(earlier.getByText("print(2 * x)")).toBeVisible();
   await expect(teacher.getByRole("slider")).toHaveCount(0);
+});
+
+test("Labs: only the labs the instructor enabled for this concept appear, run in the browser and can be sent to the teacher", async ({ page }) => {
+  const seen = await mockStudioApi(page, { labs: ["function-derivative", "activation-gradient"] });
+  await page.goto("/student/courses/C1/lectures/L2");
+  const teacher = page.getByRole("region", { name: "Interactive teacher" });
+  await teacher.getByRole("button", { name: "Start teaching" }).click();
+  const labs = teacher.getByTestId("teaching-labs");
+  await expect(labs.getByRole("button")).toHaveText(["Function and derivative explorer", "Activation and gradient-step lab"]);
+  const toggle = labs.getByRole("button", { name: "Function and derivative explorer" });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  const lab = teacher.getByTestId("lab-function-derivative");
+  const status = lab.locator("p[role=status]");
+  await expect(status).toHaveText("Frame 1: at x₀ = 1, f(x₀) = 1. With h = 1 the secant slope is 3; the derivative is 2.");
+  await lab.getByRole("button", { name: "Next frame" }).click();
+  await expect(status).toContainText("With h = 0.5 the secant slope is 2.5");
+  await expect(lab.getByText("Frame 2 / 5")).toBeVisible();
+  // Changing a parameter recomputes in the browser and starts again from the first frame; nothing is sent.
+  const before = seen.length;
+  await lab.getByRole("slider").nth(3).press("ArrowRight");
+  await expect(status).toContainText("at x₀ = 1.25");
+  await expect(lab.getByText("Frame 1 / 5")).toBeVisible();
+  expect(seen.slice(before).filter(call => call.method !== "GET")).toEqual([]);
+
+  await lab.getByRole("button", { name: "Ask the teacher about this" }).click();
+  const asks = seen.filter(call => call.body?.action === "ask");
+  expect(asks).toHaveLength(1);
+  expect(String(asks[0].body?.text)).toContain("In the Function and derivative explorer: Frame 1: at x₀ = 1.25");
+  await expect(teacher.getByText(/Can you explain what this shows\?/).first()).toBeVisible();
+
+  await labs.getByRole("button", { name: "Activation and gradient-step lab" }).click();
+  await expect(teacher.getByTestId("lab-function-derivative")).toHaveCount(0);
+  await expect(teacher.getByTestId("lab-activation-gradient").getByRole("img")).toBeVisible();
+});
+
+test("Labs: a session without enabled labs shows no lab controls", async ({ page }) => {
+  await mockStudioApi(page);
+  await page.goto("/student/courses/C1/lectures/L2");
+  const teacher = page.getByRole("region", { name: "Interactive teacher" });
+  await teacher.getByRole("button", { name: "Start teaching" }).click();
+  await expect(teacher.getByTestId("composable-teaching-canvas")).toBeVisible();
+  await expect(teacher.getByTestId("teaching-labs")).toHaveCount(0);
 });

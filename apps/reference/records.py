@@ -6,6 +6,7 @@ Call inside `apps.core.middleware.tenant_context()` (the managers refuse otherwi
 """
 
 import json
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Generic, TypeVar
@@ -23,6 +24,7 @@ from .schemas import (
     FacultyData,
     GraphReleaseData,
     ItemData,
+    LabSettingsData,
     MajorData,
     ObjectiveData,
     ProposalData,
@@ -38,6 +40,7 @@ __all__ = ["RecordRepository", "RecordValidationError", "TypedRecord"]
 
 T = TypeVar("T")
 QB_SETTINGS_ID = "qb-settings"
+LAB_SETTINGS_ID = "lab-settings"
 # Same text the engine writes when it approves the pages of a new import.
 AUTO_APPROVAL_NOTE = "Approved automatically on import (no manual review)."
 
@@ -246,6 +249,20 @@ class RecordRepository:
         if not updated:
             self._insert("qb_settings", course_id, QB_SETTINGS_ID, BankSettingsData, raw)
         return self.get_qb_settings(course_id)
+
+    # lab_settings: append-only per course (D-LS4). Each save inserts a new version and the latest one applies,
+    # so lab approvals keep their history and need no raw SQL update.
+    def get_lab_settings(self, course_id):
+        row = self._rows("lab_settings", course_id).order_by("-created_at", "-id").first()
+        return self._wrap(row, LabSettingsData) if row else None
+
+    def save_lab_settings(self, course_id, raw):
+        prior = self.get_lab_settings(course_id)
+        created_at = timezone.now()
+        if prior and prior.created_at >= created_at:
+            created_at = prior.created_at + timedelta(milliseconds=1)
+        return self._insert("lab_settings", course_id, f"{LAB_SETTINGS_ID}:{uuid.uuid4().hex}", LabSettingsData, raw,
+                            created_at)
 
     # knowledge_proposal: the engine writes it, so there is deliberately no create method.
     def get_knowledge_proposal(self, course_id, record_id):

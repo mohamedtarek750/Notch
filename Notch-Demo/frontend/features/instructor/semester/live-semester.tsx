@@ -21,6 +21,7 @@ import { useOnline } from "@/features/instructor/approvals/knowledge-graph/use-o
 import { CourseKnowledgeMap } from "@/features/knowledge-model/course-map";
 import type { ConfidenceConcept } from "@/services/api-types";
 import { errorText, fileState, lectureProcess, loadSemester, materialKey, pendingPages, splitMaterials, type Copy, type LectureProcess } from "./live-model";
+import { LabApprovals } from "./lab-approvals";
 import { LiveExtraction } from "./live-extraction";
 import { LiveMaterials } from "./live-materials";
 import { ConceptConfidenceReview, useCourseConfidence } from "./live-confidence";
@@ -198,8 +199,9 @@ function KnowledgeModel({ course, lectures, confidence, evidencePages }: { cours
         <Tabs.Content value="model">
           <CourseKnowledgeMap course={course} lectures={lectures} confidence={confidence} courses={courses} lang={language === "ar" ? "ar" : "en"} />
         </Tabs.Content>
-        <Tabs.Content value="published">
+        <Tabs.Content value="published" className="space-y-6">
           <PublishedKnowledgeTree course={course} evidencePages={evidencePages} />
+          <LabApprovals courseId={course.id} language={language === "ar" ? "ar" : "en"} t={t} />
         </Tabs.Content>
       </Tabs.Root>
     </section>
