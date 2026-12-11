@@ -3,7 +3,7 @@ import { redirectExpiredSession } from "./session-redirect";
 import { studentHomePreviewResponse } from "./student-home-preview";
 import type { BankDashboard, BankItem, BankOptions, BankRun, BankSection, DraftMix, SavedExamStyle } from "./api-types";
 import type { LearningActivity, LearningHistory, LearningOverview, LearningQuery, Planner, PlannerQuery, Roadmap } from "./api-types";
-import type { OnboardingDraft, OnboardingState, TeachingActionName } from "./api-types";
+import type { LabId, LabSettings, OnboardingDraft, OnboardingState, TeachingActionName } from "./api-types";
 import type { DiagnosisAction, DiagnosisEpisode, DiagnosisList, DiagnosisStart } from "./api-types";
 import type { LearningPositions, ResumeDestination, SavePosition, SessionSummary, TeachingSession, TutorDetail, TutorStyle } from "./api-types";
 import type { ExplanationShownRequest, ExplanationShownResult, LearningReadiness, LearningStructure, NextActivity, PrerequisiteWarningRequest, PrerequisiteWarningResult, AdvisorStudentView, ExamPlan, Readiness, SurveyAnswers, GraphProposal, Dashboard, ConceptDetailData, Announcement, BankDraft, BankReview, BuildAction, BuildCreate, BuildHistory, ConfidenceOverview, ConfidenceState, EdgeReview, GraphRelease, Job, TutorAnswer, TutorRequest, AttemptRequest, AttemptResult, Caseload, Course, CourseSettings, Faculty, HintRequest, HintResult, Item, LectureMaterial, Material, Me, Page, PageReview, Path, PracticeRequest, StudyMap } from "./api-types";
@@ -123,6 +123,9 @@ export function createApiClient(options: ClientOptions = {}) {
     job: (jobId: string) => request<Job>(`/jobs/${encodeURIComponent(jobId)}`),
     bank: (courseId: string) => request<BankDashboard>(`${coursePath(courseId)}/question-bank`),
     bankItems: (courseId: string, cursor?: string) => request<Page<BankItem>>(withCursor(`${coursePath(courseId)}/question-bank/items`, cursor)),
+    labSettings: (courseId: string) => request<LabSettings>(`${coursePath(courseId)}/labs`),
+    saveLabSettings: (courseId: string, approvals: { concept_id: string; lab_id: LabId }[]) =>
+      request<LabSettings>(`${coursePath(courseId)}/labs`, "PUT", { approvals }),
     saveExamStyle: (courseId: string, input: SavedExamStyle) => request<SavedExamStyle>(`${coursePath(courseId)}/question-bank/exam-style`, "PUT", input),
     bankDrafts: (courseId: string, options: { status?: "draft" | "approved" | "rejected"; cursor?: string } = {}) => {
       const query = new URLSearchParams({ ...(options.status ? { status: options.status } : {}), ...(options.cursor ? { cursor: options.cursor } : {}) }).toString();

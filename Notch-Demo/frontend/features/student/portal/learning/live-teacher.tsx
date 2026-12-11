@@ -5,9 +5,10 @@ import { ArrowRight, BookOpen, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "@/services/api-client";
-import type { ComposableTeachingCanvas, ConceptState, Item, TeachingActionName, TeachingCanvas, TeachingNextAction, TeachingSession, TeachingStrategy, TutorDetail, TutorStyle } from "@/services/api-types";
+import type { ComposableTeachingCanvas, ConceptState, Item, LabId, TeachingActionName, TeachingCanvas, TeachingNextAction, TeachingSession, TeachingStrategy, TutorDetail, TutorStyle } from "@/services/api-types";
 import { updateTeachingCanvas } from "@/services/teaching-canvas";
 import { SECTION_TITLES } from "./explanation-sections";
+import { LabPanel } from "./lab-frame";
 import { PracticeCard } from "./practice-card";
 import { STATE_LABELS, shownSegment, timelineEntries } from "./teaching-timeline";
 import { TeachingPrimitives } from "./teaching-primitives";
@@ -148,6 +149,8 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
   const timeline = timelineEntries(session?.turns ?? []);
   const { entry: shown, revisiting } = shownSegment(timeline, view, session?.updated_at);
   // Progressive reveal of the current board; a server that does not report it shows the whole board.
+  const [openLab, setOpenLab] = useState<LabId | null>(null);
+  const labs = session?.labs ?? [];
   const lastStep = session?.last_reveal_step ?? 0;
   const revealStep = Math.min(session?.reveal_step ?? lastStep, lastStep);
   const shownTurn = shown?.turn;
@@ -230,6 +233,15 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
             <Button size="sm" variant="ghost" disabled={locked || assessing} onClick={() => void act("reveal", undefined, lastStep)}>{t("Show the whole board", "اعرض السبورة كاملة")}</Button>
           </>}
           {revealStep > 0 && revealStep >= lastStep && <Button size="sm" variant="ghost" disabled={locked || assessing} onClick={() => void act("reveal", undefined, 0)}>{t("Replay from the first step", "أعد العرض من الخطوة الأولى")}</Button>}
+        </div>}
+        {labs.length > 0 && !revisiting && !assessing && <div className="space-y-3" data-testid="teaching-labs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold">{t("Labs from your instructor", "مختبرات من مدرّس المقرر")}</span>
+            {labs.map(id => <Button key={id} size="sm" variant={openLab === id ? "default" : "outline"} aria-pressed={openLab === id}
+              onClick={() => setOpenLab(openLab === id ? null : id)}>{id === "function-derivative" ? t("Function and derivative explorer", "مستكشف الدالة والمشتقة") : t("Activation and gradient-step lab", "مختبر التنشيط وخطوة التدرّج")}</Button>)}
+          </div>
+          {openLab && labs.includes(openLab) && <LabPanel key={openLab} id={openLab} disabled={busy || !!disabled}
+            onAsk={text => void act("ask", text)} />}
         </div>}
         {revisiting && shownTurn?.board && <div className="space-y-2" data-testid="segment-board">
           <p className="text-xs text-muted-foreground">{t("The board from this segment (read only).", "سبورة هذا الجزء (للقراءة فقط).")}</p>

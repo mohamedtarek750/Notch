@@ -29,7 +29,7 @@ class RecordValidationError(ValueError):
 WRITABLE_KINDS = frozenset(
     {
         "course", "faculty", "major", "objective", "item", "graph_release", "qb_settings", "knowledge_review",
-        "curriculum_draft", "curriculum_release",
+        "curriculum_draft", "curriculum_release", "lab_settings",
     }
 )
 # D23/D9: keys that identify a person or time a learner, matched exactly and case-insensitively
@@ -355,6 +355,36 @@ class ExamStyleData:
             _fail("exemplars", "at most 5 entries of 10 to 1500 characters")
 
 
+# D-LS4: the developer-built labs an instructor may enable per concept (Notch-Demo/shared/labs).
+LAB_IDS = ("function-derivative", "activation-gradient")
+MAX_LAB_APPROVALS = 400
+
+
+@dataclass
+class LabApproval:
+    conceptId: str
+    labId: Literal["function-derivative", "activation-gradient"]
+
+    def __post_init__(self):
+        if not 1 <= len(self.conceptId) <= 160:
+            _fail("conceptId", "must be 1-160 characters")
+
+
+@dataclass
+class LabSettingsData:
+    """lab_settings: one row per course. Each approval enables one lab for one concept (never course-wide)."""
+
+    approvals: list[LabApproval] = field(default_factory=list)
+    extra: dict = field(default_factory=dict)
+
+    def __post_init__(self):
+        if len(self.approvals) > MAX_LAB_APPROVALS:
+            _fail("approvals", f"at most {MAX_LAB_APPROVALS}")
+        pairs = [(approval.conceptId, approval.labId) for approval in self.approvals]
+        if len(pairs) != len(set(pairs)):
+            _fail("approvals", "must not repeat a concept and lab")
+
+
 @dataclass
 class BankSettingsData:
     kinds: KindWeights
@@ -582,6 +612,7 @@ KIND_SCHEMAS = {
     "item": ItemData,
     "graph_release": GraphReleaseData,
     "qb_settings": BankSettingsData,
+    "lab_settings": LabSettingsData,
     "knowledge_review": ReviewData,
 }
 

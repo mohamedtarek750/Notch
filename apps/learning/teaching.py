@@ -39,6 +39,7 @@ from apps.learning.teaching_canvas import (
     validated_canvas,
 )
 from apps.reference.records import RecordRepository
+from apps.reference.schemas import LAB_IDS
 
 MAX_NODES = 8
 CONTEXT_TURNS = 6
@@ -203,7 +204,17 @@ def response_data(session):
             "updated_at": session.updated_at, "check_recommended": any(turn.get("role") == "teacher" for turn in session.turns),
             "state": session.state, "checkpoint": checkpoint_data(session),
             "reveal_step": min(session.reveal_step, last_reveal_step(session.canvas)),
-            "last_reveal_step": last_reveal_step(session.canvas)}
+            "last_reveal_step": last_reveal_step(session.canvas),
+            "labs": session_labs(session)}
+
+
+def session_labs(session):
+    """D-LS4: the developer-built labs the instructor enabled for this session's concept (never course-wide)."""
+    with tenant_context():
+        saved = RecordRepository().get_lab_settings(session.course_id)
+    enabled = {approval.labId for approval in (saved.data.approvals if saved else [])
+               if approval.conceptId == session.concept_id}
+    return [lab for lab in LAB_IDS if lab in enabled]
 
 
 def checkpoint_data(session):

@@ -14,6 +14,7 @@ from . import (
     bank_catalog,
     bank_runs,
     dashboard,
+    labs,
     lecture_detail,
     ordering,
     publishing,
@@ -34,6 +35,7 @@ from .serializers import (
     CourseSettingsRequest,
     ExamStyleRequest,
     InterventionRequest,
+    LabSettingsRequest,
     LectureNumberRequest,
     MaterialUploadRequest,
     OverrideRequest,
@@ -108,6 +110,22 @@ class QuestionBankExamStyleView(StaffView):
 
     def put(self, request, courseId):
         return Response(bank.save_exam_style(request.user, courseId, validated(ExamStyleRequest, request)))
+
+
+class LabSettingsView(StaffView):
+    """D-LS4: which developer-built labs the instructor enabled for each published concept.
+
+    Enabling a lab is a review decision, like the exam style: course reviewers may save it without publish rights.
+    """
+
+    material_upload = True
+    review_required = True
+
+    def get(self, request, courseId):
+        return Response(labs.lab_settings(request.user, courseId))
+
+    def put(self, request, courseId):
+        return Response(labs.save_lab_settings(request.user, courseId, validated(LabSettingsRequest, request)))
 
 
 class QuestionBankOptionsView(StaffView):

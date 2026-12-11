@@ -178,6 +178,8 @@ export type TeachingSession = {
   checkpoint?: TeachingCheckpoint | null;
   /** Phase 4: reveal steps of the current board the learner has opened, and the board's last step. */
   reveal_step?: number; last_reveal_step?: number;
+  /** Phase 5 (D-LS4): developer-built labs the instructor enabled for this concept. */
+  labs?: LabId[];
 };
 export type TeachingState = "initializing" | "explaining" | "demonstrating" | "exploring" | "awaiting_response" | "feedback" | "assessing" | "remediating" | "completed";
 export type TeachingCheckpoint = { delivery_id: string; answered: boolean; is_correct?: boolean | null; item?: Item; unavailable?: boolean };
@@ -531,3 +533,10 @@ export type Activity = {
 export type ActivityInput = Partial<Pick<Activity,
   "kind" | "exam_type" | "delivery" | "title" | "instructions" | "opens_at" | "due_at" | "closes_at" | "time_limit_minutes"
   | "attempt_limit" | "navigation" | "allow_resubmission" | "assistance_mode">> & { policy_confirmed?: boolean };
+
+/** D-LS4: lab ids are the developer-built registry in Notch-Demo/shared/labs. */
+export type LabId = "function-derivative" | "activation-gradient";
+export type LabSettings = {
+  labs: { id: LabId; title: { en: string; ar: string } }[];
+  concepts: { concept_id: string; label: { en: string; ar: string }; labs: LabId[] }[];
+};

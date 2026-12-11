@@ -305,3 +305,5 @@
 .whiteboardShape text { fill: currentColor; font: 600 13px system-ui, sans-serif; }
 .whiteboardArrow { stroke: var(--notch-muted); stroke-width: 2; }
 .whiteboardArrowHead { fill: var(--notch-muted); }
+.lab { padding: 14px 16px; border: 1px solid var(--notch-line); border-radius: 12px; background: var(--notch-surface); }
+.lab select, .lab input { font-size: 14px; }

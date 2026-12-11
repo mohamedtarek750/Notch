@@ -10,6 +10,7 @@ from .views import (
     DashboardView,
     EvidencePageReviewView,
     InterventionsView,
+    LabSettingsView,
     MaterialPublishView,
     MaterialSourceView,
     MaterialsView,
@@ -49,6 +50,7 @@ urlpatterns = [
     path("courses/<str:courseId>/question-bank/options", QuestionBankOptionsView.as_view(), name="staff-question-bank-options"),
     path("courses/<str:courseId>/question-bank/run", QuestionBankRunView.as_view(), name="staff-question-bank-run"),
     path("courses/<str:courseId>/question-bank/items", QuestionBankRepositoryView.as_view(), name="staff-question-bank-items"),
+    path("courses/<str:courseId>/labs", LabSettingsView.as_view(), name="staff-labs"),
     path("courses/<str:courseId>/question-bank/exam-style", QuestionBankExamStyleView.as_view(), name="staff-question-bank-exam-style"),
     path(
         "courses/<str:courseId>/question-bank/review",
