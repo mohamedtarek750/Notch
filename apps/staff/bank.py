@@ -26,6 +26,14 @@ class BankConflict(APIException):
     default_detail = "No uncovered objective with approved evidence is available."
 
 
+# The reference parses settings with a zod schema, which returns keys in these orders. Postgres
+# jsonb does not keep key order ({"easy", "hard", "medium"} on read), so a plan built from stored
+# settings must use the schema order or it differs from the reference plan and the engine refuses
+# the job as stale_source.
+KIND_ORDER = ("choice", "critique", "open", "transfer")
+LEVEL_ORDER = ("easy", "medium", "hard")
+
+
 def settings_for(repo, course_id):
     saved = repo.get_qb_settings(course_id)
     if saved:
@@ -36,10 +44,10 @@ def settings_for(repo, course_id):
         }
         settings["kinds"] = {
             key: settings["kinds"][key]
-            for key in ("choice", "critique", "open", "transfer")
+            for key in KIND_ORDER
         }
         settings["difficulty"] = {
-            key: settings["difficulty"][key] for key in ("easy", "medium", "hard")
+            key: settings["difficulty"][key] for key in LEVEL_ORDER
         }
         settings["kinds"]["open"] = 0  # D18 also applies to legacy settings.
         return settings
@@ -302,8 +310,12 @@ def allocate(weights, total):
 
 
 def concept_plan(concept, settings, offset):
-    kinds = allocate(settings["kinds"], settings["perConcept"])
-    levels = allocate(settings["difficulty"], settings["perConcept"])
+    kinds = allocate(
+        {key: settings["kinds"][key] for key in KIND_ORDER}, settings["perConcept"]
+    )
+    levels = allocate(
+        {key: settings["difficulty"][key] for key in LEVEL_ORDER}, settings["perConcept"]
+    )
     return [
         {"objective_id": concept, "kind": kind, "difficulty": levels[(i + offset) % len(levels)]}
         for i, kind in enumerate(kinds)

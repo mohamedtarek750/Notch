@@ -147,6 +147,56 @@ def test_question_bank_run_requires_confirmation_and_recovers_after_quota(course
     assert jobs.count() == 6
 
 
+def test_question_bank_retry_keeps_the_reference_plan_after_settings_round_trip(course):
+    """Hosted regression: a concept whose first job failed (provider 503) was retried with a plan
+    built from jsonb-ordered settings ({"easy","hard","medium"}), the engine planned in schema order
+    and refused every retry as stale_source, so the concept never received questions."""
+    _, instructor = course
+    root = f"/api/v1/courses/{COURSE}/question-bank"
+    with tenant_context():
+        RecordRepository().create_graph_release(COURSE, "plan-release", {
+            "graph": {"concepts": [concept(cid, ["ev-a"]) for cid in "AB"], "edges": []},
+            "publishedAt": "2026-12-01T00:00:00Z",
+        })
+    url = f"{root}/run"
+    body = {
+        "id": str(uuid.uuid4()), "objective_ids": ["c:A", "c:B"],
+        "kinds": {"choice": 3, "critique": 1, "transfer": 0},
+        "difficulty": {"easy": 1, "medium": 2, "hard": 1},
+        "per_concept": 3, "confirmed_calls": 2,
+    }
+    assert instructor.post(url, body, format="json").status_code == 202
+    jobs = EngineJob.objects.filter(course_id=COURSE, kind="question_draft")
+    expected = ["choice/easy", "choice/medium", "critique/hard"]  # reference planItems, offset 0
+
+    def plan(job):
+        return [f"{row['kind']}/{row['difficulty']}" for row in job.payload["plan"]]
+
+    first = jobs.get(payload__run__position=0)
+    assert plan(first) == expected
+    # The stored settings come back from jsonb in a different key order.
+    assert list(EngineJob.objects.get(pk=first.pk).payload["settings"]["difficulty"]) != ["easy", "medium", "hard"]
+    jobs.filter(payload__run__position=0).update(status="failed", error_code="provider_unavailable")
+    jobs.filter(payload__run__position=1).update(status="completed", result={
+        "items": [{**draft("plan-b", conceptId="B", objectiveId="c:B", kind="choice", difficulty="easy"),
+                   "objective_id": "B", "kind": "choice", "difficulty": "easy"}],
+        "dropped": [], "tokens": 80,
+    })
+    current = instructor.get(url).data
+    assert [row["status"] for row in current["concepts"]] == ["failed", "partial"]
+    action = {"id": body["id"], "request_id": str(uuid.uuid4()), "action": "retry", "confirmed_calls": 2}
+    assert instructor.patch(url, action, format="json").status_code == 202
+    retries = jobs.filter(idempotency_key__startswith=f"bank:{action['request_id']}:")
+    assert plan(retries.get(payload__run__position=0)) == expected
+    # B has one published item, so its retry asks for the 2 missing slots, rotated by that item.
+    with tenant_context():
+        published = [item for item in RecordRepository().list_items(COURSE) if item.data.conceptId == "B"]
+    assert len(published) == 1
+    partial = retries.get(payload__run__position=1)
+    assert partial.payload["settings"]["perConcept"] == 2
+    assert plan(partial) == ["choice/medium", "choice/easy"]  # reference planItems, offset 1
+
+
 def test_build_history_shows_the_request_and_discoveries_from_each_completed_document(course, monkeypatch):
     _, instructor = course
     url = f"/api/v1/courses/{COURSE}/knowledge/builds"
