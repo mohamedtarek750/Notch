@@ -16,7 +16,15 @@ from apps.reference.models import RefCourseAccess, RefMembership
 
 from .drf import AccountSessionAuthentication, exception_handler
 from .models import ConsentRecord, Learner, Preference
-from .onboarding import legacy_answer_draft, legacy_preference_projection, validate_draft
+from .onboarding import (
+    MULTI_SELECT,
+    SKIPPED,
+    legacy_answer_draft,
+    legacy_cleared_fields,
+    legacy_preference_projection,
+    merge_draft,
+    validate_draft,
+)
 from .parsers import BoundedJSONParser
 from .serializers import (
     ConsentRequest,
@@ -54,7 +62,9 @@ def preferences_for(account):
 def onboarding_for(account):
     row = Preference.objects.filter(account=account).first()
     saved = row.onboarding_draft if row else {}
-    return {"draft": {**legacy_answer_draft(row), **saved}, "completed": bool(row and row.onboarding_completed_at)}
+    skipped = set(saved.get(SKIPPED, []))
+    legacy = {key: value for key, value in legacy_answer_draft(row).items() if key not in skipped}
+    return {"draft": {**legacy, **saved}, "completed": bool(row and row.onboarding_completed_at)}
 
 
 def me_for(account, *, require_active_membership=False, privacy_role=None):
@@ -187,13 +197,16 @@ class OnboardingView(AccountAPIView):
         patch = validate_draft(data["draft"])
         with transaction.atomic():
             row, _ = Preference.objects.select_for_update().get_or_create(account=request.user)
-            merged = {**row.onboarding_draft, **patch}
+            merged = validate_draft(merge_draft(row.onboarding_draft, patch))
             fields = ["onboarding_draft"]
             if row.onboarding_completed_at is not None:
                 # Phase 6 settings: a completed questionnaire stays complete, and an answer the student
-                # changes here replaces the directly compatible legacy value (history is untouched).
+                # changes here replaces the directly compatible legacy value (history is untouched). An
+                # answer reset to automatic clears that value.
                 merged = validate_draft(merged, complete=True)
-                for key, value in legacy_preference_projection(patch).items():
+                changes = {key: None for key in legacy_cleared_fields(patch.get(SKIPPED, []))}
+                changes.update(legacy_preference_projection(patch))
+                for key, value in changes.items():
                     setattr(row, key, value)
                     fields.append(key)
             row.onboarding_draft = merged
@@ -209,7 +222,10 @@ class OnboardingCompleteView(AccountAPIView):
         validated(OnboardingCompleteRequest, request)
         with transaction.atomic():
             row, _ = Preference.objects.select_for_update().get_or_create(account=request.user)
-            clean = validate_draft(row.onboarding_draft, complete=True)
+            # Every answer is optional (D-LS2); an emptied multi-select counts as skipped.
+            empty = [key for key in MULTI_SELECT if row.onboarding_draft.get(key) == []]
+            draft = {key: value for key, value in row.onboarding_draft.items() if key not in empty}
+            clean = validate_draft(merge_draft(draft, {SKIPPED: empty}) if empty else draft, complete=True)
             row.onboarding_draft = clean
             if row.onboarding_completed_at is None:
                 row.onboarding_completed_at = timezone.now()

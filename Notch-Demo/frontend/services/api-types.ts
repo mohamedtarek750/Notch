@@ -20,15 +20,20 @@ export type Me = {
   onboarding_completed?: boolean;
 };
 export type OnboardingAnswers = {
-  learning_language: "english" | "arabic_technical" | "mixed";
+  interface_language: "english" | "arabic";
+  /** Egyptian Arabic applies to explanations and the tutor only; scored questions keep their approved language. */
+  learning_language: "english" | "arabic_technical" | "egyptian_arabic" | "mixed";
   practice_language: "english" | "arabic_technical" | "choose_during_practice";
   presentations: ("step_by_step" | "worked_examples" | "visual_explanations" | "interactive_activities" | "short_summaries" | "automatic")[];
   explanation_detail: "short" | "balanced" | "detailed" | "depends";
   learning_goals: ("deep_understanding" | "academic_performance" | "exam_preparation" | "foundations" | "practical_application")[];
   session_duration: "under_15" | "15_30" | "30_60" | "over_60" | "varies";
   study_organization: "regularly" | "after_lectures" | "before_exams" | "free_time" | "no_fixed_routine";
+  activities: ("practice_questions" | "interactive_labs" | "tutor_conversation" | "visual_canvas" | "review_summaries" | "automatic")[];
+  guidance: "recommended" | "balanced" | "independent";
 };
-export type OnboardingDraft = Partial<OnboardingAnswers>;
+/** Every answer is optional; a missing answer means NOTCH decides. `skipped` lists questions passed over. */
+export type OnboardingDraft = Partial<OnboardingAnswers> & { skipped?: (keyof OnboardingAnswers)[] };
 export type OnboardingState = { draft: OnboardingDraft; completed: boolean };
 export type Semester = "fall" | "spring" | "summer";
 /** An academic term as every API returns it. Labels are built from semester and year (lib/academic-term). */
