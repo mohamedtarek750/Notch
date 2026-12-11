@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/services/api-client";
 import type { OnboardingDraft } from "@/services/api-types";
-import { chooseAnswer, isSelected, steps, type Question } from "./onboarding-questions";
+import { useStudentPortal } from "@/features/student/portal/store";
+import { allQuestions, chooseAnswer, isSelected, skipUnanswered, steps, unseen, type Question } from "./onboarding-questions";
 import { useLiveSession } from "./workspace";
 
 export function LiveStudentOnboarding() {
   const router = useRouter();
   const { me, setMe } = useLiveSession();
+  const setLanguage = useStudentPortal(s => s.setLanguage);
   const [draft, setDraft] = useState<OnboardingDraft>({});
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -26,7 +28,7 @@ export function LiveStudentOnboarding() {
     api.onboarding().then(state => {
       if (!active) return;
       setDraft(state.draft);
-      const firstIncomplete = steps.findIndex(group => group.questions.some(question => state.draft[question.key] === undefined));
+      const firstIncomplete = steps.findIndex(group => unseen(state.draft, group.questions));
       setStep(firstIncomplete < 0 ? 0 : firstIncomplete);
     }).catch(() => { if (active) setError("We couldn't load your saved answers. Check your connection and retry."); })
       .finally(() => { if (active) setLoading(false); });
@@ -34,21 +36,19 @@ export function LiveStudentOnboarding() {
   }, []);
 
   const current = steps[step];
-  const completeStep = useMemo(() => current.questions.every(question => {
-    const value = draft[question.key];
-    return question.multi ? Array.isArray(value) && value.length > 0 : typeof value === "string" && value.length > 0;
-  }), [current, draft]);
 
   function choose(question: Question, value: string) {
     setDraft(previous => chooseAnswer(previous, question, value));
     setError(""); setNotice("");
   }
 
-  async function saveDraft(): Promise<boolean> {
+  /** Save the draft; questions left unanswered on the given step are recorded as skipped (D-LS2). */
+  async function saveDraft(skipOn = current.questions): Promise<boolean> {
     setSaving(true); setError(""); setNotice("");
     try {
-      const result = await api.saveOnboardingDraft(draft);
+      const result = await api.saveOnboardingDraft(skipUnanswered(draft, skipOn));
       setDraft(result.draft);
+      if (result.draft.interface_language) setLanguage(result.draft.interface_language === "arabic" ? "ar" : "en");
       setNotice("Your answers are saved.");
       return true;
     } catch (failure) {
@@ -59,12 +59,12 @@ export function LiveStudentOnboarding() {
     } finally { setSaving(false); }
   }
 
-  async function advance() {
-    if (!completeStep || saving || advancing.current) return;
+  async function advance(finish = false) {
+    if (saving || advancing.current) return;
     advancing.current = true;
     try {
-      if (!(await saveDraft())) return;
-      if (step < steps.length - 1) { setStep(value => value + 1); return; }
+      if (!(await saveDraft(finish ? allQuestions : current.questions))) return;
+      if (!finish && step < steps.length - 1) { setStep(value => value + 1); return; }
       setSaving(true); setError("");
       try {
         const state = await api.completeOnboarding();
@@ -80,7 +80,7 @@ export function LiveStudentOnboarding() {
   async function goBack() {
     if (saving || advancing.current) return;
     advancing.current = true;
-    try { if (await saveDraft()) setStep(value => Math.max(0, value - 1)); }
+    try { if (await saveDraft([])) setStep(value => Math.max(0, value - 1)); }
     finally { advancing.current = false; }
   }
 
@@ -88,7 +88,7 @@ export function LiveStudentOnboarding() {
     if (saving || advancing.current) return;
     advancing.current = true;
     try {
-      if (!(await saveDraft())) return;
+      if (!(await saveDraft([]))) return;
       setSaving(true);
       await api.logout();
       router.replace("/login");
@@ -111,9 +111,11 @@ export function LiveStudentOnboarding() {
     <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-primary">{current.title}</p>
     <h1 className="text-3xl font-semibold tracking-tight">A learning experience that fits you</h1>
     <p className="mt-3 text-muted-foreground">{current.description}</p>
+    <p className="mt-2 text-sm text-muted-foreground">Every question is optional. Anything you skip, NOTCH decides for you, and you can change it later in Learning preferences.</p>
     <div className="mt-8 space-y-7">
       {current.questions.map(question => <fieldset key={question.key} className="space-y-3" disabled={saving}>
         <legend className="mb-3 text-base font-semibold">{question.prompt}</legend>
+        {question.note && <p className="-mt-1 text-sm text-muted-foreground">{question.note}</p>}
         <div className="grid gap-2 sm:grid-cols-2">
           {question.choices.map(choice => {
             const selected = isSelected(draft[question.key], choice.value);
@@ -125,12 +127,15 @@ export function LiveStudentOnboarding() {
         </div>
       </fieldset>)}
     </div>
-    <p className="mt-5 text-xs leading-5 text-muted-foreground">Your selections guide future recommendations. They don't determine ability or change your academic progress. Technical terms remain in English; available languages depend on course materials, and these choices don't change the app interface.</p>
+    <p className="mt-5 text-xs leading-5 text-muted-foreground">Your selections guide future recommendations. They don't determine ability or change your academic progress. Technical terms remain in English, and available languages depend on course materials.</p>
     {error && <p role="alert" className="mt-5 rounded-lg border border-danger/30 bg-danger-soft p-3 text-sm text-danger-ink">{error}</p>}
     {notice && <p role="status" className="mt-5 text-sm text-success-ink">{notice}</p>}
     <footer className="mt-8 flex items-center justify-between gap-3 border-t pt-5">
       <Button variant="outline" disabled={saving || step === 0} onClick={goBack}><ArrowLeft className="me-2 size-4" /> Back</Button>
-      <Button disabled={!completeStep || saving} onClick={advance}>{saving ? "Saving…" : step === steps.length - 1 ? "Finish and continue" : "Continue"}<ArrowRight className="ms-2 size-4" /></Button>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button variant="ghost" disabled={saving} onClick={() => advance(true)}>Skip for now</Button>
+        <Button disabled={saving} onClick={() => advance()}>{saving ? "Saving…" : step === steps.length - 1 ? "Finish and continue" : "Continue"}<ArrowRight className="ms-2 size-4" /></Button>
+      </div>
     </footer>
     <p className="mt-4 text-center text-xs text-muted-foreground">Signed in as {me.name.en || me.name.ar || "student"}</p>
   </div>;

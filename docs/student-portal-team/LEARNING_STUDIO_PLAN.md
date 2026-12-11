@@ -124,7 +124,7 @@ All migrations are additive and run on deploy. The hosted database must be backe
 
 ## 6. API and component contracts (proposed)
 
-- `PUT /me/onboarding` — answers may include `skipped: [question_id]`. New keys `interface_language`, `explanation_language` (`english`, `arabic`, `egyptian_arabic`, `mixed`, `automatic`), `activities[]`, `guidance` (`recommended`, `balanced`, `independent`).
+- `PUT /me/onboarding` — answers may include `skipped: [question_id]`. New keys `interface_language`, `activities[]`, `guidance` (`recommended`, `balanced`, `independent`). Implemented in Phase 1 with one change: Egyptian Arabic was added to the existing `learning_language` question (`egyptian_arabic`) instead of a separate `explanation_language` key, and a missing answer means automatic (see `LEARNING_STUDIO_PHASE1_HANDOVER.md`).
 - `GET /me/personalization` → `{declared, inferred: [{signal, value, count}], automatic: bool, locks: [key]}`. `PUT` changes `automatic` and `locks`; `POST /me/personalization/reset` clears inferred signals.
 - Teaching session gains `state` ∈ `initializing, explaining, demonstrating, exploring, awaiting_response, feedback, assessing, remediating, completed`. New actions: `checkpoint` (server issues an approved item through `practice/next`), `detour` `{accept|decline}`, `step` `{index}` to revisit a timeline step. Invalid transitions return 409.
 - Canvas v3: `{version: 3, steps: [{elements: [...], reveal: bool}], annotations: [{target, text, evidence_ids}], lab?: {lab_id, params}}`. Elements: `text, shape, arrow, label, equation, table, code` plus all v2 primitives. Same validator rules: bounded sizes, cited evidence, text rendered as text, no execution.

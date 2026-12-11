@@ -115,8 +115,8 @@ ENDPOINTS = [
     # Student onboarding: instructors and advisors get 403 (see STUDENT_ONLY below).
     ("get", "/api/v1/me/onboarding", None, 401, 200),
     ("put", "/api/v1/me/onboarding", {"draft": {"learning_language": "english"}}, 401, 200),
-    # Completing an empty questionnaire is rejected: every answer is required.
-    ("post", "/api/v1/me/onboarding/complete", {}, 401, 400),
+    # Every answer is optional (D-LS2): an empty questionnaire completes with automatic defaults.
+    ("post", "/api/v1/me/onboarding/complete", {}, 401, 200),
     ("post", "/api/v1/consent", {
         "course_id": "T03-A", "action": "accept", "form_version": "2026-11",
     }, 401, 200),
@@ -246,7 +246,6 @@ def test_onboarding_drafts_completion_and_export_are_scoped(identities):
     assert client.get("/api/v1/me/onboarding").json() == {"draft": first, "completed": False}
     second = {"presentations": ["step_by_step", "visual_explanations"], "explanation_detail": "balanced"}
     assert client.put("/api/v1/me/onboarding", {"draft": second}, format="json").json()["draft"] == {**first, **second}
-    assert client.post("/api/v1/me/onboarding/complete", {}, format="json").status_code == 400
     all_answers = {
         **first, **second,
         "learning_goals": ["deep_understanding", "exam_preparation"],
@@ -302,11 +301,73 @@ def test_legacy_preferences_prefill_only_unambiguous_questionnaire_answers(ident
     {"unknown": "value"},
     {"learning_language": "unsupported"},
     {"presentations": ["automatic", "worked_examples"]},
+    {"activities": ["automatic", "interactive_labs"]},
+    {"guidance": "always"},
+    {"interface_language": "egyptian_arabic"},
     {"practice_language": ["english"]},
+    {"skipped": ["unknown"]},
+    {"skipped": ["guidance", "guidance"]},
+    {"skipped": "guidance"},
+    {"skipped": ["guidance"], "guidance": "balanced"},
 ])
 def test_onboarding_rejects_invalid_answers(identities, draft):
     response = client_for(identities["student"]).put("/api/v1/me/onboarding", {"draft": draft}, format="json")
     assert response.status_code == 400
+
+
+def test_every_onboarding_answer_is_optional(identities):
+    """D-LS2: skipping is allowed everywhere; a missing answer means NOTCH decides automatically."""
+    account = identities["student"]
+    client = client_for(account)
+    response = client.post("/api/v1/me/onboarding/complete", {}, format="json")
+    assert response.status_code == 200 and response.json() == {"draft": {}, "completed": True}
+    preference = Preference.objects.get(account=account)
+    assert (preference.lesson_language, preference.presentation, preference.ui_language) == (None, None, None)
+    assert client.get("/api/v1/me").json()["onboarding_completed"] is True
+
+
+def test_skipped_questions_are_remembered_until_answered(identities):
+    client = client_for(identities["student"])
+    draft = client.put("/api/v1/me/onboarding", {"draft": {"skipped": ["guidance", "activities"]}}, format="json").json()["draft"]
+    assert draft == {"skipped": ["guidance", "activities"]}
+    draft = client.put("/api/v1/me/onboarding", {"draft": {"guidance": "independent"}}, format="json").json()["draft"]
+    assert draft == {"skipped": ["activities"], "guidance": "independent"}
+    draft = client.put("/api/v1/me/onboarding", {"draft": {"skipped": ["guidance"]}}, format="json").json()["draft"]
+    assert draft == {"skipped": ["activities", "guidance"]}
+    # An emptied multi-select at completion counts as skipped rather than blocking the student.
+    client.put("/api/v1/me/onboarding", {"draft": {"learning_goals": []}}, format="json")
+    completed = client.post("/api/v1/me/onboarding/complete", {}, format="json").json()
+    assert completed == {"draft": {"skipped": ["activities", "guidance", "learning_goals"]}, "completed": True}
+
+
+def test_new_questions_project_interface_and_egyptian_arabic(identities):
+    account = identities["student"]
+    client = client_for(account)
+    answers = {"interface_language": "arabic", "learning_language": "egyptian_arabic",
+               "activities": ["interactive_labs", "practice_questions"], "guidance": "recommended"}
+    assert client.put("/api/v1/me/onboarding", {"draft": answers}, format="json").status_code == 200
+    assert client.post("/api/v1/me/onboarding/complete", {}, format="json").json() == {"draft": answers, "completed": True}
+    preference = Preference.objects.get(account=account)
+    # Egyptian Arabic lessons start from Arabic; scored questions keep their approved language (D-LS3).
+    assert (preference.ui_language, preference.lesson_language) == ("ar", "ar")
+    assert client.get("/api/v1/me").json()["preferences"]["ui_language"] == "ar"
+
+
+def test_settings_reset_an_answer_to_automatic(identities):
+    account = identities["student"]
+    client = client_for(account)
+    answers = {"learning_language": "arabic_technical", "interface_language": "english", "presentations": ["step_by_step"]}
+    client.put("/api/v1/me/onboarding", {"draft": answers}, format="json")
+    assert client.post("/api/v1/me/onboarding/complete", {}, format="json").status_code == 200
+    reset = {"skipped": ["learning_language", "presentations"]}
+    response = client.put("/api/v1/me/onboarding", {"draft": reset}, format="json")
+    assert response.status_code == 200
+    assert response.json() == {"draft": {"interface_language": "english", **reset}, "completed": True}
+    preference = Preference.objects.get(account=account)
+    assert (preference.lesson_language, preference.presentation, preference.ui_language) == (None, None, "en")
+    # A legacy value never refills an answer the student reset.
+    Preference.objects.filter(account=account).update(lesson_language="ar")
+    assert "learning_language" not in client.get("/api/v1/me/onboarding").json()["draft"]
 
 
 @pytest.mark.parametrize("role", ["instructor", "advisor"])
