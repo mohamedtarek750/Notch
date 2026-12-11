@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { errors, load } from "../src/schemas";
 import { structuredSchema } from "../src/tutor-sections";
 import {
-  ACTIONS, CANVAS_SCHEMA, SIMPLE_CANVAS_SCHEMA, STRATEGIES, applyCanvasInteraction, attachTeaching, relaxSchema,
+  ACTIONS, CANVAS_SCHEMA, MAX_REVEAL, SIMPLE_CANVAS_SCHEMA, STRATEGIES, applyCanvasInteraction, attachTeaching, lastRevealStep, relaxSchema,
   teachingSchema, validateTeaching,
 } from "../src/teaching-canvas";
 
@@ -199,4 +199,37 @@ test("the simple teaching schema accepts separate primitives and the same output
   }, simple), []);
   assert.ok(errors({ ...canvas, version: 1 }, SIMPLE_CANVAS_SCHEMA).length > 0);
   assert.ok(JSON.stringify(simple).length < JSON.stringify(teachingSchema(structuredSchema(baseSchema))).length);
+});
+
+test("Phase 4: whiteboard, code, reveal order and notes are bounded, cited, display-only data", () => {
+  const board = {
+    kind: "composable", version: 2, active: 0,
+    primitives: [
+      { id: "rule", title: "Rule", kind: "expression", expression: "y = 2x", evidence_ids: ["e1"], reveal: 0, note: "Start from the rule." },
+      { id: "loop", title: "Code", kind: "code", lines: ["for x in range(3):", "    print(2 * x)"], evidence_ids: ["e1"], reveal: 1 },
+      { id: "flow", title: "Whiteboard", kind: "diagram", evidence_ids: ["e1"], reveal: 2,
+        shapes: [{ shape: "box", label: "Input", x: 0, y: 1 }, { shape: "circle", label: "Double", x: 2, y: 1 }, { shape: "note", label: "Output", x: 4, y: 1 }],
+        arrows: [[0, 1], [1, 2]] },
+    ],
+  };
+  const accepted = validateTeaching(teaching({ canvas: board }), AUTHORIZED);
+  assert.deepEqual(accepted?.canvas, board);
+  assert.equal(lastRevealStep(board), 2);
+  assert.equal(MAX_REVEAL, 5);
+  assert.deepEqual(errors(board, CANVAS_SCHEMA), []);
+  assert.deepEqual(errors(board, SIMPLE_CANVAS_SCHEMA), []);
+  const change = (index: number, patch: Record<string, unknown>) => ({
+    ...board, primitives: board.primitives.map((part, i) => i === index ? { ...part, ...patch } : part),
+  });
+  for (const bad of [
+    change(0, { reveal: 6 }), change(0, { reveal: 1.5 }), change(0, { note: "" }), change(0, { note: "x".repeat(161) }),
+    change(1, { lines: [] }), change(1, { lines: ["  "] }), change(1, { lines: Array(13).fill("x") }), change(1, { run: true }),
+    change(2, { shapes: [{ shape: "star", label: "A", x: 0, y: 0 }] }),
+    change(2, { shapes: [{ shape: "box", label: "A", x: 6, y: 0 }] }),
+    change(2, { shapes: [{ shape: "box", label: "A", x: 0, y: 0 }, { shape: "box", label: "B", x: 0, y: 0 }], arrows: [] }),
+    change(2, { arrows: [[0, 3]] }), change(2, { arrows: [[1, 1]] }),
+    change(2, { shapes: [{ shape: "box", label: "A", x: 0, y: 0, html: "<b>" }], arrows: [] }),
+  ]) assert.equal(validateTeaching(teaching({ canvas: bad }), AUTHORIZED), null, JSON.stringify(bad.primitives));
+  // Uncited whiteboard content is refused like any other component.
+  assert.equal(validateTeaching(teaching({ canvas: change(2, { evidence_ids: ["foreign"] }) }), AUTHORIZED), null);
 });

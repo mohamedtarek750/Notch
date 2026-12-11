@@ -245,6 +245,8 @@ class TeachingSession(models.Model):
     # an ordinary practice delivery from the approved bank; its answer goes through the attempt service.
     state = models.CharField(max_length=24, default="initializing")
     checkpoint = models.JSONField(default=dict, blank=True)
+    # Phase 4: how many reveal steps of the current canvas the learner has opened (see teaching_canvas.MAX_REVEAL).
+    reveal_step = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
 

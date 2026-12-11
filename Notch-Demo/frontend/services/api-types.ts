@@ -164,7 +164,9 @@ export type TeachingSession = {
   id: string; course_id: string; release_id: string; concept_id: string; objective_id: string;
   plan: { kind: ExplanationSectionKind | TeachingPrimitive["kind"]; id: string }[];
   turns: { role: "teacher" | "student" | "system"; kind: string; text: string; citations?: string[]; sections?: ExplanationSection[];
-    strategy?: TeachingStrategy; next_action?: TeachingNextAction; response_interpretation?: TeachingResponseInterpretation }[];
+    strategy?: TeachingStrategy; next_action?: TeachingNextAction; response_interpretation?: TeachingResponseInterpretation;
+    /** Phase 4: the board this segment drew, kept for recent segments so the timeline can show it again. */
+    board?: ComposableTeachingCanvas }[];
   canvas: TeachingCanvas | ComposableTeachingCanvas | Record<string, never>; focus_index: number;
   strategy: "default" | TeachingStrategy;
   presentation_locale?: "ar" | "en"; presentation_detail?: TutorDetail; pending_question?: string;
@@ -174,10 +176,12 @@ export type TeachingSession = {
   state?: TeachingState;
   /** An open or just-answered graded checkpoint: an approved bank item, answered through /attempts. */
   checkpoint?: TeachingCheckpoint | null;
+  /** Phase 4: reveal steps of the current board the learner has opened, and the board's last step. */
+  reveal_step?: number; last_reveal_step?: number;
 };
 export type TeachingState = "initializing" | "explaining" | "demonstrating" | "exploring" | "awaiting_response" | "feedback" | "assessing" | "remediating" | "completed";
 export type TeachingCheckpoint = { delivery_id: string; answered: boolean; is_correct?: boolean | null; item?: Item; unavailable?: boolean };
-export type TeachingActionName = "ask" | "respond" | "continue" | "focus" | "return" | "interact" | "checkpoint" | "complete";
+export type TeachingActionName = "ask" | "respond" | "continue" | "focus" | "return" | "interact" | "reveal" | "checkpoint" | "complete";
 export type JobStatus = "queued" | "processing" | "completed" | "failed" | "cancelled";
 export type Job = { id: string; kind: string; status: JobStatus; result?: Record<string, unknown> | null; error_code?: string | null; created_at?: string; completed_at?: string | null };
 export type BankSettings = {

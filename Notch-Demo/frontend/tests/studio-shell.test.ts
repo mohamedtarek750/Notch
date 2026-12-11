@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_LAYOUT, FOCUS_CLOSED, layoutKey, openPanels, parseLayout, togglePanel } from "../features/student/portal/learning/studio-layout";
-import { STATE_LABELS, shownSegment, timelineEntries } from "../features/student/portal/learning/teaching-timeline";
+import { STATE_LABELS, revealedPrimitives, shownSegment, timelineEntries } from "../features/student/portal/learning/teaching-timeline";
 import type { TeachingSession } from "../services/api-types";
 
 test("a saved layout is read per learner and anything malformed falls back to both panels open", () => {
@@ -68,4 +68,18 @@ test("every teaching state the server can report has an English and an Arabic la
     assert.ok(en.trim() && ar.trim(), state);
     assert.match(ar, /[؀-ۿ]/, `${state} has Arabic text`);
   }
+});
+
+test("a board reveals its components in order and a board without reveal order shows everything", () => {
+  const canvas = {
+    kind: "composable" as const, version: 2 as const, active: 0,
+    primitives: [
+      { id: "a", title: "A", kind: "expression" as const, expression: "y = 2x", evidence_ids: ["e1"] },
+      { id: "b", title: "B", kind: "code" as const, lines: ["print(1)"], evidence_ids: ["e1"], reveal: 2 },
+      { id: "c", title: "C", kind: "expression" as const, expression: "y(1) = 2", evidence_ids: ["e1"], reveal: 1 },
+    ],
+  };
+  assert.deepEqual(revealedPrimitives(canvas, 0).map(entry => entry.part.id), ["a"]);
+  assert.deepEqual(revealedPrimitives(canvas, 1).map(entry => [entry.part.id, entry.index]), [["a", 0], ["c", 2]]);
+  assert.deepEqual(revealedPrimitives(canvas, Number.POSITIVE_INFINITY).map(entry => entry.part.id), ["a", "b", "c"]);
 });

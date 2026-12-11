@@ -43,7 +43,17 @@ function session(canvas = canvasAt(3)): TeachingSession {
   };
 }
 const checkpointItem: Item = { delivery_id: "cp-1", objective_id: "o-k3", kind: "choice", prompt: { en: "Which output does f(4) give?", ar: "ما ناتج f(4)؟" }, options: [{ id: "a", text: { en: "Eight", ar: "ثمانية" } }, { id: "b", text: { en: "Six", ar: "ستة" } }], hints_available: 0 };
-async function mockStudioApi(page: Page, options: { slowContinue?: boolean } = {}) {
+const whiteboard: ComposableTeachingCanvas = {
+  kind: "composable", version: 2, active: 0,
+  primitives: [
+    { id: "rule", title: "Rule", kind: "expression", expression: "y = 2x", evidence_ids: ["e1"], reveal: 0, note: "Start from the rule." },
+    { id: "loop", title: "Code from the lecture", kind: "code", lines: ["for x in range(3):", "    print(2 * x)"], evidence_ids: ["e1"], reveal: 1 },
+    { id: "flow", title: "Whiteboard", kind: "diagram", evidence_ids: ["e1"], reveal: 2,
+      shapes: [{ shape: "box", label: "Input x", x: 0, y: 1 }, { shape: "circle", label: "Double", x: 2, y: 1 }, { shape: "note", label: "Output y", x: 4, y: 1 }],
+      arrows: [[0, 1], [1, 2]] },
+  ],
+};
+async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boards?: boolean } = {}) {
   const seen: { method: string; path: string; body?: Record<string, unknown> }[] = [];
   let saved: TeachingSession | null = null;
   await page.route("**/api/v1/**", async route => {
@@ -66,7 +76,11 @@ async function mockStudioApi(page: Page, options: { slowContinue?: boolean } = {
     }
     if (path === "/courses/C1/learning/next") return json({ concept_id: "k3", objective_id: "o-k3", label: { en: "Random forests", ar: "الغابات العشوائية" }, activity: "practice", reason_code: "continue", reason: "", needs_prerequisite_check: false, remediation_required: false, can_proceed: true, original_target: { concept_id: "k3", objective_id: "o-k3", label: { en: "Random forests", ar: "الغابات العشوائية" } }, reactive: false });
     if (path === "/courses/C1/learning/teaching" && request.method() === "GET") return json({ session: saved });
-    if (path === "/courses/C1/learning/teaching" && request.method() === "POST") { saved = session(); return json({ session: saved }, 201); }
+    if (path === "/courses/C1/learning/teaching" && request.method() === "POST") {
+      saved = session();
+      if (options.boards) saved = { ...saved, canvas: whiteboard, reveal_step: 0, last_reveal_step: 2, turns: saved.turns.map(turn => ({ ...turn, board: whiteboard })) };
+      return json({ session: saved }, 201);
+    }
     if (path === "/courses/C1/learning/teaching/studio-session/actions" && request.method() === "POST" && saved) {
       if (body?.action === "interact") {
         const updated = applyCanvasInteraction(saved.canvas as ComposableTeachingCanvas, String(body.component_id), Number(body.value));
@@ -77,6 +91,10 @@ async function mockStudioApi(page: Page, options: { slowContinue?: boolean } = {
         saved = { ...saved, waiting: false, state: "awaiting_response", pending_question: String(body.text), turns: [...turns, { role: "student", kind: "ask", text: String(body.text) }], updated_at: "2026-12-07T10:02:00Z" };
       } else if (body?.action === "continue" && options.slowContinue) {
         saved = { ...saved, waiting: true, updated_at: "2026-12-07T10:04:00Z" };
+      } else if (body?.action === "reveal") {
+        saved = { ...saved, reveal_step: typeof body.index === "number" ? body.index : (saved.reveal_step ?? 0) + 1, updated_at: "2026-12-07T10:08:00Z" };
+      } else if (body?.action === "continue" && options.boards) {
+        saved = { ...saved, canvas: canvasAt(3), reveal_step: 0, last_reveal_step: 0, turns: [...saved.turns, { role: "teacher", kind: "continue", text: "Now try the slider.", citations: ["e1"], strategy: "experiment", next_action: "investigate", response_interpretation: "not_assessed", board: canvasAt(3) }], updated_at: "2026-12-07T10:09:00Z" };
       } else if (body?.action === "checkpoint") {
         saved = { ...saved, state: "assessing", checkpoint: { delivery_id: "cp-1", answered: false, item: checkpointItem }, updated_at: "2026-12-07T10:05:00Z" };
       } else if (body?.action === "complete") {
@@ -264,4 +282,39 @@ test("Teaching states: a graded checkpoint pauses the teacher, counts once and h
   expect(seen.filter(call => call.body?.action === "checkpoint")).toHaveLength(1);
   await checkpoint.getByRole("button", { name: "Continue teaching" }).click();
   await expect.poll(() => seen.filter(call => call.body?.action === "continue").length).toBe(2);
+});
+
+test("Whiteboard: a board reveals step by step, survives a reload, and an earlier segment shows its own board", async ({ page }) => {
+  const seen = await mockStudioApi(page, { boards: true });
+  await page.goto("/student/courses/C1/lectures/L2");
+  const teacher = page.getByRole("region", { name: "Interactive teacher" });
+  await teacher.getByRole("button", { name: "Start teaching" }).click();
+  const board = teacher.getByTestId("composable-teaching-canvas");
+  await expect(board.getByText("y = 2x")).toBeVisible();
+  await expect(board.getByText("Start from the rule.")).toBeVisible();
+  await expect(board.getByText("print(2 * x)")).toHaveCount(0);
+  await expect(teacher.getByTestId("board-reveal").getByRole("status")).toHaveText("Board step 1 / 3");
+
+  await teacher.getByRole("button", { name: "Reveal next step" }).click();
+  await expect(board.getByText("print(2 * x)")).toBeVisible();
+  await expect(board.getByRole("img", { name: /Whiteboard/ })).toHaveCount(0);
+  await page.reload();
+  await expect(board.getByText("print(2 * x)")).toBeVisible();
+  await expect(teacher.getByTestId("board-reveal").getByRole("status")).toHaveText("Board step 2 / 3");
+  await teacher.getByRole("button", { name: "Show the whole board" }).click();
+  const diagram = board.getByRole("img", { name: "Whiteboard: Input x → Double; Double → Output y" });
+  await expect(diagram).toBeVisible();
+  await expect(diagram.locator("text")).toHaveText(["Input x", "Double", "Output y"]);
+  expect(seen.filter(call => call.body?.action === "reveal").map(call => call.body?.index ?? null)).toEqual([null, 2]);
+  await expect(teacher.getByRole("button", { name: "Replay from the first step" })).toBeVisible();
+
+  // A new segment brings a new board; the earlier segment shows its own board again, read only.
+  await teacher.getByRole("button", { name: "Next teaching segment" }).click();
+  await expect(teacher.getByTestId("teacher-segment")).toContainText("Now try the slider.");
+  await expect(teacher.getByTestId("board-reveal")).toHaveCount(0);
+  await teacher.getByRole("navigation", { name: "Session timeline" }).getByRole("button").first().click();
+  const earlier = teacher.getByTestId("segment-board");
+  await expect(earlier.getByRole("img", { name: /Whiteboard: Input x/ })).toBeVisible();
+  await expect(earlier.getByText("print(2 * x)")).toBeVisible();
+  await expect(teacher.getByRole("slider")).toHaveCount(0);
 });

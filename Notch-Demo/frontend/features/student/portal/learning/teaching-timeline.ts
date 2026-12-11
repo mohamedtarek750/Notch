@@ -1,4 +1,4 @@
-import type { TeachingSession, TeachingState } from "@/services/api-types";
+import type { ComposableTeachingCanvas, TeachingSession, TeachingState } from "@/services/api-types";
 
 type Turn = TeachingSession["turns"][number];
 
@@ -43,3 +43,8 @@ export const STATE_LABELS: Record<TeachingState, [string, string]> = {
   remediating: ["Reviewing a prerequisite", "مراجعة متطلب سابق"],
   completed: ["Finished", "انتهى"],
 };
+
+/** Components of a board whose reveal step has been opened, with their original index; no reveal order shows all. */
+export function revealedPrimitives(canvas: ComposableTeachingCanvas, revealed: number) {
+  return canvas.primitives.map((part, index) => ({ part, index })).filter(({ part }) => (part.reveal ?? 0) <= revealed);
+}
