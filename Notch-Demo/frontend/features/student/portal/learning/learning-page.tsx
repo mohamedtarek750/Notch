@@ -347,7 +347,11 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
             </div>}
             {check && <DiagnosisPanel courseId={courseId} episode={check.episode} disabled={!online || actionBusy}
               onEpisode={episode => updateEpisode(check, episode)}
-              onReturn={() => { setCheck(check.parent ?? null); setRefresh(n => n + 1); }}
+              onReturn={() => {
+                setCheck(check.parent ?? null); setRefresh(n => n + 1);
+                // A check started from the teacher ends back in the teacher, at the step the learner left.
+                if (check.episode.trigger === "reactive" && !check.parent) setActivePhase("explanation");
+              }}
               onNested={prerequisite => { void nestedCheck(check, prerequisite); }}
               onPractise={() => setActivePhase("understanding-check")} />}
 
@@ -358,7 +362,8 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
               {teaching && <div className={styles.actions}><Link className={styles.primary} href={teaching}>{t(`Open it in ${foundation.taught_in!.title.en}`, `افتحه في مقرر ${foundation.taught_in!.title.ar}`)}</Link></div>}
             </div> : <>
             <div hidden={activePhase !== "explanation"} data-testid="learning-explanation">
-              {practiceConcept && <LiveTeacher key={`teach:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} concept={practiceConcept} disabled={!online} style={style} detail={detail} explanationLanguage={explanationLanguage || undefined} onCheck={() => setActivePhase("understanding-check")} onAnswered={() => setRefresh(n => n + 1)} />}
+              {practiceConcept && <LiveTeacher key={`teach:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} concept={practiceConcept} disabled={!online} style={style} detail={detail} explanationLanguage={explanationLanguage || undefined} onCheck={() => setActivePhase("understanding-check")} onAnswered={() => setRefresh(n => n + 1)}
+                onDetour={() => { setCheck(null); setRefresh(n => n + 1); }} refresh={refresh} />}
             </div>
             <section hidden={activePhase !== "understanding-check"} className={styles.check} aria-labelledby="practice-title" data-testid="learning-understanding-check">
               <h2 id="practice-title">{t("Understanding check", "اختبار الفهم")}{check && <> · <bdi dir="ltr">{check.prerequisite.label.en}</bdi></>}</h2>

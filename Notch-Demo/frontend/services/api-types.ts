@@ -180,10 +180,16 @@ export type TeachingSession = {
   reveal_step?: number; last_reveal_step?: number;
   /** Phase 5 (D-LS4): developer-built labs the instructor enabled for this concept. */
   labs?: LabId[];
+  /** Phase 6 (B7): a prerequisite check offered after repeated errors, or the check the learner is in. */
+  detour?: TeachingDetour | null;
 };
+export type TeachingDetour =
+  | { status: "offered"; prerequisite: ConceptState; wrong_answers: number }
+  | { status: "active"; episode_id: string; prerequisite: ConceptState };
+export type TeachingDetourDecision = "accept" | "decline" | "return";
 export type TeachingState = "initializing" | "explaining" | "demonstrating" | "exploring" | "awaiting_response" | "feedback" | "assessing" | "remediating" | "completed";
 export type TeachingCheckpoint = { delivery_id: string; answered: boolean; is_correct?: boolean | null; item?: Item; unavailable?: boolean };
-export type TeachingActionName = "ask" | "respond" | "continue" | "focus" | "return" | "interact" | "reveal" | "checkpoint" | "complete";
+export type TeachingActionName = "ask" | "respond" | "continue" | "focus" | "return" | "interact" | "reveal" | "checkpoint" | "complete" | "detour";
 export type JobStatus = "queued" | "processing" | "completed" | "failed" | "cancelled";
 export type Job = { id: string; kind: string; status: JobStatus; result?: Record<string, unknown> | null; error_code?: string | null; created_at?: string; completed_at?: string | null };
 export type BankSettings = {

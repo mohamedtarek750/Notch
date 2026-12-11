@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { applyCanvasInteraction } from "../../services/teaching-canvas-core";
-import type { ComposableTeachingCanvas, Item, TeachingSession } from "../../services/api-types";
+import type { ComposableTeachingCanvas, ConceptState, DiagnosisEpisode, Item, TeachingSession } from "../../services/api-types";
 import type { CanvasExpression } from "../../services/teaching-canvas-core";
 
 const name = { en: "Test person", ar: "شخص الاختبار" };
@@ -53,9 +53,16 @@ const whiteboard: ComposableTeachingCanvas = {
       arrows: [[0, 1], [1, 2]] },
   ],
 };
-async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boards?: boolean; labs?: TeachingSession["labs"] } = {}) {
+const functions: ConceptState = { concept_id: "k1", objective_id: "o-k1", label: { en: "Functions", ar: "الدوال" }, p_mastery: 0.3, n_evidence: 1, evidence_band: "developing" };
+const target: ConceptState = { concept_id: "k3", objective_id: "o-k3", label: { en: "Random forests", ar: "الغابات العشوائية" }, p_mastery: 0.2, n_evidence: 1, evidence_band: "developing" };
+const openEpisode: DiagnosisEpisode = { id: "ep-1", target, prerequisite: functions, parent_id: null, depth: 1, trigger: "reactive", stage: "diagnosing",
+  outcome: null, reassessment: null, exit_reason: null, answers: { diagnosing: 0, remediating: 0, reassessing: 0 }, nested_candidates: [],
+  policy_version: "d43-provisional-1", created_at: "2026-12-07T10:10:00Z", closed_at: null };
+const wrongCheckpoint = { role: "system" as const, kind: "checkpoint", text: "Checkpoint answered; the answer was not correct." };
+async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boards?: boolean; labs?: TeachingSession["labs"]; detour?: boolean } = {}) {
   const seen: { method: string; path: string; body?: Record<string, unknown> }[] = [];
   let saved: TeachingSession | null = null;
+  let episode: DiagnosisEpisode | null = null;
   await page.route("**/api/v1/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -79,6 +86,8 @@ async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boar
     if (path === "/courses/C1/learning/teaching" && request.method() === "POST") {
       saved = session();
       if (options.labs) saved = { ...saved, labs: options.labs };
+      if (options.detour) saved = { ...saved, state: "feedback", detour: { status: "offered", prerequisite: functions, wrong_answers: 2 },
+        turns: [...saved.turns, wrongCheckpoint, wrongCheckpoint] };
       if (options.boards) saved = { ...saved, canvas: whiteboard, reveal_step: 0, last_reveal_step: 2, turns: saved.turns.map(turn => ({ ...turn, board: whiteboard })) };
       return json({ session: saved }, 201);
     }
@@ -92,6 +101,15 @@ async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boar
         saved = { ...saved, waiting: false, state: "awaiting_response", pending_question: String(body.text), turns: [...turns, { role: "student", kind: "ask", text: String(body.text) }], updated_at: "2026-12-07T10:02:00Z" };
       } else if (body?.action === "continue" && options.slowContinue) {
         saved = { ...saved, waiting: true, updated_at: "2026-12-07T10:04:00Z" };
+      } else if (body?.action === "detour" && body.decision === "accept") {
+        episode = { ...openEpisode };
+        saved = { ...saved, state: "remediating", detour: { status: "active", episode_id: episode.id, prerequisite: functions },
+          turns: [...saved.turns, { role: "system", kind: "detour_start", text: "Started a short check of Functions." }], updated_at: "2026-12-07T10:10:00Z" };
+      } else if (body?.action === "detour" && body.decision === "decline") {
+        saved = { ...saved, detour: null, turns: [...saved.turns, { role: "system", kind: "detour_declined", text: "" }], updated_at: "2026-12-07T10:11:00Z" };
+      } else if (body?.action === "detour" && body.decision === "return") {
+        episode = episode && { ...episode, stage: "closed", exit_reason: "learner_exit", closed_at: "2026-12-07T10:12:00Z" };
+        saved = { ...saved, state: "feedback", detour: null, turns: [...saved.turns, { role: "system", kind: "detour_return", text: "" }], updated_at: "2026-12-07T10:12:00Z" };
       } else if (body?.action === "reveal") {
         saved = { ...saved, reveal_step: typeof body.index === "number" ? body.index : (saved.reveal_step ?? 0) + 1, updated_at: "2026-12-07T10:08:00Z" };
       } else if (body?.action === "continue" && options.boards) {
@@ -110,6 +128,13 @@ async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boar
     if (path.endsWith("/attempts") && saved?.checkpoint) {
       saved = { ...saved, state: "feedback", checkpoint: { delivery_id: "cp-1", answered: true, is_correct: true }, turns: [...saved.turns, { role: "system", kind: "checkpoint", text: "Checkpoint answered.", is_correct: true } as TeachingSession["turns"][number]], updated_at: "2026-12-07T10:06:00Z" };
       return json({ event_id: "cp-event", duplicate: false, is_correct: true, correct_option_id: "a", feedback: { en: "Doubling four gives eight.", ar: "ضعف الأربعة ثمانية." }, mastery: 0.4 });
+    }
+    if (path === "/courses/C1/learning/diagnosis") return json({ active: episode?.stage === "closed" ? null : episode, episodes: episode ? [episode] : [] });
+    if (path === "/courses/C1/learning/diagnosis/ep-1/exit" && episode && saved) {
+      // Leaving the check on the lecture page closes it; the teaching session then returns on its own.
+      episode = { ...episode, stage: "closed", exit_reason: "learner_exit", closed_at: "2026-12-07T10:13:00Z" };
+      saved = { ...saved, state: "feedback", detour: null, turns: [...saved.turns, { role: "system", kind: "detour_return", text: "" }], updated_at: "2026-12-07T10:13:00Z" };
+      return json(episode);
     }
     if (path === "/courses/C1/learning/position") return json({ current: null, recent: [] });
     if (path === "/courses/C1/announcements") return json({ items: [], next_cursor: null });
@@ -361,4 +386,60 @@ test("Labs: a session without enabled labs shows no lab controls", async ({ page
   await teacher.getByRole("button", { name: "Start teaching" }).click();
   await expect(teacher.getByTestId("composable-teaching-canvas")).toBeVisible();
   await expect(teacher.getByTestId("teaching-labs")).toHaveCount(0);
+});
+
+test("Detour: after repeated errors the teacher offers a prerequisite check, waits during it and resumes when it ends", async ({ page }) => {
+  const seen = await mockStudioApi(page, { detour: true });
+  await page.goto("/student/courses/C1/lectures/L2");
+  const teacher = page.getByRole("region", { name: "Interactive teacher" });
+  await teacher.getByRole("button", { name: "Start teaching" }).click();
+  const offer = teacher.getByTestId("detour-offer");
+  await expect(offer).toContainText("You missed 2 graded questions in this session. This idea builds on Functions.");
+  await offer.getByRole("button", { name: "Check the prerequisite" }).click();
+  expect(seen.filter(call => call.body?.action === "detour").map(call => call.body?.decision)).toEqual(["accept"]);
+
+  // The teacher waits; the lecture page shows the check with its own actions.
+  await expect(teacher.getByTestId("teaching-state")).toHaveText("Now: Reviewing a prerequisite");
+  await expect(teacher.getByTestId("detour-active")).toContainText("Checking a prerequisite: Functions");
+  await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toHaveCount(0);
+  await expect(teacher.getByRole("slider")).toBeDisabled();
+  const check = page.getByTestId("prerequisite-check");
+  await expect(check).toContainText("Checking a prerequisite: Functions");
+
+  // Leaving the check there brings the teacher back to the step it left.
+  await check.getByRole("button", { name: "Leave the check" }).click();
+  await expect(check).toContainText("You left the check. Nothing was decided.");
+  await expect(teacher.getByTestId("teaching-state")).toHaveText("Now: Feedback");
+  await expect(teacher.getByTestId("detour-active")).toHaveCount(0);
+  await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toBeVisible();
+  await teacher.getByText(/Teaching conversation/).click();
+  await expect(teacher.getByText("You came back from the prerequisite check.")).toBeVisible();
+});
+
+test("Detour: the learner can decline the check and keep the lesson", async ({ page }) => {
+  const seen = await mockStudioApi(page, { detour: true });
+  await page.goto("/student/courses/C1/lectures/L2");
+  const teacher = page.getByRole("region", { name: "Interactive teacher" });
+  await teacher.getByRole("button", { name: "Start teaching" }).click();
+  await teacher.getByTestId("detour-offer").getByRole("button", { name: "Keep learning here" }).click();
+  await expect(teacher.getByTestId("detour-offer")).toHaveCount(0);
+  await expect(page.getByTestId("prerequisite-check")).toHaveCount(0);
+
+  await page.reload();
+  await expect(teacher.getByTestId("detour-offer")).toHaveCount(0);
+  expect(seen.filter(call => call.body?.action === "detour").map(call => call.body?.decision)).toEqual(["decline"]);
+});
+
+test("Detour: the learner can come back from the check at any time", async ({ page }) => {
+  const seen = await mockStudioApi(page, { detour: true });
+  await page.goto("/student/courses/C1/lectures/L2");
+  const teacher = page.getByRole("region", { name: "Interactive teacher" });
+  await teacher.getByRole("button", { name: "Start teaching" }).click();
+  await teacher.getByTestId("detour-offer").getByRole("button", { name: "Check the prerequisite" }).click();
+  await expect(page.getByTestId("prerequisite-check")).toBeVisible();
+  await teacher.getByTestId("detour-active").getByRole("button", { name: "Back to the lesson now" }).click();
+  await expect(teacher.getByTestId("teaching-state")).toHaveText("Now: Feedback");
+  await expect(page.getByTestId("prerequisite-check")).toHaveCount(0);
+  await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toBeVisible();
+  expect(seen.filter(call => call.body?.action === "detour").map(call => call.body?.decision)).toEqual(["accept", "return"]);
 });

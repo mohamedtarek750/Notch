@@ -53,8 +53,8 @@ def test_the_server_decides_the_state_of_a_completed_segment():
     assert segment_state("continue", teaching(next_action="investigate"), {}) == "exploring"
     assert segment_state("continue", teaching(), {"kind": "composable"}) == "exploring"
     assert segment_state("introduction", None, {}) == "explaining"
-    # The diagnosis detour state accepts nothing until Phase 6 defines it.
-    assert TRANSITIONS["remediating"] == frozenset()
+    # Phase 6: during the diagnosis detour the only action is the detour itself (to come back).
+    assert TRANSITIONS["remediating"] == frozenset({"detour"})
 
 
 def test_a_new_session_waits_for_its_first_segment_and_rejects_other_actions_with_409(student):  # noqa: F811
@@ -167,9 +167,13 @@ def test_checkpoint_and_complete_take_no_other_fields(student):  # noqa: F811
     assert act(student, session["id"], action="complete", text="done").status_code == 400
 
 
-def test_the_remediating_state_accepts_no_teaching_action_yet(student):  # noqa: F811
+def test_the_remediating_state_accepts_no_teaching_action(student):  # noqa: F811
     session = start(student)
     ready(session["id"], "remediating")
+    # A real open check behind the detour; without one the session would return to the lesson on its own.
+    episode = student.post(ROOT + "diagnosis", {"target_objective_id": TARGET, "prerequisite_objective_id": "c:A"},
+                           format="json").data
+    TeachingSession.objects.filter(pk=session["id"]).update(detour={"episode_id": episode["id"], "return_state": "explaining"})
     for body in ({"action": "continue"}, {"action": "ask", "text": "?"}, {"action": "checkpoint"}):
         assert act(student, session["id"], **body).status_code == 409
 

@@ -31,8 +31,21 @@ from apps.learning.api import (
     own_learner,
     parse,
 )
-from apps.learning.learning_page import ClosedRequest, active_learner, load_course
-from apps.learning.models import Delivery, InteractionEvent, TeachingSession
+from apps.learning.diagnosis import close as close_episode
+from apps.learning.diagnosis import open_episode
+from apps.learning.domain import diagnosis as diagnosis_policy
+from apps.learning.learning_page import (
+    ClosedRequest,
+    active_learner,
+    assess,
+    load_course,
+)
+from apps.learning.models import (
+    Delivery,
+    DiagnosisEpisode,
+    InteractionEvent,
+    TeachingSession,
+)
 from apps.learning.teaching_canvas import (
     apply_canvas_interaction,
     last_reveal_step,
@@ -54,7 +67,7 @@ STATES = ("initializing", "explaining", "demonstrating", "exploring", "awaiting_
           "assessing", "remediating", "completed")
 TEACHING_STATES = frozenset({"explaining", "demonstrating", "exploring", "awaiting_response", "feedback"})
 TEACHING_ACTIONS = frozenset({"ask", "respond", "continue", "focus", "return", "interact", "reveal", "checkpoint",
-                              "complete"})
+                              "complete", "detour"})
 # Each recent teacher segment keeps its own board so the timeline can show it again; older boards are dropped.
 BOARD_HISTORY = 8
 TRANSITIONS = {
@@ -62,9 +75,14 @@ TRANSITIONS = {
     **{state: TEACHING_ACTIONS for state in TEACHING_STATES},
     # While a graded question is open the teacher is not consulted; the learner answers it or leaves it.
     "assessing": frozenset({"checkpoint", "return"}),
-    "remediating": frozenset(),
-    "completed": frozenset({"ask", "continue", "return", "checkpoint"}),
+    # During the detour the teacher waits; the learner can always come back (D-§13: exit is always allowed).
+    "remediating": frozenset({"detour"}),
+    "completed": frozenset({"ask", "continue", "return", "checkpoint", "detour"}),
 }
+# B7: a reactive detour is offered only after this many independent wrong checkpoint answers in this session,
+# counted again from the last time the learner declined or came back. Diagnosis keeps policy d43-provisional-1.
+DETOUR_AFTER = 2
+WARNING_RANK = {"significant": 0, "minor": 1, "low_confidence": 2}
 
 
 class TransitionConflict(APIException):
@@ -157,7 +175,8 @@ class TeachingQuery(ClosedRequest):
 
 class TeachingAction(ClosedRequest):
     action = serializers.ChoiceField(choices=("ask", "respond", "continue", "focus", "return", "interact", "reveal",
-                                              "checkpoint", "complete"))
+                                              "checkpoint", "complete", "detour"))
+    decision = serializers.ChoiceField(choices=("accept", "decline", "return"), required=False)
     text = serializers.CharField(max_length=1000, required=False, allow_blank=False)
     index = serializers.IntegerField(min_value=0, max_value=MAX_NODES - 1, required=False)
     component_id = serializers.CharField(max_length=160, required=False)
@@ -205,7 +224,109 @@ def response_data(session):
             "state": session.state, "checkpoint": checkpoint_data(session),
             "reveal_step": min(session.reveal_step, last_reveal_step(session.canvas)),
             "last_reveal_step": last_reveal_step(session.canvas),
-            "labs": session_labs(session)}
+            "labs": session_labs(session), "detour": detour_data(session)}
+
+
+def wrong_checkpoints(session):
+    """Independent (unassisted) wrong answers to this session's graded checkpoints."""
+    return sum(1 for turn in session.turns if turn.get("role") == "system" and turn.get("kind") == "checkpoint"
+               and turn.get("is_correct") is False and turn.get("independent") is True)
+
+
+def detour_prerequisite(session):
+    """The prerequisite a detour would check: the readiness remediation target, else the most serious warning
+    (significant, minor, then too little evidence), shallowest and weakest first. None when nothing warns."""
+    course = load_course(session.course_id, session.learner)
+    target = course.concept_of.get(session.objective_id)
+    if course.release_id != session.release_id or target is None:
+        return None, None
+    prerequisites, advice = assess(course, session.learner, session.course_id, target)
+    if advice["target"]:
+        return course, course.state(advice["target"])
+    warned = sorted((p for p in prerequisites if p["warning_level"] in WARNING_RANK),
+                    key=lambda p: (WARNING_RANK[p["warning_level"]], p["depth"], p["p_mastery"]))
+    return (course, course.state(warned[0]["concept_id"])) if warned else (course, None)
+
+
+def detour_offer(session):
+    """B7: offer a check only after repeated independent errors in this session, never while busy."""
+    if session.state not in TEACHING_STATES | {"completed"} or session.pending_job_id:
+        return None, None
+    wrong = wrong_checkpoints(session)
+    if wrong - (session.detour or {}).get("handled_after", 0) < DETOUR_AFTER:
+        return None, None
+    return detour_prerequisite(session)
+
+
+def detour_data(session):
+    detour = session.detour or {}
+    if session.state == "remediating":
+        return {"status": "active", "episode_id": detour.get("episode_id"), "prerequisite": detour.get("prerequisite")}
+    _, prerequisite = detour_offer(session)
+    if prerequisite:
+        return {"status": "offered", "prerequisite": prerequisite, "wrong_answers": wrong_checkpoints(session)}
+    return None
+
+
+def finish_detour(session, episode, now):
+    """Back to the teaching state the learner left; the episode's result is noted for the next segment."""
+    detour = session.detour or {}
+    prerequisite = detour.get("prerequisite") or {}
+    outcome = episode.outcome if episode else None
+    label = (prerequisite.get("label") or {}).get("en") or prerequisite.get("objective_id", "")
+    session.state = detour.get("return_state") or "explaining"
+    session.detour = {"handled_after": wrong_checkpoints(session), "last_episode_id": detour.get("episode_id")}
+    session.turns = session.turns + [{"role": "system", "kind": "detour_return", "outcome": outcome,
+        "prerequisite": label, "text": f"Returned from the check of {label}."}]
+    session.updated_at = now
+    session.save(update_fields=["state", "detour", "turns", "updated_at"])
+
+
+def sync_detour(session):
+    """Once the detour's check has closed (finished, left or release changed), return to the lesson."""
+    if session.state != "remediating":
+        return
+    episode = DiagnosisEpisode.objects.filter(pk=(session.detour or {}).get("episode_id"), learner=session.learner).first()
+    if episode is None or episode.stage == diagnosis_policy.CLOSED:
+        finish_detour(session, episode, timezone.now())
+
+
+def act_detour(user, session, decision):
+    now = timezone.now()
+    if decision == "return":
+        if session.state != "remediating":
+            raise TransitionConflict("There is no check to return from.")
+        episode = DiagnosisEpisode.objects.select_for_update().filter(
+            pk=(session.detour or {}).get("episode_id"), learner=session.learner).first()
+        if episode and episode.stage != diagnosis_policy.CLOSED:
+            # Advisory override: the learner leaves the check; no outcome is invented.
+            close_episode(episode, now, exit_reason=diagnosis_policy.LEARNER_EXIT)
+        finish_detour(session, episode, now)
+        return
+    course, prerequisite = detour_offer(session)
+    if prerequisite is None:
+        raise TransitionConflict("No check is offered now.")
+    label = prerequisite["label"].get("en") or prerequisite["objective_id"]
+    if decision == "decline":
+        session.detour = {"handled_after": wrong_checkpoints(session)}
+        session.turns = session.turns + [{"role": "system", "kind": "detour_declined",
+            "text": f"The learner kept the lesson instead of checking {label}."}]
+        session.updated_at = now
+        session.save(update_fields=["detour", "turns", "updated_at"])
+        return
+    require_active_consent(user, session.course_id)
+    learner = own_learner(user, session.course_id)
+    target = course.concept_of[session.objective_id]
+    depth = {step["concept_id"]: step["depth"] for step in course.walk(target)}[prerequisite["concept_id"]]
+    episode, _ = open_episode(learner, course, session.course_id, session.objective_id, prerequisite["objective_id"],
+                              "reactive", None, depth)
+    session.detour = {"episode_id": str(episode.pk), "prerequisite": prerequisite, "return_state": session.state,
+                      "handled_after": (session.detour or {}).get("handled_after", 0)}
+    session.state = "remediating"
+    session.turns = session.turns + [{"role": "system", "kind": "detour_start",
+        "text": f"Started a short check of {label}."}]
+    session.updated_at = now
+    session.save(update_fields=["detour", "state", "turns", "updated_at"])
 
 
 def session_labs(session):
@@ -247,6 +368,7 @@ def sync_checkpoint(session):
     session.checkpoint = {**checkpoint, "answered": True, "is_correct": event.is_correct}
     session.state = "feedback"
     session.turns = session.turns + [{"role": "system", "kind": "checkpoint", "is_correct": event.is_correct,
+        "independent": event.assisted_at_submission is False,
         "text": "Checkpoint answered correctly." if event.is_correct else "Checkpoint answered; the answer was not correct."}]
     session.updated_at = timezone.now()
     session.save(update_fields=["checkpoint", "state", "turns", "updated_at"])
@@ -465,6 +587,7 @@ class TeachingSessionView(AccountAPIView):
         recheck_sources(request.user, session)
         sync_job(request.user, session)
         sync_checkpoint(session)
+        sync_detour(session)
         return Response({"session": response_data(session)})
 
     @transaction.atomic
@@ -499,10 +622,16 @@ class TeachingActionView(AccountAPIView):
         session = authorized_session(request.user, course_id, session_id)
         sync_job(request.user, session)
         sync_checkpoint(session)
+        sync_detour(session)
         action = data["action"]
         if action in ("checkpoint", "complete") and set(data) != {"action"}:
             raise ValidationError({"action": ["This action takes no other fields."]})
+        if (action == "detour") != ("decision" in data) or (action == "detour" and set(data) != {"action", "decision"}):
+            raise ValidationError({"decision": ["A detour takes only a decision; other actions take none."]})
         check_transition(session, action)
+        if action == "detour":
+            act_detour(request.user, session, data["decision"])
+            return Response({"session": response_data(session)})
         if action == "checkpoint":
             open_checkpoint(request.user, session)
             return Response({"session": response_data(session)})
@@ -601,6 +730,12 @@ class TeachingActionView(AccountAPIView):
             question = ("Choose the next grounded teaching action and suitable strategy for the released objective and learner context. "
                         "Use any suitable teaching strategy; do not follow a fixed sequence. Ask one informal question.")
             checked = next((turn for turn in reversed(session.turns) if turn.get("role") != "student"), {})
+            if checked.get("kind") == "detour_return":
+                result = {"confirmed": "showed a gap", "cleared": "showed no gap",
+                          "inconclusive": "was inconclusive"}.get(checked.get("outcome"), "was left before a result")
+                question = (f"The learner just came back from a short prerequisite check of {checked.get('prerequisite', '')}, "
+                            f"which {result}. Resume the same teaching step, briefly linking that prerequisite to the objective. "
+                            "Do not reveal or discuss any scored item. " + question)
             if checked.get("kind") == "checkpoint":
                 outcome = "correctly" if checked.get("is_correct") else "incorrectly"
                 question = (f"The learner just answered a formal checkpoint question on this objective {outcome}. "

@@ -5,12 +5,12 @@ import { ArrowRight, BookOpen, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "@/services/api-client";
-import type { ComposableTeachingCanvas, ConceptState, Item, LabId, TeachingActionName, TeachingCanvas, TeachingNextAction, TeachingSession, TeachingStrategy, TutorDetail, TutorStyle } from "@/services/api-types";
+import type { ComposableTeachingCanvas, ConceptState, Item, LabId, TeachingActionName, TeachingCanvas, TeachingDetourDecision, TeachingNextAction, TeachingSession, TeachingStrategy, TutorDetail, TutorStyle } from "@/services/api-types";
 import { updateTeachingCanvas } from "@/services/teaching-canvas";
 import { SECTION_TITLES } from "./explanation-sections";
 import { LabPanel } from "./lab-frame";
 import { PracticeCard } from "./practice-card";
-import { STATE_LABELS, shownSegment, timelineEntries } from "./teaching-timeline";
+import { STATE_LABELS, shownSegment, statusText, timelineEntries } from "./teaching-timeline";
 import { TeachingPrimitives } from "./teaching-primitives";
 import { useLearningSession } from "./session";
 import styles from "./learning-page.module.css";
@@ -47,9 +47,13 @@ function stepFlow(canvas: TeachingCanvas, focus: number, onFocus: (index: number
 }
 
 /** Live, learner-owned teaching state; the existing Chat and formal check remain independent. */
-export function LiveTeacher({ courseId, concept, disabled, style, detail, explanationLanguage, onCheck, onAnswered }: {
+export function LiveTeacher({ courseId, concept, disabled, style, detail, explanationLanguage, onCheck, onAnswered, onDetour, refresh = 0 }: {
   courseId: string; concept: ConceptState; disabled?: boolean; style: TutorStyle; detail: TutorDetail;
   explanationLanguage?: "ar" | "en"; onCheck: () => void; onAnswered?: () => void;
+  /** Phase 6: the learner started or left a prerequisite check from the session; the page shows or hides it. */
+  onDetour?: () => void;
+  /** Bumped by the page when learning evidence changed (a check closed, for example); the session is read again. */
+  refresh?: number;
 }) {
   const { t, text, language } = useLearningSession();
   const [session, setSession] = useState<TeachingSession | null>(null);
@@ -69,7 +73,7 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
     api.teachingSession(courseId, objectiveId).then(result => { if (active) { setSession(result.session); setLoading(false); } })
       .catch(() => { if (active) { setError(language === "ar" ? "التدريس غير متاح. يمكنك استخدام المحادثة واختبار الفهم." : "Teaching is unavailable. You can still use the Chat tab and formal check."); setLoading(false); } });
     return () => { active = false; };
-  }, [courseId, objectiveId, language]);
+  }, [courseId, objectiveId, language, refresh]);
 
   // After 20 seconds of waiting, say why: the AI service is usually busy, and the job is retried on its own.
   const waitKey = session?.waiting ? `${session.id}:${session.updated_at}` : null;
@@ -119,6 +123,18 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
     }
   }
 
+  async function detour(decision: TeachingDetourDecision) {
+    if (!session || busy || disabled) return;
+    setBusy(true); setError("");
+    try {
+      const result = await api.teachingAction(courseId, session.id, { action: "detour", decision });
+      setSession(result.session);
+      if (decision !== "decline") onDetour?.();
+    } catch {
+      setError(t("That choice could not be saved. Try again.", "تعذر حفظ هذا الاختيار. حاول مجدداً."));
+    } finally { setBusy(false); }
+  }
+
   async function interact(componentId: string, value: number) {
     if (!session || busy || disabled) return;
     const key = `${session.id}:${componentId}`;
@@ -160,6 +176,9 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
   const locked = busy || !!disabled || waiting;
   const state = session?.state ?? (teacherTurns.length ? "explaining" : "initializing");
   const assessing = state === "assessing";
+  const remediating = state === "remediating";
+  const offer = session?.detour?.status === "offered" ? session.detour : null;
+  const activeDetour = session?.detour?.status === "active" ? session.detour : null;
   const mode = waiting ? "ask" : inputMode;
   const checkpoint = session?.checkpoint ?? null;
   // A checkpoint answered in this view stays on screen with its result until the learner moves on.
@@ -215,7 +234,20 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
           {t(`Reviewing segment ${shown.index + 1} of ${timeline.length}. The canvas and the open question belong to the latest segment.`, `تراجع الجزء ${shown.index + 1} من ${timeline.length}. مساحة التدريس والسؤال المفتوح يخصّان أحدث جزء.`)}
           <Button size="sm" variant="outline" onClick={() => setView(null)}>{t("Back to the latest segment", "العودة إلى أحدث جزء")}</Button>
         </p>}
-        {canvas && !revisiting && stepFlow(canvas, session.focus_index, index => { void act("focus", undefined, index); }, locked || assessing, t)}
+        {activeDetour && <section className={`${styles.checkpoint} space-y-3`} aria-label={t("Prerequisite check", "فحص المتطلب السابق")} data-testid="detour-active">
+          <h3 className="font-semibold">{t("Checking a prerequisite", "فحص متطلب سابق")}: <bdi>{text(activeDetour.prerequisite.label)}</bdi></h3>
+          <p role="status" className="text-sm text-muted-foreground">{t("The teacher is waiting here. Answer the questions of the prerequisite check above; when it ends, you continue from this same step.", "المدرّس ينتظرك هنا. أجب عن أسئلة فحص المتطلب السابق في الأعلى، وعندما ينتهي تتابع من الخطوة نفسها.")}</p>
+          <Button size="sm" variant="outline" disabled={busy || !!disabled} onClick={() => void detour("return")}>{t("Back to the lesson now", "العودة إلى الدرس الآن")}</Button>
+        </section>}
+        {offer && !revisiting && <section className={`${styles.checkpoint} space-y-3`} aria-label={t("Suggested prerequisite check", "فحص مقترح لمتطلب سابق")} data-testid="detour-offer">
+          <h3 className="font-semibold">{t("A short check may help", "قد يساعدك فحص قصير")}</h3>
+          <p className="text-sm">{t(`You missed ${offer.wrong_answers} graded questions in this session. This idea builds on `, `لم تُصب في ${offer.wrong_answers} من أسئلة التحقق في هذه الجلسة. تعتمد هذه الفكرة على `)}<bdi className="font-semibold">{text(offer.prerequisite.label)}</bdi>{t(". A short check of it can show whether a gap is in the way. Your lesson stays here, and you can come back at any time.", ". يمكن لفحص قصير أن يبيّن إن كانت هناك فجوة تعيقك. يبقى درسك هنا، ويمكنك العودة في أي وقت.")}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={locked} onClick={() => void detour("accept")}>{t("Check the prerequisite", "افحص المتطلب السابق")}</Button>
+            <Button size="sm" variant="outline" disabled={locked} onClick={() => void detour("decline")}>{t("Keep learning here", "تابع التعلّم هنا")}</Button>
+          </div>
+        </section>}
+        {canvas && !revisiting && stepFlow(canvas, session.focus_index, index => { void act("focus", undefined, index); }, locked || assessing || remediating, t)}
         {shownTurn && <div className={`${styles.teacherExplanation} space-y-2`} data-testid="teacher-segment"><h3 className="sr-only">{t("Teacher", "المدرّس")}</h3>
           {shownTurn.strategy && <p className="text-xs text-muted-foreground">
             {t("Approach", "الأسلوب")}: {t(...STRATEGY_LABELS[shownTurn.strategy])}
@@ -224,9 +256,9 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
           <p className="whitespace-pre-line text-sm leading-relaxed">{shownTurn.text}</p>
           {!!shownTurn.citations?.length && <p className="text-xs text-muted-foreground">{t("Course sources", "مصادر المقرر")}: {shownTurn.citations.join(", ")}</p>}</div>}
         {session.pending_question && !revisiting && <p className={styles.teachingQuestion}>{t("Open teaching question", "سؤال التدريس المفتوح")}: {session.pending_question}</p>}
-        {displayedComposableCanvas && !revisiting && <TeachingPrimitives canvas={displayedComposableCanvas} disabled={locked || assessing}
+        {displayedComposableCanvas && !revisiting && <TeachingPrimitives canvas={displayedComposableCanvas} disabled={locked || assessing || remediating}
           onSlider={previewInteraction} onCommit={(id, value) => void interact(id, value)} revealed={revealStep} />}
-        {displayedComposableCanvas && !revisiting && lastStep > 0 && <div className={styles.revealBar} data-testid="board-reveal">
+        {displayedComposableCanvas && !revisiting && !remediating && lastStep > 0 && <div className={styles.revealBar} data-testid="board-reveal">
           <span role="status">{t("Board step", "خطوة السبورة")} {revealStep + 1} / {lastStep + 1}</span>
           {revealStep < lastStep && <>
             <Button size="sm" variant="outline" disabled={locked || assessing} onClick={() => void act("reveal")}>{t("Reveal next step", "اكشف الخطوة التالية")}</Button>
@@ -234,7 +266,7 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
           </>}
           {revealStep > 0 && revealStep >= lastStep && <Button size="sm" variant="ghost" disabled={locked || assessing} onClick={() => void act("reveal", undefined, 0)}>{t("Replay from the first step", "أعد العرض من الخطوة الأولى")}</Button>}
         </div>}
-        {labs.length > 0 && !revisiting && !assessing && <div className="space-y-3" data-testid="teaching-labs">
+        {labs.length > 0 && !revisiting && !assessing && !remediating && <div className="space-y-3" data-testid="teaching-labs">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold">{t("Labs from your instructor", "مختبرات من مدرّس المقرر")}</span>
             {labs.map(id => <Button key={id} size="sm" variant={openLab === id ? "default" : "outline"} aria-pressed={openLab === id}
@@ -251,7 +283,7 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
           <summary className="cursor-pointer font-semibold">{t("Teaching conversation", "محادثة التدريس")} · {session.turns.length}</summary>
           <ol className="mt-3 space-y-3">{session.turns.map((turn, index) => <li key={`${index}:${turn.kind}`} className="border-t pt-2">
             <strong>{turn.role === "student" ? t("You", "أنت") : turn.role === "teacher" ? t("Teacher", "المدرّس") : t("Status", "الحالة")}</strong>
-            <p className="mt-1 whitespace-pre-line text-muted-foreground">{turn.text}</p>
+            <p className="mt-1 whitespace-pre-line text-muted-foreground">{turn.role === "system" && statusText(turn) ? t(...statusText(turn)!) : turn.text}</p>
           </li>)}</ol>
         </details>}
         {!session.waiting && teacherTurns.length === 0 && <div className="space-y-3 rounded-xl border bg-card p-4">
@@ -273,7 +305,7 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
               : <Button variant="outline" size="sm" disabled={locked} onClick={() => void act("return")}>{t("Leave the question", "غادر السؤال")}</Button>}
           </div>
         </section>}
-        {teacherTurns.length > 0 && !revisiting && !assessing && !checkpoint && <>
+        {teacherTurns.length > 0 && !revisiting && !assessing && !remediating && !checkpoint && <>
           {state === "completed" && <p role="status" className="text-sm text-muted-foreground">{t("You finished this teaching session. You can continue or ask a question at any time.", "أنهيت جلسة التدريس هذه. يمكنك المتابعة أو طرح سؤال في أي وقت.")}</p>}
           <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={locked} onClick={() => void act("continue")}>{t("Next teaching segment", "جزء التدريس التالي")}<ArrowRight aria-hidden="true" /></Button>

@@ -121,6 +121,25 @@ def own_episode(learner, course_id, episode_id):
     return episode
 
 
+def open_episode(learner, course, course_id, target_objective_id, prerequisite_objective_id, trigger, parent, depth):
+    """Resume the learner's open check of this prerequisite for this target, or start one. Returns (episode, created)."""
+    existing = DiagnosisEpisode.objects.filter(
+        learner=learner, target_objective_id=target_objective_id, prerequisite_objective_id=prerequisite_objective_id,
+    ).exclude(stage=policy.CLOSED).first()
+    if existing and current_course(existing) is not None:
+        return existing, False
+    try:
+        with transaction.atomic():
+            episode = DiagnosisEpisode.objects.create(
+                learner=learner, course_id=course_id, release_id=course.release_id,
+                target_objective_id=target_objective_id, prerequisite_objective_id=prerequisite_objective_id,
+                parent=parent, depth=depth, trigger=trigger, policy_version=policy.POLICY.version,
+            )
+    except IntegrityError:
+        raise ContentConflict("A check for this prerequisite is already in progress.") from None
+    return episode, True
+
+
 class DiagnosisView(AccountAPIView):
     """GET: the learner's episodes for one original target. POST: start (or resume) a check."""
 
@@ -155,23 +174,10 @@ class DiagnosisView(AccountAPIView):
             error = policy.nesting_error(parent.depth, parent.stage == policy.CLOSED, prerequisite, direct, {target, parent_concept})
             if error or parent.target_objective_id != data["target_objective_id"] or parent.release_id != course.release_id:
                 raise ValidationError({"parent_id": [error or "The parent check belongs to another concept or release."]})
-        existing = DiagnosisEpisode.objects.filter(
-            learner=learner, target_objective_id=data["target_objective_id"],
-            prerequisite_objective_id=data["prerequisite_objective_id"],
-        ).exclude(stage=policy.CLOSED).first()
-        if existing and current_course(existing) is not None:
-            return Response(serialize(existing, course))
-        depth = parent.depth + 1 if parent else walk[prerequisite]
-        try:
-            with transaction.atomic():
-                episode = DiagnosisEpisode.objects.create(
-                    learner=learner, course_id=course_id, release_id=course.release_id,
-                    target_objective_id=data["target_objective_id"], prerequisite_objective_id=data["prerequisite_objective_id"],
-                    parent=parent, depth=depth, trigger=data["trigger"], policy_version=policy.POLICY.version,
-                )
-        except IntegrityError:
-            raise ContentConflict("A check for this prerequisite is already in progress.") from None
-        return Response(serialize(episode, course), status=201)
+        episode, created = open_episode(learner, course, course_id, data["target_objective_id"],
+                                        data["prerequisite_objective_id"], data["trigger"], parent,
+                                        parent.depth + 1 if parent else walk[prerequisite])
+        return Response(serialize(episode, course), status=201 if created else 200)
 
 
 class DiagnosisActionView(AccountAPIView):

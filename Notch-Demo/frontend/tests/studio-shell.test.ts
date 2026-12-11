@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_LAYOUT, FOCUS_CLOSED, layoutKey, openPanels, parseLayout, togglePanel } from "../features/student/portal/learning/studio-layout";
-import { STATE_LABELS, revealedPrimitives, shownSegment, timelineEntries } from "../features/student/portal/learning/teaching-timeline";
+import { STATE_LABELS, revealedPrimitives, statusText, shownSegment, timelineEntries } from "../features/student/portal/learning/teaching-timeline";
 import type { TeachingSession } from "../services/api-types";
 
 test("a saved layout is read per learner and anything malformed falls back to both panels open", () => {
@@ -82,4 +82,16 @@ test("a board reveals its components in order and a board without reveal order s
   assert.deepEqual(revealedPrimitives(canvas, 0).map(entry => entry.part.id), ["a"]);
   assert.deepEqual(revealedPrimitives(canvas, 1).map(entry => [entry.part.id, entry.index]), [["a", 0], ["c", 2]]);
   assert.deepEqual(revealedPrimitives(canvas, Number.POSITIVE_INFINITY).map(entry => entry.part.id), ["a", "b", "c"]);
+});
+
+test("status turns read in the learner's language; unknown kinds keep the server text", () => {
+  const turn = (kind: string, extra: Record<string, unknown> = {}) => ({ role: "system", kind, text: "server text", ...extra }) as TeachingSession["turns"][number];
+  assert.deepEqual(statusText(turn("detour_return")), ["You came back from the prerequisite check.", "عدت من فحص المتطلب السابق."]);
+  assert.equal(statusText(turn("checkpoint", { is_correct: true }))?.[0], "Checkpoint answered correctly.");
+  assert.equal(statusText(turn("checkpoint", { is_correct: false }))?.[1], "أُجيب عن سؤال التحقق، والإجابة غير صحيحة.");
+  assert.equal(statusText(turn("something_new")), null);
+  for (const kind of ["interrupted", "detour_start", "detour_declined", "detour_return"]) {
+    const [en, ar] = statusText(turn(kind))!;
+    assert.ok(en.length > 0 && /[؀-ۿ]/.test(ar), kind);
+  }
 });
