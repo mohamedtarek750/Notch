@@ -289,4 +289,5 @@
 .timeline button > span:first-child { font-weight: 700; }
 .timeline button[aria-current=step] { border-color: var(--notch-primary); background: var(--notch-accent-soft); color: var(--notch-accent-text); }
 .revisiting { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 8px 12px; border-inline-start: 2px solid var(--notch-primary); color: var(--notch-muted); font-size: 13px; }
+.checkpoint { padding: 14px 16px; border: 1px solid var(--notch-line); border-inline-start: 3px solid var(--notch-primary); border-radius: 12px; background: var(--notch-surface); }
 @media (prefers-reduced-motion: reduce) { .timeline button { transition: none; } }

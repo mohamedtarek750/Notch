@@ -241,6 +241,10 @@ class TeachingSession(models.Model):
     pending_question = models.CharField(max_length=500, default="", blank=True)
     pending_job_id = models.UUIDField(null=True, blank=True)
     pending_action = models.CharField(max_length=16, default="", blank=True)
+    # Phase 3: where the lesson is (see teaching.STATES) and the open graded checkpoint, if any. The checkpoint is
+    # an ordinary practice delivery from the approved bank; its answer goes through the attempt service.
+    state = models.CharField(max_length=24, default="initializing")
+    checkpoint = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
 

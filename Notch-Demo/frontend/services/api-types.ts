@@ -170,7 +170,14 @@ export type TeachingSession = {
   presentation_locale?: "ar" | "en"; presentation_detail?: TutorDetail; pending_question?: string;
   next_action?: TeachingNextAction | null;
   waiting: boolean; updated_at: string; check_recommended: boolean;
+  /** Phase 3: where the lesson is; the server decides it and which actions it accepts. */
+  state?: TeachingState;
+  /** An open or just-answered graded checkpoint: an approved bank item, answered through /attempts. */
+  checkpoint?: TeachingCheckpoint | null;
 };
+export type TeachingState = "initializing" | "explaining" | "demonstrating" | "exploring" | "awaiting_response" | "feedback" | "assessing" | "remediating" | "completed";
+export type TeachingCheckpoint = { delivery_id: string; answered: boolean; is_correct?: boolean | null; item?: Item; unavailable?: boolean };
+export type TeachingActionName = "ask" | "respond" | "continue" | "focus" | "return" | "interact" | "checkpoint" | "complete";
 export type JobStatus = "queued" | "processing" | "completed" | "failed" | "cancelled";
 export type Job = { id: string; kind: string; status: JobStatus; result?: Record<string, unknown> | null; error_code?: string | null; created_at?: string; completed_at?: string | null };
 export type BankSettings = {

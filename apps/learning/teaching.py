@@ -12,24 +12,29 @@ from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import serializers
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.response import Response
 
 from apps.accounts.api import AccountAPIView
-from apps.accounts.permissions import IsCourseStudent
+from apps.accounts.permissions import IsCourseStudent, require_active_consent
 from apps.core.middleware import tenant_context
 from apps.jobs.models import EngineJob
-from apps.jobs.service import ResultInvalid, enqueue, job_result
+from apps.jobs.service import JobConflict, ResultInvalid, cancel, enqueue, job_result
 from apps.learning.api import (
     check_tutor_access,
     check_tutor_result,
+    deliver_practice,
+    exam_item,
+    item_digest,
     official_target,
     official_tutor_payload,
+    own_learner,
     parse,
 )
 from apps.learning.learning_page import ClosedRequest, active_learner, load_course
-from apps.learning.models import TeachingSession
+from apps.learning.models import Delivery, InteractionEvent, TeachingSession
 from apps.learning.teaching_canvas import apply_canvas_interaction, validated_canvas
+from apps.reference.records import RecordRepository
 
 MAX_NODES = 8
 CONTEXT_TURNS = 6
@@ -37,6 +42,52 @@ SECTION_KINDS = frozenset({"key_idea", "step", "example", "common_mistake", "sum
 STYLES = ("default", "analogy", "step_by_step", "worked_example", "real_world", "summary", "inquiry")
 STRATEGIES = frozenset({"direct", "step_by_step", "worked_example", "inquiry", "predict_explain", "experiment", "socratic"})
 NEXT_ACTIONS = frozenset({"explain", "ask", "investigate", "reflect"})
+
+# Phase 3: the session's place in the lesson. The model proposes a strategy and next action; the server
+# decides the state and which learner actions it accepts. `remediating` is reserved for the diagnosis detour.
+STATES = ("initializing", "explaining", "demonstrating", "exploring", "awaiting_response", "feedback",
+          "assessing", "remediating", "completed")
+TEACHING_STATES = frozenset({"explaining", "demonstrating", "exploring", "awaiting_response", "feedback"})
+TEACHING_ACTIONS = frozenset({"ask", "respond", "continue", "focus", "return", "interact", "checkpoint", "complete"})
+TRANSITIONS = {
+    "initializing": frozenset({"continue"}),
+    **{state: TEACHING_ACTIONS for state in TEACHING_STATES},
+    # While a graded question is open the teacher is not consulted; the learner answers it or leaves it.
+    "assessing": frozenset({"checkpoint", "return"}),
+    "remediating": frozenset(),
+    "completed": frozenset({"ask", "continue", "return", "checkpoint"}),
+}
+
+
+class TransitionConflict(APIException):
+    status_code = 409
+    default_code = "invalid_transition"
+    default_detail = "This teaching action is not available now."
+
+
+def check_transition(session, action):
+    """Raise 409 unless `action` is allowed now. A segment being prepared accepts only an interrupting question."""
+    if session.pending_job_id:
+        if action == "ask" and session.state not in ("assessing", "remediating"):
+            return
+        raise TransitionConflict("Wait for the current teaching segment.")
+    if action not in TRANSITIONS.get(session.state, frozenset()):
+        raise TransitionConflict(f"{action} is not available while the session is {session.state}.")
+
+
+def segment_state(action, teaching, canvas):
+    """The state a completed teacher segment puts the session in."""
+    if action == "respond":
+        return "feedback"
+    if teaching:
+        if teaching["informal_question"].strip() and teaching["next_action"] in ("ask", "reflect"):
+            return "awaiting_response"
+        if teaching["strategy"] == "worked_example":
+            return "demonstrating"
+        if (teaching["strategy"] in ("experiment", "predict_explain") or teaching["next_action"] == "investigate"
+                or (isinstance(canvas, dict) and canvas.get("kind") == "composable")):
+            return "exploring"
+    return "explaining"
 
 
 def recent_context(session):
@@ -90,7 +141,7 @@ class TeachingQuery(ClosedRequest):
 
 
 class TeachingAction(ClosedRequest):
-    action = serializers.ChoiceField(choices=("ask", "respond", "continue", "focus", "return", "interact"))
+    action = serializers.ChoiceField(choices=("ask", "respond", "continue", "focus", "return", "interact", "checkpoint", "complete"))
     text = serializers.CharField(max_length=1000, required=False, allow_blank=False)
     index = serializers.IntegerField(min_value=0, max_value=MAX_NODES - 1, required=False)
     component_id = serializers.CharField(max_length=160, required=False)
@@ -134,7 +185,58 @@ def response_data(session):
             "pending_question": session.pending_question,
             "next_action": last_teacher.get("next_action"),
             "waiting": session.pending_job_id is not None,
-            "updated_at": session.updated_at, "check_recommended": any(turn.get("role") == "teacher" for turn in session.turns)}
+            "updated_at": session.updated_at, "check_recommended": any(turn.get("role") == "teacher" for turn in session.turns),
+            "state": session.state, "checkpoint": checkpoint_data(session)}
+
+
+def checkpoint_data(session):
+    """The open graded checkpoint: the issued bank item while unanswered (no key), the outcome once answered."""
+    checkpoint = session.checkpoint or {}
+    if not checkpoint.get("delivery_id"):
+        return None
+    data = {"delivery_id": checkpoint["delivery_id"], "answered": bool(checkpoint.get("answered"))}
+    if data["answered"]:
+        data["is_correct"] = checkpoint.get("is_correct")
+        return data
+    delivery = Delivery.objects.filter(pk=checkpoint["delivery_id"], learner=session.learner).first()
+    with tenant_context():
+        item = RecordRepository().get_item(session.course_id, delivery.item_id) if delivery else None
+    if not delivery or not item or item_digest(item) != delivery.item_digest:
+        data["unavailable"] = True
+        return data
+    data["item"] = {**exam_item(item, delivery), "hints_available": len(item.data.hints)}
+    return data
+
+
+def sync_checkpoint(session):
+    """Once the checkpoint was answered through the attempt service, record the outcome and give feedback."""
+    checkpoint = session.checkpoint or {}
+    if session.state != "assessing" or not checkpoint.get("delivery_id") or checkpoint.get("answered"):
+        return
+    event = InteractionEvent.objects.filter(delivery_id=checkpoint["delivery_id"], event_type="answer_submitted").first()
+    if not event:
+        return
+    session.checkpoint = {**checkpoint, "answered": True, "is_correct": event.is_correct}
+    session.state = "feedback"
+    session.turns = session.turns + [{"role": "system", "kind": "checkpoint", "is_correct": event.is_correct,
+        "text": "Checkpoint answered correctly." if event.is_correct else "Checkpoint answered; the answer was not correct."}]
+    session.updated_at = timezone.now()
+    session.save(update_fields=["checkpoint", "state", "turns", "updated_at"])
+
+
+def open_checkpoint(user, session):
+    """Issue one approved bank item for this objective as an ordinary practice delivery. Repeating the request
+    while it is open returns the same item, so no second delivery and no second attempt can be created."""
+    if session.state == "assessing" and (session.checkpoint or {}).get("delivery_id"):
+        return
+    require_active_consent(user, session.course_id)
+    learner = own_learner(user, session.course_id)
+    with tenant_context():
+        _, delivery = deliver_practice(learner, session.course_id, RecordRepository(), session.objective_id)
+    session.checkpoint = {"delivery_id": str(delivery.pk), "answered": False}
+    session.state = "assessing"
+    session.updated_at = timezone.now()
+    session.save(update_fields=["checkpoint", "state", "updated_at"])
 
 
 def sync_job(user, session):
@@ -179,6 +281,7 @@ def sync_job(user, session):
                     text = f'{text}\n\n{teaching["informal_question"].strip()}'[:4500]
                 if session.pending_action != "ask":
                     session.pending_question = teaching["informal_question"].strip()[:500]
+            session.state = segment_state(session.pending_action, teaching, canvas)
             session.turns = (session.turns + [{"role": "teacher", "kind": session.pending_action,
                 "job_id": str(job.pk),
                 "text": text,
@@ -195,7 +298,7 @@ def sync_job(user, session):
     session.pending_job_id = None
     session.pending_action = ""
     session.updated_at = timezone.now()
-    session.save(update_fields=["plan", "turns", "canvas", "focus_index", "strategy",
+    session.save(update_fields=["plan", "turns", "canvas", "focus_index", "strategy", "state",
                                 "pending_question", "pending_job_id", "pending_action", "updated_at"])
 
 
@@ -237,9 +340,13 @@ def issue(user, session, question, action, *, locale=None, style=None, detail=No
     session.presentation_detail = detail
     session.pending_job_id = job.pk
     session.pending_action = action
+    # A new segment closes a finished or abandoned checkpoint (its outcome stays in the turns) and reopens the lesson.
+    session.checkpoint = {}
+    if getattr(session, "state", "explaining") in ("assessing", "completed"):
+        session.state = "explaining"
     session.updated_at = timezone.now()
     session.save(update_fields=["presentation_locale", "presentation_style", "presentation_detail",
-                                "pending_job_id", "pending_action", "updated_at"])
+                                "pending_job_id", "pending_action", "checkpoint", "state", "updated_at"])
 
 
 def authorized_session(user, course_id, session_id):
@@ -319,6 +426,7 @@ class TeachingSessionView(AccountAPIView):
             return Response({"session": None})
         recheck_sources(request.user, session)
         sync_job(request.user, session)
+        sync_checkpoint(session)
         return Response({"session": response_data(session)})
 
     @transaction.atomic
@@ -352,12 +460,22 @@ class TeachingActionView(AccountAPIView):
         data = parse(TeachingAction, request.data)
         session = authorized_session(request.user, course_id, session_id)
         sync_job(request.user, session)
+        sync_checkpoint(session)
         action = data["action"]
+        if action in ("checkpoint", "complete") and set(data) != {"action"}:
+            raise ValidationError({"action": ["This action takes no other fields."]})
+        check_transition(session, action)
+        if action == "checkpoint":
+            open_checkpoint(request.user, session)
+            return Response({"session": response_data(session)})
+        if action == "complete":
+            session.state = "completed"
+            session.updated_at = timezone.now()
+            session.save(update_fields=["state", "updated_at"])
+            return Response({"session": response_data(session)})
         if action == "interact":
             if set(data) != {"action", "component_id", "value"}:
                 raise ValidationError({"action": ["A slider interaction needs a component and value only."]})
-            if session.pending_job_id:
-                raise ValidationError({"action": ["Wait for the current teaching segment."]})
             slider = next((part for part in session.canvas.get("primitives", [])
                            if part.get("id") == data["component_id"] and part.get("kind") == "slider"), None)
             if slider is None:
@@ -384,8 +502,6 @@ class TeachingActionView(AccountAPIView):
             session.updated_at = timezone.now()
             session.save(update_fields=["focus_index", "canvas", "updated_at"])
             return Response({"session": response_data(session)})
-        if session.pending_job_id:
-            raise ValidationError({"action": ["Wait for the current teaching segment."]})
         text = data.get("text")
         if action in ("ask", "respond") and not text:
             raise ValidationError({"text": ["Enter a response or question."]})
@@ -395,6 +511,18 @@ class TeachingActionView(AccountAPIView):
             raise ValidationError({"index": ["Only a focus action accepts an index."]})
         if "component_id" in data or "value" in data:
             raise ValidationError({"action": ["Only a canvas interaction accepts component data."]})
+        if session.pending_job_id:
+            # Interrupt: the segment being prepared is dropped (cancelled if the engine has not finished it) and
+            # the question is answered instead. check_transition allows this for `ask` only.
+            try:
+                cancel(session.pending_job_id)
+            except (JobConflict, EngineJob.DoesNotExist):
+                pass
+            session.pending_job_id = None
+            session.pending_action = ""
+            session.turns = session.turns + [{"role": "system", "kind": "interrupted",
+                "text": "The learner interrupted the segment being prepared."}]
+            session.save(update_fields=["pending_job_id", "pending_action", "turns"])
         if text:
             student_turn = {"role": "student", "kind": action, "text": text}
             if action == "respond" and session.pending_question:
@@ -423,6 +551,12 @@ class TeachingActionView(AccountAPIView):
         else:
             question = ("Choose the next grounded teaching action and suitable strategy for the released objective and learner context. "
                         "Use any suitable teaching strategy; do not follow a fixed sequence. Ask one informal question.")
+            checked = next((turn for turn in reversed(session.turns) if turn.get("role") != "student"), {})
+            if checked.get("kind") == "checkpoint":
+                outcome = "correctly" if checked.get("is_correct") else "incorrectly"
+                question = (f"The learner just answered a formal checkpoint question on this objective {outcome}. "
+                            "Consolidate if correct; otherwise revisit the idea another way. Do not reveal or discuss the scored item. "
+                            + question)
         if len(question) > 2000:
             raise ValidationError({"text": ["The response is too long."]})
         issue(request.user, session, question, action, style=session.presentation_style)
