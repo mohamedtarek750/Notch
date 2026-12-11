@@ -8,6 +8,7 @@ import { api } from "@/services/api-client";
 import type { ComposableTeachingCanvas, ConceptState, TeachingCanvas, TeachingNextAction, TeachingSession, TeachingStrategy, TutorDetail, TutorStyle } from "@/services/api-types";
 import { updateTeachingCanvas } from "@/services/teaching-canvas";
 import { SECTION_TITLES } from "./explanation-sections";
+import { shownSegment, timelineEntries } from "./teaching-timeline";
 import { TeachingPrimitives } from "./teaching-primitives";
 import { useLearningSession } from "./session";
 import styles from "./learning-page.module.css";
@@ -56,6 +57,8 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
   const [draft, setDraft] = useState("");
   const [inputMode, setInputMode] = useState<"ask" | "respond">("respond");
   const [interactiveCanvas, setInteractiveCanvas] = useState<{ source: string; canvas: ComposableTeachingCanvas } | null>(null);
+  // A revisited timeline segment, tied to the session version it was chosen in (see shownSegment).
+  const [view, setView] = useState<{ at: string; index: number } | null>(null);
   const committedValues = useRef(new Map<string, number>());
   const objectiveId = concept.objective_id;
 
@@ -141,7 +144,9 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
   const displayedComposableCanvas = (interactiveCanvas?.source === session?.updated_at ? interactiveCanvas?.canvas : null) ??
     (session?.canvas?.kind === "composable" && session.canvas.version === 2 ? session.canvas : null);
   const teacherTurns = session?.turns.filter(turn => turn.role === "teacher") ?? [];
-  const lastTurn = teacherTurns.at(-1);
+  const timeline = timelineEntries(session?.turns ?? []);
+  const { entry: shown, revisiting } = shownSegment(timeline, view, session?.updated_at);
+  const shownTurn = shown?.turn;
   const interrupted = session?.turns.at(-1)?.kind === "ask";
   return <Card as="section" aria-label={t("Interactive teacher", "المدرّس التفاعلي")} className={`${styles.teacher} overflow-hidden p-0`}>
     <div className="border-b border-violet-500/20 px-5 py-5 sm:px-7">
@@ -159,16 +164,30 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
         <p className="sr-only">{t("Current objective", "الهدف الحالي")}: <strong className="text-foreground">{text(concept.label)}</strong></p>
         {session.waiting && <p role="status" className="rounded-xl border border-violet-500/30 bg-violet-500/10 p-3 text-sm">{t("The teacher is preparing a grounded segment…", "المدرّس يحضّر جزءاً يستند إلى المقرر…")}
           {slow && <span className="mt-2 block text-muted-foreground">{t("This is taking longer than usual because the AI service is busy. NOTCH keeps trying for up to three minutes; your session is saved, so you can leave and come back.", "يستغرق هذا وقتاً أطول من المعتاد لأن خدمة الذكاء الاصطناعي مشغولة. تواصل نوتش المحاولة لمدة تصل إلى ثلاث دقائق، وجلستك محفوظة فيمكنك المغادرة والعودة.")}</span>}</p>}
-        {canvas && stepFlow(canvas, session.focus_index, index => { void act("focus", undefined, index); }, busy || !!disabled, t)}
-        {lastTurn && <div className={`${styles.teacherExplanation} space-y-2`}><h3 className="sr-only">{t("Teacher", "المدرّس")}</h3>
-          {lastTurn.strategy && <p className="text-xs text-muted-foreground">
-            {t("Approach", "الأسلوب")}: {t(...STRATEGY_LABELS[lastTurn.strategy])}
-            {lastTurn.next_action && <> · {t("Next", "التالي")}: {t(...ACTION_LABELS[lastTurn.next_action])}</>}
+        {timeline.length > 1 && <nav className={styles.timeline} aria-label={t("Session timeline", "مسار الجلسة")} data-testid="session-timeline">
+          <h3>{t("Session timeline", "مسار الجلسة")}</h3>
+          <ol>{timeline.map(item => <li key={item.index}>
+            <button type="button" aria-current={shown?.index === item.index ? "step" : undefined}
+              onClick={() => setView(session && item.index !== timeline.length - 1 ? { at: session.updated_at, index: item.index } : null)}>
+              <span>{item.index + 1}</span>
+              <span>{t(...item.label)}{item.turn.strategy && <> · {t(...STRATEGY_LABELS[item.turn.strategy])}</>}</span>
+            </button>
+          </li>)}</ol>
+        </nav>}
+        {revisiting && shown && <p role="status" className={styles.revisiting}>
+          {t(`Reviewing segment ${shown.index + 1} of ${timeline.length}. The canvas and the open question belong to the latest segment.`, `تراجع الجزء ${shown.index + 1} من ${timeline.length}. مساحة التدريس والسؤال المفتوح يخصّان أحدث جزء.`)}
+          <Button size="sm" variant="outline" onClick={() => setView(null)}>{t("Back to the latest segment", "العودة إلى أحدث جزء")}</Button>
+        </p>}
+        {canvas && !revisiting && stepFlow(canvas, session.focus_index, index => { void act("focus", undefined, index); }, busy || !!disabled, t)}
+        {shownTurn && <div className={`${styles.teacherExplanation} space-y-2`} data-testid="teacher-segment"><h3 className="sr-only">{t("Teacher", "المدرّس")}</h3>
+          {shownTurn.strategy && <p className="text-xs text-muted-foreground">
+            {t("Approach", "الأسلوب")}: {t(...STRATEGY_LABELS[shownTurn.strategy])}
+            {shownTurn.next_action && <> · {t("Next", "التالي")}: {t(...ACTION_LABELS[shownTurn.next_action])}</>}
           </p>}
-          <p className="whitespace-pre-line text-sm leading-relaxed">{lastTurn.text}</p>
-          {!!lastTurn.citations?.length && <p className="text-xs text-muted-foreground">{t("Course sources", "مصادر المقرر")}: {lastTurn.citations.join(", ")}</p>}</div>}
-        {session.pending_question && <p className={styles.teachingQuestion}>{t("Open teaching question", "سؤال التدريس المفتوح")}: {session.pending_question}</p>}
-        {displayedComposableCanvas && <TeachingPrimitives canvas={displayedComposableCanvas} disabled={busy || !!disabled}
+          <p className="whitespace-pre-line text-sm leading-relaxed">{shownTurn.text}</p>
+          {!!shownTurn.citations?.length && <p className="text-xs text-muted-foreground">{t("Course sources", "مصادر المقرر")}: {shownTurn.citations.join(", ")}</p>}</div>}
+        {session.pending_question && !revisiting && <p className={styles.teachingQuestion}>{t("Open teaching question", "سؤال التدريس المفتوح")}: {session.pending_question}</p>}
+        {displayedComposableCanvas && !revisiting && <TeachingPrimitives canvas={displayedComposableCanvas} disabled={busy || !!disabled}
           onSlider={previewInteraction} onCommit={(id, value) => void interact(id, value)} />}
         {session.turns.length > 1 && <details className="rounded-xl border bg-card p-4 text-sm">
           <summary className="cursor-pointer font-semibold">{t("Teaching conversation", "محادثة التدريس")} · {session.turns.length}</summary>
@@ -181,7 +200,7 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
           <p role="alert" className="text-sm">{t("The teacher could not prepare this segment. Your session is saved, so you can try again.", "تعذّر على المدرّس تحضير هذا الجزء. جلستك محفوظة، ويمكنك المحاولة مرة أخرى.")}</p>
           <Button size="sm" disabled={busy || disabled} onClick={() => void act("continue")}>{t("Try again", "حاول مرة أخرى")}<ArrowRight aria-hidden="true" /></Button>
         </div>}
-        {teacherTurns.length > 0 && <>
+        {teacherTurns.length > 0 && !revisiting && <>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={busy || disabled} onClick={() => void act("continue")}>{t("Next teaching segment", "جزء التدريس التالي")}<ArrowRight aria-hidden="true" /></Button>
             <Button variant="outline" size="sm" disabled={busy || disabled} onClick={() => { setInputMode("ask"); }}>{t("Interrupt with a question", "قاطع بسؤال")}</Button>

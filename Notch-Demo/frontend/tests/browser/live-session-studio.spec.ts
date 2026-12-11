@@ -72,6 +72,8 @@ async function mockStudioApi(page: Page) {
         if (updated) saved = { ...saved, canvas: updated, updated_at: "2026-12-07T10:01:00Z" };
       } else if (body?.action === "ask") {
         saved = { ...saved, pending_question: String(body.text), turns: [...saved.turns, { role: "student", kind: "ask", text: String(body.text) }], updated_at: "2026-12-07T10:02:00Z" };
+      } else if (body?.action === "continue") {
+        saved = { ...saved, turns: [...saved.turns, { role: "teacher", kind: "continue", text: "Doubling the input doubles the output.", citations: ["e1"], strategy: "worked_example", next_action: "reflect", response_interpretation: "not_assessed" }], updated_at: "2026-12-07T10:04:00Z" };
       } else if (body?.action === "return") {
         saved = { ...saved, pending_question: undefined, turns: [...saved.turns, { role: "teacher", kind: "return", text: "Return to the objective." }], updated_at: "2026-12-07T10:03:00Z" };
       }
@@ -140,4 +142,69 @@ test("Session Studio keeps themes and panel navigation usable on a narrow screen
   await expect(shell.locator(":scope > div[data-panel]")).toHaveAttribute("data-panel", "learning");
   await expect(page.getByRole("region", { name: "Interactive teacher" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("Studio shell collapses each side panel per learner, keeps the tutor reachable in Focus Mode and revisits earlier segments", async ({ page }) => {
+  const seen = await mockStudioApi(page);
+  await page.goto("/student/courses/C1/lectures/L2");
+  const shell = page.getByTestId("learning-workspace");
+  const columns = shell.locator(":scope > div[data-panel]");
+  const roadmap = page.getByRole("navigation", { name: "Lecture roadmap" });
+  const support = page.getByRole("complementary", { name: "Learning support" });
+  await expect(roadmap.getByRole("heading", { name: "Lecture 2" })).toBeVisible();
+  await expect(support.getByRole("tab", { name: "Chat" })).toBeVisible();
+
+  // Each side panel collapses on its own, and the choice survives a reload for this learner.
+  await page.getByTestId("hide-roadmap").click();
+  await expect(columns).toHaveAttribute("data-roadmap", "collapsed");
+  await expect(roadmap.getByRole("heading", { name: "Lecture 2" })).toBeHidden();
+  await expect(support.getByRole("tab", { name: "Chat" })).toBeVisible();
+  await page.getByTestId("hide-support").click();
+  await expect(columns).toHaveAttribute("data-support", "collapsed");
+  await expect(support.getByRole("tab", { name: "Chat" })).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem("notch.studio.layout.v1:s"))).toBe(JSON.stringify({ roadmapCollapsed: true, supportCollapsed: true }));
+  await page.reload();
+  await expect(columns).toHaveAttribute("data-roadmap", "collapsed");
+  await expect(columns).toHaveAttribute("data-support", "collapsed");
+  await page.getByRole("button", { name: "Show roadmap" }).click();
+  await page.getByRole("button", { name: "Show chat and content" }).click();
+  await expect(roadmap.getByRole("heading", { name: "Lecture 2" })).toBeVisible();
+  await expect(support.getByRole("tab", { name: "Chat" })).toBeVisible();
+
+  // Focus Mode hides both panels without changing the saved layout; the tutor opens from the side.
+  const focus = page.getByTestId("focus-mode");
+  await focus.click();
+  await expect(focus).toHaveAttribute("aria-pressed", "true");
+  await expect(roadmap.getByRole("heading", { name: "Lecture 2" })).toBeHidden();
+  await expect(support.getByRole("tab", { name: "Chat" })).toBeHidden();
+  await page.getByRole("button", { name: "Show chat and content" }).click();
+  await expect(support.getByRole("tab", { name: "Chat" })).toBeVisible();
+  await expect(roadmap.getByRole("heading", { name: "Lecture 2" })).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem("notch.studio.layout.v1:s"))).toBe(JSON.stringify({ roadmapCollapsed: false, supportCollapsed: false }));
+  await page.keyboard.press("Escape");
+  await expect(focus).toHaveAttribute("aria-pressed", "false");
+  await expect(roadmap.getByRole("heading", { name: "Lecture 2" })).toBeVisible();
+
+  // The timeline lists teacher segments; an earlier one can be reread, then the latest returns.
+  const teacher = page.getByRole("region", { name: "Interactive teacher" });
+  await teacher.getByRole("button", { name: "Start teaching" }).click();
+  await expect(teacher.getByText("A function maps each input to an output.")).toBeVisible();
+  await expect(page.getByTestId("session-timeline")).toHaveCount(0);
+  await teacher.getByRole("button", { name: "Next teaching segment" }).click();
+  await expect(teacher.getByTestId("teacher-segment")).toContainText("Doubling the input doubles the output.");
+  const timeline = teacher.getByRole("navigation", { name: "Session timeline" });
+  await expect(timeline.getByRole("button")).toHaveCount(2);
+  await expect(timeline.getByRole("button", { name: "2 Next segment · Worked example" })).toHaveAttribute("aria-current", "step");
+  const actions = seen.filter(call => call.path.endsWith("/actions")).length;
+  await timeline.getByRole("button", { name: "1 Teaching segment · Interactive experiment" }).click();
+  await expect(teacher.getByTestId("teacher-segment")).toContainText("A function maps each input to an output.");
+  await expect(teacher.getByText("Reviewing segment 1 of 2.", { exact: false })).toBeVisible();
+  await expect(timeline.getByRole("button", { name: "1 Teaching segment · Interactive experiment" })).toHaveAttribute("aria-current", "step");
+  await expect(timeline.getByRole("button", { name: "2 Next segment · Worked example" })).not.toHaveAttribute("aria-current", "step");
+  await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toHaveCount(0);
+  await expect(teacher.getByTestId("composable-teaching-canvas")).toHaveCount(0);
+  expect(seen.filter(call => call.path.endsWith("/actions")).length, "rereading a segment is client-side only").toBe(actions);
+  await teacher.getByRole("button", { name: "Back to the latest segment" }).click();
+  await expect(teacher.getByTestId("teacher-segment")).toContainText("Doubling the input doubles the output.");
+  await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toBeVisible();
 });
