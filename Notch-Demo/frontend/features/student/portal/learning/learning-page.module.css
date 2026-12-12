@@ -347,3 +347,21 @@
 .boardToolbar > button { border-radius: 999px; }
 .revealBar { justify-content: center; }
 @media (max-width: 640px) { .boardToolbar { border-radius: 16px; } .boardItemTitle { font-size: 23px; } }
+
+/* The step-by-step board real course sessions use: each section a handwritten card, linked by drawn arrows. */
+.stepFlow { display: grid; margin: 0; padding: 0; list-style: none; }
+.stepItem { display: grid; justify-items: center; min-width: 0; animation: stepIn 420ms ease-out both; animation-delay: calc(var(--step, 0) * 140ms); }
+.board .stepCard { display: block; width: 100%; padding: 12px 16px 14px; border: 2px solid var(--ink); border-radius: 14px 18px 12px 20px / 18px 12px 20px 14px; background: color-mix(in srgb, var(--ink) 6%, var(--paper)); color: var(--marker-ink); font: inherit; text-align: start; cursor: pointer; transition: transform .15s, box-shadow .15s, background-color .15s; }
+.board .stepCard:not(:disabled):hover { transform: translateY(-1px) rotate(-.25deg); border-color: var(--ink); box-shadow: 3px 4px 0 color-mix(in srgb, var(--ink) 22%, transparent); }
+.board .stepCard[aria-current] { border-style: dashed; background: color-mix(in srgb, var(--ink) 13%, var(--paper)); box-shadow: 4px 5px 0 color-mix(in srgb, var(--ink) 28%, transparent); }
+.board .stepCard:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.board .stepCard:disabled { cursor: default; }
+.stepTitle { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; font: 700 26px/1.15 var(--hand); color: var(--ink); }
+.stepNumber { display: inline-grid; flex: none; place-items: center; width: 32px; height: 32px; border: 2px solid var(--ink); border-radius: 50% 44% 52% 47%; font: 700 20px/1 var(--hand); }
+.stepText { display: block; white-space: pre-line; font: 500 22px/1.4 var(--hand); color: var(--marker-ink); text-align: start; }
+.stepArrow { width: 40px; height: 36px; margin: 2px 0; color: var(--ink); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes stepIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .stepItem { animation: none; } .board .stepCard { transition: none; } }
+@media (max-width: 640px) { .stepTitle { font-size: 23px; } .stepText { font-size: 20px; } }
+/* The global Arabic font rule matches isolated text directly; on the board it keeps the handwriting around it. */
+.board bdi { font: inherit; }
