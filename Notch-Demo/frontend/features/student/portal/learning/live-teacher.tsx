@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, BookOpen, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "@/services/api-client";
@@ -33,17 +33,18 @@ const ACTION_LABELS: Record<TeachingNextAction, [string, string]> = {
 };
 
 function stepFlow(canvas: TeachingCanvas, focus: number, onFocus: (index: number) => void, disabled: boolean,
-  t: (en: string, ar: string) => string) {
-  return <div className="rounded-2xl border border-violet-500/30 bg-background/80 p-4 sm:p-5" data-testid="live-teaching-canvas">
-    <div className="mb-4 flex items-center gap-2 font-semibold text-violet-400"><BookOpen size={18} aria-hidden="true" />{t("Interactive teaching canvas", "مساحة التدريس التفاعلية")}</div>
-    <ol className="space-y-3" aria-label={t("Grounded teaching sequence", "تسلسل تدريس مستند إلى المقرر")}>{canvas.nodes.map((node, index) => <li key={node.id}>
-      <button type="button" disabled={disabled} aria-current={focus === index ? "step" : undefined} onClick={() => onFocus(index)}
-        className={`w-full rounded-xl border p-3 text-start transition-colors focus-visible:outline-2 focus-visible:outline-ring ${focus === index ? "border-violet-400 bg-violet-500/15" : "border-border bg-card hover:border-violet-400/50"}`}>
-        <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-violet-400">{index + 1}. {t(...SECTION_TITLES[node.kind])}</span>
-        <span className="block whitespace-pre-line text-sm leading-relaxed">{node.text}</span>
-      </button>
-      {index < canvas.nodes.length - 1 && <span aria-hidden="true" className="ms-5 block h-3 border-s border-violet-500/40" />}
-    </li>)}</ol>
+  t: (en: string, ar: string) => string, heading: string) {
+  const last = canvas.nodes.length - 1;
+  return <div role="group" className={styles.board} data-testid="live-teaching-canvas" aria-label={t("Interactive teaching canvas", "سبورة التدريس التفاعلية")}>
+    <p className={styles.boardTitle} aria-hidden="true">{heading}</p>
+    <ol className={styles.stepFlow} aria-label={t("Grounded teaching sequence", "تسلسل تدريس مستند إلى المقرر")}>{canvas.nodes.map((node, index) =>
+      <li key={node.id} className={styles.stepItem} data-ink={index % 6} style={{ "--step": index } as CSSProperties}>
+        <button type="button" disabled={disabled} aria-current={focus === index ? "step" : undefined} onClick={() => onFocus(index)} className={styles.stepCard}>
+          <span className={styles.stepTitle}><span aria-hidden="true" className={styles.stepNumber}>{index + 1}</span><bdi>{t(...SECTION_TITLES[node.kind])}</bdi></span>
+          <span className={styles.stepText} dir="auto">{node.text}</span>
+        </button>
+        {index < last && <svg aria-hidden="true" className={styles.stepArrow} viewBox="0 0 40 36"><path d="M20 3c-9 8 8 15 0 27" /><path d="M13 24l7 7 7-7" /></svg>}
+      </li>)}</ol>
   </div>;
 }
 
@@ -262,7 +263,7 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
             <Button size="sm" variant="outline" disabled={locked} onClick={() => void detour("decline")}>{t("Keep learning here", "تابع التعلّم هنا")}</Button>
           </div>
         </section>}
-        {canvas && !revisiting && stepFlow(canvas, session.focus_index, index => { void act("focus", undefined, index); }, locked || assessing || remediating, t)}
+        {canvas && !revisiting && stepFlow(canvas, session.focus_index, index => { void act("focus", undefined, index); }, locked || assessing || remediating, t, text(concept.label))}
         {displayedComposableCanvas && !revisiting && <TeachingPrimitives canvas={displayedComposableCanvas} disabled={locked || assessing || remediating}
           onSlider={previewInteraction} onCommit={(id, value) => void interact(id, value)} revealed={revealStep} heading={text(concept.label)} />}
         {displayedComposableCanvas && !revisiting && !remediating && lastStep > 0 && <div className={styles.revealBar} data-testid="board-reveal">

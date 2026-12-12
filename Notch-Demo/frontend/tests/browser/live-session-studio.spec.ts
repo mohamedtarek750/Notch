@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { applyCanvasInteraction } from "../../services/teaching-canvas-core";
-import type { ComposableTeachingCanvas, ConceptState, DiagnosisEpisode, Item, Personalization, TeachingSession } from "../../services/api-types";
+import type { ComposableTeachingCanvas, ConceptState, DiagnosisEpisode, Item, Personalization, TeachingCanvas, TeachingSession } from "../../services/api-types";
 import type { CanvasExpression } from "../../services/teaching-canvas-core";
 
 const name = { en: "Test person", ar: "شخص الاختبار" };
@@ -53,13 +53,19 @@ const whiteboard: ComposableTeachingCanvas = {
       arrows: [[0, 1], [1, 2]] },
   ],
 };
+// The board real course sessions use: cited sections, one after another.
+const stepBoard: TeachingCanvas = { kind: "cited_step_flow", version: 1, edges: [[0, 1], [1, 2]], nodes: [
+  { id: "n1", kind: "key_idea", text: "Regression predicts a continuous number from labelled examples.", evidence_ids: ["e1"] },
+  { id: "n2", kind: "example", text: "House size in, price out: the line gives a price for a new house.", evidence_ids: ["e1"] },
+  { id: "n3", kind: "common_mistake", text: "Predicting a category is classification, not regression.", evidence_ids: ["e1"] },
+] };
 const functions: ConceptState = { concept_id: "k1", objective_id: "o-k1", label: { en: "Functions", ar: "الدوال" }, p_mastery: 0.3, n_evidence: 1, evidence_band: "developing" };
 const target: ConceptState = { concept_id: "k3", objective_id: "o-k3", label: { en: "Random forests", ar: "الغابات العشوائية" }, p_mastery: 0.2, n_evidence: 1, evidence_band: "developing" };
 const openEpisode: DiagnosisEpisode = { id: "ep-1", target, prerequisite: functions, parent_id: null, depth: 1, trigger: "reactive", stage: "diagnosing",
   outcome: null, reassessment: null, exit_reason: null, answers: { diagnosing: 0, remediating: 0, reassessing: 0 }, nested_candidates: [],
   policy_version: "d43-provisional-1", created_at: "2026-12-07T10:10:00Z", closed_at: null };
 const wrongCheckpoint = { role: "system" as const, kind: "checkpoint", text: "Checkpoint answered; the answer was not correct." };
-async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boards?: boolean; labs?: TeachingSession["labs"]; detour?: boolean; personalization?: Personalization } = {}) {
+async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boards?: boolean; steps?: boolean; labs?: TeachingSession["labs"]; detour?: boolean; personalization?: Personalization } = {}) {
   const seen: { method: string; path: string; body?: Record<string, unknown> }[] = [];
   let saved: TeachingSession | null = null;
   let episode: DiagnosisEpisode | null = null;
@@ -91,6 +97,7 @@ async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boar
       if (options.labs) saved = { ...saved, labs: options.labs };
       if (options.detour) saved = { ...saved, state: "feedback", detour: { status: "offered", prerequisite: functions, wrong_answers: 2 },
         turns: [...saved.turns, wrongCheckpoint, wrongCheckpoint] };
+      if (options.steps) saved = { ...saved, canvas: stepBoard, plan: stepBoard.nodes.map(node => ({ kind: node.kind, id: node.id })) };
       if (options.boards) saved = { ...saved, canvas: whiteboard, reveal_step: 0, last_reveal_step: 2, turns: saved.turns.map(turn => ({ ...turn, board: whiteboard })) };
       return json({ session: saved }, 201);
     }
@@ -113,6 +120,8 @@ async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boar
       } else if (body?.action === "detour" && body.decision === "return") {
         episode = episode && { ...episode, stage: "closed", exit_reason: "learner_exit", closed_at: "2026-12-07T10:12:00Z" };
         saved = { ...saved, state: "feedback", detour: null, turns: [...saved.turns, { role: "system", kind: "detour_return", text: "" }], updated_at: "2026-12-07T10:12:00Z" };
+      } else if (body?.action === "focus" && typeof body.index === "number") {
+        saved = { ...saved, focus_index: body.index, updated_at: "2026-12-07T10:14:00Z" };
       } else if (body?.action === "reveal") {
         saved = { ...saved, reveal_step: typeof body.index === "number" ? body.index : (saved.reveal_step ?? 0) + 1, updated_at: "2026-12-07T10:08:00Z" };
       } else if (body?.action === "continue" && options.boards) {
@@ -350,6 +359,35 @@ test("Whiteboard: a board reveals step by step, survives a reload, and an earlie
   await expect(earlier.getByRole("img", { name: /Whiteboard: Input x/ })).toBeVisible();
   await expect(earlier.getByText("print(2 * x)")).toBeVisible();
   await expect(teacher.getByRole("slider")).toHaveCount(0);
+});
+
+test("Step board: a course session's sections read as one board, and choosing a section moves the teacher's focus", async ({ page }) => {
+  const seen = await mockStudioApi(page, { steps: true });
+  await page.goto("/student/courses/C1/lectures/L2");
+  const teacher = page.getByRole("region", { name: "Interactive teacher" });
+  await teacher.getByRole("button", { name: "Start teaching" }).click();
+  const board = teacher.getByRole("group", { name: "Interactive teaching canvas" });
+  await expect(board).toContainText("Random forests");
+  const steps = board.getByRole("list", { name: "Grounded teaching sequence" }).getByRole("button");
+  await expect(steps).toHaveCount(3);
+  await expect(steps.first()).toHaveAttribute("aria-current", "step");
+  await expect(steps.nth(1)).toContainText("Example");
+  await steps.nth(1).click();
+  await expect(steps.nth(1)).toHaveAttribute("aria-current", "step");
+  await expect(steps.first()).not.toHaveAttribute("aria-current", "step");
+  expect(seen.filter(call => call.body?.action === "focus").map(call => call.body?.index)).toEqual([1]);
+
+  await page.getByRole("button", { name: "Switch to Arabic" }).click();
+  const arabicBoard = page.getByRole("group", { name: "سبورة التدريس التفاعلية" });
+  await expect(arabicBoard).toContainText("الغابات العشوائية");
+  await expect(arabicBoard.getByRole("list", { name: "تسلسل تدريس مستند إلى المقرر" }).getByRole("button")).toHaveCount(3);
+  if (process.env.STEP_SHOTS) {
+    await page.getByRole("button", { name: "Switch to English" }).click();
+    await teacher.screenshot({ path: `${process.env.STEP_SHOTS}/step-en.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Switch to Arabic" }).click();
+    await page.getByRole("region", { name: "المدرّس التفاعلي" }).screenshot({ path: `${process.env.STEP_SHOTS}/step-ar-phone.png` });
+  }
 });
 
 test("Labs: only the labs the instructor enabled for this concept appear, run in the browser and can be sent to the teacher", async ({ page }) => {
