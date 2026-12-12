@@ -357,3 +357,31 @@ code, pre, kbd, math {
   direction: ltr;
   unicode-bidi: isolate;
 }
+
+/* Learning Studio whiteboard handwriting (SIL OFL; licences next to the files). */
+@font-face {
+  font-family: "Caveat";
+  src: url("/brand/fonts/caveat-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215;
+}
+
+@font-face {
+  font-family: "Aref Ruqaa";
+  src: url("/brand/fonts/aref-ruqaa-arabic-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+  font-family: "Aref Ruqaa";
+  src: url("/brand/fonts/aref-ruqaa-arabic-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
+}
