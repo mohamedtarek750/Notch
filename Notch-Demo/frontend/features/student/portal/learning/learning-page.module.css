@@ -195,17 +195,9 @@
 .teacherExplanation > p[class~="text-sm"] { font-size: 15px; line-height: 1.65; }
 .teacherExplanation > p[class~="text-xs"] { font-size: 11px; line-height: 1.5; }
 .shell .teacher .teachingQuestion { padding: 6px 16px; border: 0; border-inline-start: 2px solid var(--notch-primary); border-radius: 0; background: transparent; font-size: 15px; line-height: 1.55; }
-.shell [data-testid="composable-teaching-canvas"] { display: grid; gap: 0; overflow: hidden; border: 1px solid var(--notch-line); border-radius: 12px; background: var(--notch-surface); }
-.shell [data-testid="composable-teaching-canvas"] > section { min-width: 0; padding: 10px 14px; border: 0; border-radius: 0; background: transparent; }
-.shell [data-testid="composable-teaching-canvas"] > section + section { border-top: 1px solid var(--notch-line); }
-.shell [data-testid="composable-teaching-canvas"] h3 { margin-bottom: 5px; font: 600 13px/1.6 system-ui, sans-serif; letter-spacing: 0; }
-.shell [data-testid="composable-teaching-canvas"] svg { max-height: 150px; background: radial-gradient(ellipse at center, light-dark(#f2edf8, #211c2b), transparent 75%); }
-.shell [data-testid="composable-teaching-canvas"] input { min-height: 32px; }
-.shell [data-testid="composable-teaching-canvas"] > section:has(input) > h3 { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .shell [class~="text-violet-400"], .shell [class~="text-violet-300"] { color: var(--notch-accent-text); }
+.shell p[class~="text-amber-300"] { color: var(--notch-warning); }
 .shell [class~="fill-violet-400"] { fill: light-dark(#6741b8, #a78cfb); }
-.shell p[class~="text-amber-300"], .shell [data-testid="composable-teaching-canvas"] h3[class~="text-amber-300"] { color: var(--notch-warning); }
-.shell [data-testid="composable-teaching-canvas"] > section[class~="border-violet-400"] { border-color: var(--ring); }
 .notice, .warning { line-height: 1.65; border: 1px solid var(--notch-line); }
 .bottomNav { margin-top: 24px; padding-top: 18px; }
 .popover { border-radius: 15px; }
@@ -239,25 +231,23 @@
   .learningBar { padding: 8px 16px 0; }
   .lesson { padding: 12px 16px 24px; }
   .lesson h1 { font-size: 34px; }
-  .shell [data-testid="composable-teaching-canvas"] { grid-template-columns: 1fr; }
+  .boardItems { grid-template-columns: 1fr; }
+  .board { padding: 18px 14px; }
   .chat { max-height: none; }
   .shell .teacher form { padding: 16px; }
   .popover { position: fixed; top: auto; bottom: 10px; inset-inline-end: 10px; max-height: 75dvh; overflow: auto; }
 }
 @media (min-width: 1100px) {
-  .shell [data-testid="composable-teaching-canvas"][data-composition=related] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
-  .shell [data-testid="composable-teaching-canvas"][data-composition=related] > section:has(svg) { grid-column: 2; grid-row: 1 / 3; display: flex; flex-direction: column; justify-content: center; border-inline-start: 1px solid var(--notch-line); }
-  .shell [data-testid="composable-teaching-canvas"][data-composition=related] > section:has(svg) svg { flex: 1; min-height: 112px; max-height: 150px; }
-  .shell [data-testid="composable-teaching-canvas"][data-composition=related] > section:has(table) { grid-column: 1; }
-  .shell [data-testid="composable-teaching-canvas"][data-composition=related] > section:has(input) { grid-column: 1 / -1; padding-block: 10px; }
-  .shell [data-testid="composable-teaching-canvas"][data-composition=related] section > p { padding: 4px; font-size: 22px; }
+  /* A rule with its table, graph and input: the graph on the right, the rest beside it. */
+  .board[data-composition=related] .boardItems { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+  .board[data-composition=related] .boardItem[data-kind=plot] { grid-column: 2; grid-row: 1 / span 3; }
+  .board[data-composition=related] .boardItem:not([data-kind=plot]) { grid-column: 1; }
 }
 @media (min-width: 1100px) and (max-height: 800px) {
   .shell .lesson > h1 { font-size: 40px; }
   .shell .lead { margin-bottom: 6px; }
   .teacherExplanation > p[class~="text-sm"] { font-size: 14px; line-height: 1.55; }
   .teacher > div:nth-child(2) { gap: 8px; }
-  .shell [data-testid="composable-teaching-canvas"][data-composition=related] > section:has(svg) svg { min-height: 112px; max-height: 126px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .shell button, .plotPoint { transition: none; }
@@ -295,15 +285,65 @@
 .revealed { animation: revealIn 220ms ease-out; }
 @keyframes revealIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .revealed { animation: none; } }
-.annotation { margin: 10px 0 0; padding: 6px 10px; border-inline-start: 2px solid var(--notch-primary); background: light-dark(#f6f2fb, #1d1826); font-size: 13px; line-height: 1.5; }
 .codeBlock { margin: 0; overflow-x: auto; padding: 12px 14px; border-radius: 10px; background: light-dark(#f4f2f7, #15121b); font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; text-align: left; }
-.whiteboard { margin: 0; overflow-x: auto; }
-.shell .whiteboard svg, .whiteboard svg { width: 100%; min-width: 480px; max-width: 672px; max-height: none; height: auto; background: light-dark(#fbfaf7, #17141d); border-radius: 10px; }
-.whiteboard { min-width: 0; }
-.whiteboardShape rect, .whiteboardShape ellipse { fill: light-dark(#ffffff, #221d2c); stroke: var(--notch-primary); stroke-width: 2; }
-.whiteboardShape[data-shape="note"] rect { fill: light-dark(#fff6d8, #3a321c); stroke: #c9a227; }
-.whiteboardShape text { fill: currentColor; font: 600 13px system-ui, sans-serif; }
-.whiteboardArrow { stroke: var(--notch-muted); stroke-width: 2; }
-.whiteboardArrowHead { fill: var(--notch-muted); }
 .lab { padding: 14px 16px; border: 1px solid var(--notch-line); border-radius: 12px; background: var(--notch-surface); }
 .lab select, .lab input { font-size: 14px; }
+
+/* ---- Teaching whiteboard: a light board with coloured marker in every theme (Samira's references). ---- */
+.board {
+  --hand: "Caveat", "Aref Ruqaa", "Segoe Print", "Comic Sans MS", cursive;
+  --paper: #fdfcf8;
+  --marker-ink: #24212c;
+  /* Every light-dark() token inside the board resolves to its light value. */
+  color-scheme: light;
+  position: relative; min-width: 0; padding: 22px clamp(16px, 3vw, 34px) 26px;
+  border: 1px solid #e4e0d6; border-radius: 16px;
+  background-color: var(--paper);
+  background-image: radial-gradient(circle, #d8d3c6 1px, transparent 1.3px);
+  background-size: 22px 22px; background-position: 11px 11px;
+  color: var(--marker-ink);
+  box-shadow: 0 1px 0 #fff inset, 0 12px 32px -18px rgb(20 16 40 / .45);
+}
+.board [data-ink="0"] { --ink: #6a3fc0; } .board [data-ink="1"] { --ink: #0c8a78; } .board [data-ink="2"] { --ink: #d0661c; }
+.board [data-ink="3"] { --ink: #2f8f3a; } .board [data-ink="4"] { --ink: #c42f66; } .board [data-ink="5"] { --ink: #1f6fc4; }
+.boardTitle { margin: 0 0 14px; font: 700 clamp(30px, 4vw, 42px)/1.1 var(--hand); color: var(--marker-ink); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 8px; text-decoration-color: #6a3fc0; }
+.boardItems { display: grid; gap: 18px 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.boardItem { min-width: 0; padding: 4px 2px; border-radius: 10px; }
+.boardItem[data-kind="diagram"], .boardItem[data-kind="code"], .boardItem[data-kind="plot"] { grid-column: 1 / -1; }
+.boardItem[data-active] { outline: 2px dashed var(--ink); outline-offset: 6px; }
+.boardItemTitle { margin: 0 0 6px; font: 700 26px/1.15 var(--hand); color: var(--ink); letter-spacing: 0; }
+.boardItemTitle[data-highlighted] { display: inline; padding: 0 6px; background: linear-gradient(transparent 55%, #ffe36a 55%, #ffe36a 92%, transparent 92%); }
+.boardItem:has(input[type=range]) > .boardItemTitle { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.boardExpression { margin: 0; overflow-x: auto; padding: 4px 0; font: 700 clamp(32px, 4.4vw, 46px)/1.2 var(--hand); color: var(--marker-ink); text-align: start; }
+.annotation { margin: 8px 0 0; padding: 0; font: 500 22px/1.25 var(--hand); color: var(--ink, #6a3fc0); }
+.annotationArrow { display: inline-block; margin-inline-end: 6px; }
+.board .codeBlock { background: #f3f1ec; border: 1px solid #e4e0d6; color: #24212c; font-size: 15px; }
+/* The page font follows the language; code keeps a fixed-width face and reads left to right. */
+.codeBlock code, .board .codeBlock code { font: inherit; direction: ltr; unicode-bidi: isolate; }
+.board table td { border-color: #cfc9bb; color: var(--marker-ink); font: 600 20px/1.2 var(--hand); }
+.board input[type=range] { min-height: 32px; accent-color: var(--ink, #6a3fc0); }
+.board label { font: 600 22px/1.2 var(--hand); color: var(--ink); }
+.board .plot text { fill: #5b5768; font: 16px var(--hand); }
+.board .plotGrid { stroke: #ddd8cc; }
+.board .plotAxis { stroke: #3c3848; stroke-width: 1.6; }
+.board .plotPoint { fill: var(--ink, #6a3fc0); stroke: var(--paper); }
+.plotLine { color: var(--ink, #6a3fc0); }
+.board .plot figcaption { font-size: 12px; color: #6c6879; }
+.board .plot svg { max-height: 320px; }
+.whiteboard { min-width: 0; margin: 0; overflow-x: auto; }
+.whiteboard svg { display: block; width: 100%; min-width: 420px; max-height: 420px; height: auto; overflow: visible; }
+.whiteboardShape { color: var(--ink); }
+.whiteboardShape :is(rect, ellipse) { fill: color-mix(in srgb, var(--ink) 7%, transparent); stroke: currentColor; stroke-width: 2.4; stroke-linejoin: round; }
+.whiteboardShape[data-shape="note"] rect { fill: #fff2a8; stroke: #d4a72c; }
+.whiteboardShape text { fill: var(--marker-ink); font: 700 26px var(--hand); }
+.whiteboardArrow { fill: none; stroke: #3c3848; stroke-width: 2.2; stroke-linecap: round; }
+.whiteboardArrowHead { stroke: #3c3848; }
+/* Strokes draw themselves in when an item appears on the board. */
+.boardStroke { stroke-dasharray: 1000; stroke-dashoffset: 0; animation: drawIn 900ms ease-out both; }
+@keyframes drawIn { from { stroke-dashoffset: 1000; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .boardStroke { animation: none; } }
+/* The teacher's controls under the board: one compact toolbar, as on a drawing app. */
+.boardToolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; width: fit-content; max-width: 100%; margin-inline: auto; padding: 6px; border: 1px solid var(--notch-line); border-radius: 18px; background: var(--notch-surface); box-shadow: 0 10px 28px -16px rgb(0 0 0 / .55); }
+.boardToolbar > button { border-radius: 999px; }
+.revealBar { justify-content: center; }
+@media (max-width: 640px) { .boardToolbar { border-radius: 16px; } .boardItemTitle { font-size: 23px; } }

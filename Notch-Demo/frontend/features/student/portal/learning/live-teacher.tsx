@@ -263,16 +263,8 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
           </div>
         </section>}
         {canvas && !revisiting && stepFlow(canvas, session.focus_index, index => { void act("focus", undefined, index); }, locked || assessing || remediating, t)}
-        {shownTurn && <div className={`${styles.teacherExplanation} space-y-2`} data-testid="teacher-segment"><h3 className="sr-only">{t("Teacher", "المدرّس")}</h3>
-          {shownTurn.strategy && <p className="text-xs text-muted-foreground">
-            {t("Approach", "الأسلوب")}: {t(...STRATEGY_LABELS[shownTurn.strategy])}
-            {shownTurn.next_action && <> · {t("Next", "التالي")}: {t(...ACTION_LABELS[shownTurn.next_action])}</>}
-          </p>}
-          <p className="whitespace-pre-line text-sm leading-relaxed">{shownTurn.text}</p>
-          {!!shownTurn.citations?.length && <p className="text-xs text-muted-foreground">{t("Course sources", "مصادر المقرر")}: {shownTurn.citations.join(", ")}</p>}</div>}
-        {session.pending_question && !revisiting && <p className={styles.teachingQuestion}>{t("Open teaching question", "سؤال التدريس المفتوح")}: {session.pending_question}</p>}
         {displayedComposableCanvas && !revisiting && <TeachingPrimitives canvas={displayedComposableCanvas} disabled={locked || assessing || remediating}
-          onSlider={previewInteraction} onCommit={(id, value) => void interact(id, value)} revealed={revealStep} />}
+          onSlider={previewInteraction} onCommit={(id, value) => void interact(id, value)} revealed={revealStep} heading={text(concept.label)} />}
         {displayedComposableCanvas && !revisiting && !remediating && lastStep > 0 && <div className={styles.revealBar} data-testid="board-reveal">
           <span role="status">{t("Board step", "خطوة السبورة")} {revealStep + 1} / {lastStep + 1}</span>
           {revealStep < lastStep && <>
@@ -281,6 +273,14 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
           </>}
           {revealStep > 0 && revealStep >= lastStep && <Button size="sm" variant="ghost" disabled={locked || assessing} onClick={() => void act("reveal", undefined, 0)}>{t("Replay from the first step", "أعد العرض من الخطوة الأولى")}</Button>}
         </div>}
+        {shownTurn && <div className={`${styles.teacherExplanation} space-y-2`} data-testid="teacher-segment"><h3 className="sr-only">{t("Teacher", "المدرّس")}</h3>
+          {shownTurn.strategy && <p className="text-xs text-muted-foreground">
+            {t("Approach", "الأسلوب")}: {t(...STRATEGY_LABELS[shownTurn.strategy])}
+            {shownTurn.next_action && <> · {t("Next", "التالي")}: {t(...ACTION_LABELS[shownTurn.next_action])}</>}
+          </p>}
+          <p className="whitespace-pre-line text-sm leading-relaxed">{shownTurn.text}</p>
+          {!!shownTurn.citations?.length && <p className="text-xs text-muted-foreground">{t("Course sources", "مصادر المقرر")}: {shownTurn.citations.join(", ")}</p>}</div>}
+        {session.pending_question && !revisiting && <p className={styles.teachingQuestion}>{t("Open teaching question", "سؤال التدريس المفتوح")}: {session.pending_question}</p>}
         {labs.length > 0 && !revisiting && !assessing && !remediating && <div className="space-y-3" data-testid="teaching-labs">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold">{t("Labs from your instructor", "مختبرات من مدرّس المقرر")}</span>
@@ -293,7 +293,7 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
         </div>}
         {revisiting && shownTurn?.board && <div className="space-y-2" data-testid="segment-board">
           <p className="text-xs text-muted-foreground">{t("The board from this segment (read only).", "سبورة هذا الجزء (للقراءة فقط).")}</p>
-          <TeachingPrimitives canvas={shownTurn.board} disabled onSlider={() => {}} onCommit={() => {}} />
+          <TeachingPrimitives canvas={shownTurn.board} disabled onSlider={() => {}} onCommit={() => {}} heading={text(concept.label)} />
         </div>}
         {session.turns.length > 1 && <details className="rounded-xl border bg-card p-4 text-sm">
           <summary className="cursor-pointer font-semibold">{t("Teaching conversation", "محادثة التدريس")} · {session.turns.length}</summary>
@@ -323,7 +323,7 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
         </section>}
         {teacherTurns.length > 0 && !revisiting && !assessing && !remediating && !checkpoint && <>
           {state === "completed" && <p role="status" className="text-sm text-muted-foreground">{t("You finished this teaching session. You can continue or ask a question at any time.", "أنهيت جلسة التدريس هذه. يمكنك المتابعة أو طرح سؤال في أي وقت.")}</p>}
-          <div className="flex flex-wrap gap-2">
+          <div className={styles.boardToolbar} role="group" aria-label={t("Teacher actions", "إجراءات المدرّس")}>
             <Button size="sm" disabled={locked} onClick={() => void act("continue")}>{t("Next teaching segment", "جزء التدريس التالي")}<ArrowRight aria-hidden="true" /></Button>
             <Button variant="outline" size="sm" disabled={busy || !!disabled} onClick={() => { setInputMode("ask"); }}>{t("Interrupt with a question", "قاطع بسؤال")}</Button>
             {interrupted && <Button variant="outline" size="sm" disabled={locked} onClick={() => void act("return")}>{t("Return to objective", "العودة إلى الهدف")}</Button>}
