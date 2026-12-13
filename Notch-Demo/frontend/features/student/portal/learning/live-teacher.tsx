@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, ClipboardCheck, Flag, MessageCircleQuestion, PenLine, Sparkles, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "@/services/api-client";
@@ -274,14 +274,16 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
           </>}
           {revealStep > 0 && revealStep >= lastStep && <Button size="sm" variant="ghost" disabled={locked || assessing} onClick={() => void act("reveal", undefined, 0)}>{t("Replay from the first step", "أعد العرض من الخطوة الأولى")}</Button>}
         </div>}
-        {shownTurn && <div className={`${styles.teacherExplanation} space-y-2`} data-testid="teacher-segment"><h3 className="sr-only">{t("Teacher", "المدرّس")}</h3>
-          {shownTurn.strategy && <p className="text-xs text-muted-foreground">
-            {t("Approach", "الأسلوب")}: {t(...STRATEGY_LABELS[shownTurn.strategy])}
-            {shownTurn.next_action && <> · {t("Next", "التالي")}: {t(...ACTION_LABELS[shownTurn.next_action])}</>}
-          </p>}
-          <p className="whitespace-pre-line text-sm leading-relaxed">{shownTurn.text}</p>
-          {!!shownTurn.citations?.length && <p className="text-xs text-muted-foreground">{t("Course sources", "مصادر المقرر")}: {shownTurn.citations.join(", ")}</p>}</div>}
-        {session.pending_question && !revisiting && <p className={styles.teachingQuestion}>{t("Open teaching question", "سؤال التدريس المفتوح")}: {session.pending_question}</p>}
+        {shownTurn && <div className={styles.teacherNote} data-testid="teacher-segment"><h3 className="sr-only">{t("Teacher", "المدرّس")}</h3>
+          <p className={styles.noteText} dir="auto">{shownTurn.text}</p>
+          <p className={styles.noteMeta}>
+            {shownTurn.strategy && <span>{t("Approach", "الأسلوب")}: {t(...STRATEGY_LABELS[shownTurn.strategy])}
+              {shownTurn.next_action && <> · {t("Next", "التالي")}: {t(...ACTION_LABELS[shownTurn.next_action])}</>}</span>}
+            {!!shownTurn.citations?.length && <span>{t("Course sources", "مصادر المقرر")}: {shownTurn.citations.join(", ")}</span>}
+          </p></div>}
+        {session.pending_question && !revisiting && <p className={styles.stickyQuestion}>
+          <span className={styles.stickyLabel}>{t("Open teaching question", "سؤال التدريس المفتوح")}<span className="sr-only">: </span></span>
+          <bdi className={styles.stickyText}>{session.pending_question}</bdi></p>}
         {labs.length > 0 && !revisiting && !assessing && !remediating && <div className="space-y-3" data-testid="teaching-labs">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold">{t("Labs from your instructor", "مختبرات من مدرّس المقرر")}</span>
@@ -324,23 +326,28 @@ export function LiveTeacher({ courseId, concept, disabled, style, detail, explan
         </section>}
         {teacherTurns.length > 0 && !revisiting && !assessing && !remediating && !checkpoint && <>
           {state === "completed" && <p role="status" className="text-sm text-muted-foreground">{t("You finished this teaching session. You can continue or ask a question at any time.", "أنهيت جلسة التدريس هذه. يمكنك المتابعة أو طرح سؤال في أي وقت.")}</p>}
-          <div className={styles.boardToolbar} role="group" aria-label={t("Teacher actions", "إجراءات المدرّس")}>
-            <Button size="sm" disabled={locked} onClick={() => void act("continue")}>{t("Next teaching segment", "جزء التدريس التالي")}<ArrowRight aria-hidden="true" /></Button>
-            <Button variant="outline" size="sm" disabled={busy || !!disabled} onClick={() => { setInputMode("ask"); }}>{t("Interrupt with a question", "قاطع بسؤال")}</Button>
-            {interrupted && <Button variant="outline" size="sm" disabled={locked} onClick={() => void act("return")}>{t("Return to objective", "العودة إلى الهدف")}</Button>}
-            <Button variant="outline" size="sm" disabled={locked} onClick={() => { onActivity?.("checkpoint"); void act("checkpoint"); }}>{t("Graded checkpoint", "سؤال تحقق محسوب")}</Button>
-            {state !== "completed" && <Button variant="outline" size="sm" disabled={locked} onClick={() => void act("complete")}>{t("Finish this session", "إنهاء الجلسة")}</Button>}
-          </div>
-          <form className="space-y-2" onSubmit={event => { event.preventDefault(); if (draft.trim()) void act(mode, draft.trim()); }}>
-            <label htmlFor="teaching-response" className="text-sm font-semibold">{mode === "ask" ? (waiting ? t("Interrupt with a question", "قاطع بسؤال") : t("Ask the teacher", "اسأل المدرّس")) : t("Respond to the teaching question", "أجب عن سؤال التدريس")}</label>
+          <form className={styles.answerPaper} onSubmit={event => { event.preventDefault(); if (draft.trim()) void act(mode, draft.trim()); }}>
+            <label htmlFor="teaching-response" className={styles.answerLabel}>{mode === "ask" ? (waiting ? t("Interrupt with a question", "قاطع بسؤال") : t("Ask the teacher", "اسأل المدرّس")) : t("Respond to the teaching question", "أجب عن سؤال التدريس")}</label>
             <textarea id="teaching-response" rows={2} maxLength={1000} value={draft} onChange={event => setDraft(event.target.value)} disabled={busy || !!disabled || (mode === "respond" && state === "completed")}
-              className="w-full rounded-xl border bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-ring" />
-            <Button type="submit" disabled={busy || !!disabled || !draft.trim() || (mode === "respond" && (waiting || state === "completed"))}>{mode === "ask" ? t("Ask", "اسأل") : t("Send informal response", "أرسل إجابة غير رسمية")}</Button>
+              placeholder={mode === "ask" ? t("Write your question here…", "اكتب سؤالك هنا…") : t("Write your answer here…", "اكتب إجابتك هنا…")} className={styles.answerInput} />
+            <div className={styles.answerFoot}>
+              <span>{mode === "ask" ? "" : t("Practice answer: it never changes your mastery.", "إجابة تدريبية لا تغيّر مستوى إتقانك.")}</span>
+              {mode === "ask"
+                ? <button type="submit" className={styles.answerSend} disabled={busy || !!disabled || !draft.trim()}><PenLine aria-hidden="true" />{t("Ask", "اسأل")}</button>
+                : <button type="submit" className={styles.answerSend} aria-label={t("Send informal response", "أرسل إجابة غير رسمية")} disabled={busy || !!disabled || !draft.trim() || waiting || state === "completed"}><PenLine aria-hidden="true" />{t("Send", "أرسل")}</button>}
+            </div>
           </form>
-          {session.check_recommended && <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm">
-            <span className="text-muted-foreground">{t("Ready to check your understanding? Answer one graded question here, or open the full understanding check. Informal answers to the teacher never count.", "هل أنت مستعد لاختبار فهمك؟ أجب عن سؤال تحقق محسوب هنا، أو افتح اختبار الفهم الكامل. الإجابات غير الرسمية للمدرّس لا تُحتسب أبداً.")}</span>
-            <Button variant="outline" onClick={onCheck}>{t("Open understanding check", "افتح اختبار الفهم")}</Button>
+          {session.check_recommended && <div className={styles.checkLine}>
+            <span>{t("Ready to check your understanding? Informal answers never count.", "هل أنت مستعد لاختبار فهمك؟ الإجابات غير الرسمية لا تُحتسب.")}</span>
+            <button type="button" onClick={onCheck}>{t("Open understanding check", "افتح اختبار الفهم")}</button>
           </div>}
+          <div className={styles.dock} role="group" aria-label={t("Teacher actions", "إجراءات المدرّس")}>
+            <button type="button" data-primary disabled={locked} aria-label={t("Next teaching segment", "التالي: جزء التدريس التالي")} onClick={() => void act("continue")}><ArrowRight aria-hidden="true" />{t("Next", "التالي")}</button>
+            <button type="button" aria-pressed={mode === "ask"} disabled={busy || !!disabled} aria-label={t("Ask: interrupt with a question", "اسأل: قاطع بسؤال")} onClick={() => { setInputMode("ask"); }}><MessageCircleQuestion aria-hidden="true" />{t("Ask", "اسأل")}</button>
+            {interrupted && <button type="button" disabled={locked} aria-label={t("Back: return to objective", "عودة: العودة إلى الهدف")} onClick={() => void act("return")}><Undo2 aria-hidden="true" />{t("Back", "عودة")}</button>}
+            <button type="button" disabled={locked} aria-label={t("Test me: graded checkpoint", "اختبرني: سؤال تحقق محسوب")} onClick={() => { onActivity?.("checkpoint"); void act("checkpoint"); }}><ClipboardCheck aria-hidden="true" />{t("Test me", "اختبرني")}</button>
+            {state !== "completed" && <button type="button" disabled={locked} aria-label={t("Finish this session", "إنهاء الجلسة")} onClick={() => void act("complete")}><Flag aria-hidden="true" />{t("Finish", "إنهاء")}</button>}
+          </div>
         </>}
       </>}
     </div>
