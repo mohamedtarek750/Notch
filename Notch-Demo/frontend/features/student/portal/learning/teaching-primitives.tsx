@@ -1,5 +1,6 @@
 "use client";
 
+import { MathText } from "./math-text";
 import { plotPresentation } from "./plot-presentation";
 import { useLearningSession } from "./session";
 import styles from "./learning-page.module.css";
@@ -77,7 +78,7 @@ function Primitive({ part, onSlider, onCommit, disabled }: {
   onCommit: (id: string, value: number) => void; disabled: boolean;
 }) {
   switch (part.kind) {
-    case "expression": return <p className={styles.boardExpression} dir="ltr">{part.expression}</p>;
+    case "expression": return <p className={styles.boardExpression}><MathText expression={part.expression} className={styles.mathPill} /></p>;
     case "plot": return <TeachingPlot part={part} />;
     case "graph": return <div className="space-y-3"><div className="flex flex-wrap gap-2">{part.nodes.map((node, i) => <span key={i} className="rounded-full border border-violet-400/50 bg-violet-500/10 px-3 py-2">{node}</span>)}</div><ul className="text-sm text-muted-foreground">{part.edges.map(([a,b], i) => <li key={i}>{part.nodes[a]} → {part.nodes[b]}</li>)}</ul></div>;
     case "array": return <ol className="flex flex-wrap gap-2">{part.values.map((value, i) => <li key={i} className="min-w-12 rounded-lg border border-violet-400/40 bg-violet-500/10 p-2 text-center"><span className="block text-xs text-muted-foreground">{i}</span>{value}</li>)}</ol>;

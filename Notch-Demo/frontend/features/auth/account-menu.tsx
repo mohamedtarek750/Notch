@@ -11,11 +11,12 @@ import { api } from "@/services/api-client";
 
 type Language = "en" | "ar";
 
-export function PortalAccountMenu() {
+/** `compact`: a round icon button (the lecture workspace header); the name is shown inside the menu. */
+export function PortalAccountMenu({ compact = false }: { compact?: boolean } = {}) {
   const { me } = useLiveSession();
   const { direction } = useShellCopy();
   const language = direction === "rtl" ? "ar" : "en";
-  return <AccountMenu name={me.name[language]} language={language} signOut={async () => {
+  return <AccountMenu name={me.name[language]} language={language} compact={compact} signOut={async () => {
     await api.logout();
     window.location.replace("/login");
   }}>
@@ -25,15 +26,17 @@ export function PortalAccountMenu() {
   </AccountMenu>;
 }
 
-export function AccountMenu({ name, language, signOut, children }: { name: string; language: Language; signOut: () => Promise<void>; children?: React.ReactNode }) {
+export function AccountMenu({ name, language, signOut, children, compact = false }: { name: string; language: Language; signOut: () => Promise<void>; children?: React.ReactNode; compact?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const ar = language === "ar";
   return <DropdownMenu.Root dir={ar ? "rtl" : "ltr"}>
     <DropdownMenu.Trigger asChild>
-      <Button variant="outline" size="sm" aria-label={ar ? "الحساب" : "Account"}>
-        <UserRound aria-hidden="true" /><span className="hidden max-w-40 truncate sm:inline">{name}</span><ChevronDown aria-hidden="true" />
-      </Button>
+      {compact
+        ? <Button variant="outline" size="icon-sm" className="rounded-full" aria-label={ar ? "الحساب" : "Account"} title={name}><UserRound aria-hidden="true" /></Button>
+        : <Button variant="outline" size="sm" aria-label={ar ? "الحساب" : "Account"}>
+          <UserRound aria-hidden="true" /><span className="hidden max-w-40 truncate sm:inline">{name}</span><ChevronDown aria-hidden="true" />
+        </Button>}
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
       <DropdownMenu.Content align="end" sideOffset={8} className="z-50 w-64 max-w-[calc(100vw-2rem)] rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-raised">
