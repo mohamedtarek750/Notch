@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { ChartColumn, FileText, Lightbulb, ListChecks, SendHorizontal } from "lucide-react";
 import { api } from "@/services/api-client";
 import { pollJob } from "@/services/job-poll";
 import type { ConceptState, TutorAnswer } from "@/services/api-types";
@@ -12,9 +13,12 @@ import { useLearningSession as useLiveSession } from "./session";
 
 type Message = { from: "you" | "tutor"; text: string; locale?: "ar" | "en"; sources?: string[]; error?: boolean };
 
-/** The Chat panel: questions about the current concept, answered from the course material in the question's language. */
+/** The teacher's avatar beside its messages. */
+const Avatar = () => <span className={styles.avatar} aria-hidden="true">N</span>;
+
+/** The Notch Teacher chat: questions about the current concept, answered from the course material in the question's language. */
 export function LessonChat({ courseId, concept, disabled }: { courseId: string; concept: ConceptState | null; disabled?: boolean }) {
-  const { t, language } = useLiveSession();
+  const { t, text, language } = useLiveSession();
   const id = useId();
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -56,31 +60,41 @@ export function LessonChat({ courseId, concept, disabled }: { courseId: string; 
   }
 
   const suggestions = [
-    t("Explain with an example", "اشرح بمثال"),
-    t("Give me a short summary", "أعطني ملخصًا قصيرًا"),
+    { icon: ChartColumn, text: t("Explain with an example", "اشرح بمثال") },
+    { icon: Lightbulb, text: t("Explain the intuition simply", "اشرح الفكرة ببساطة") },
+    { icon: ListChecks, text: t("Give me a short summary", "أعطني ملخصًا قصيرًا") },
   ];
   return <div className={styles.chat}>
     <div ref={log} className={styles.chatHistory} role="log" aria-label={t("Conversation", "المحادثة")}>
-      <p className={styles.chatIntro}>{t("Study guide", "مرشد الدراسة")}<br /><span>{name ? <>{t("Ask about", "اسأل عن")} <bdi dir="ltr">{name}</bdi> {t("or choose a suggestion.", "أو اختر اقتراحًا.")}</> : t("Choose a concept to ask about it.", "اختر مفهومًا لتسأل عنه.")}</span></p>
-      {messages.map((m, i) => <p key={i} data-from={m.from} data-error={m.error || undefined} dir={m.from === "you" ? "auto" : m.locale === "ar" ? "rtl" : m.locale === "en" ? "ltr" : "auto"}>
-        <strong>{m.from === "you" ? t("You", "أنت") : t("Study guide", "مرشد الدراسة")}</strong><br />{m.text}
-        {!!m.sources?.length && <span className={styles.sources}>{t("Sources", "المصادر")}: {m.sources.join(", ")}</span>}
-      </p>)}
-      {busy && <p role="status" data-from="tutor"><span className={styles.thinking}>{t("The tutor is thinking…", "المدرّس يفكر…")}</span></p>}
+      <div className={styles.message} data-from="tutor">
+        <Avatar />
+        <p className={styles.bubble}><span className="sr-only">{t("Notch Teacher", "مدرّس نوتش")}: </span>{name
+          ? <>{t("Ask me anything about", "اسألني أي شيء عن")} <bdi>{text(concept!.label)}</bdi>{t(". My answers come from your course material.", ". إجاباتي من مادة مقررك.")}</>
+          : t("Choose a concept to ask about it.", "اختر مفهومًا لتسأل عنه.")}</p>
+      </div>
+      {messages.map((m, i) => <div key={i} className={styles.message} data-from={m.from} data-error={m.error || undefined}>
+        {m.from === "tutor" && <Avatar />}
+        <div className={styles.messageBody}>
+          <p className={styles.bubble} dir={m.from === "you" ? "auto" : m.locale === "ar" ? "rtl" : m.locale === "en" ? "ltr" : "auto"}>
+            <span className="sr-only">{m.from === "you" ? t("You", "أنت") : t("Notch Teacher", "مدرّس نوتش")}: </span>{m.text}</p>
+          {!!m.sources?.length && <p className={styles.sourceCard}><FileText aria-hidden="true" /><span><b>{t("Course sources", "مصادر المقرر")}</b><small dir="ltr">{m.sources.join(", ")}</small></span></p>}
+        </div>
+      </div>)}
+      {busy && <div className={styles.message} data-from="tutor" role="status"><Avatar /><p className={styles.bubble}><span className={styles.thinking}>{t("The tutor is thinking…", "المدرّس يفكر…")}</span></p></div>}
     </div>
     <div className={styles.chatBottom}>
-      <p className={styles.disclaimer}>{t("Answers come from your course material. Ask in Arabic or English.", "الإجابات من مادة مقررك. اسأل بالعربية أو الإنجليزية.")}</p>
-      <div className={styles.suggestions}>{suggestions.map(s => <button key={s} type="button" disabled={busy || disabled || !concept} onClick={() => { void ask(s); }}>{s}</button>)}</div>
+      <div className={styles.suggestions}>{suggestions.map(({ icon: Icon, text: label }) => <button key={label} type="button" disabled={busy || disabled || !concept} onClick={() => { void ask(label); }}><Icon aria-hidden="true" />{label}</button>)}</div>
       <form onSubmit={event => { event.preventDefault(); void ask(draft); }}>
-        <label htmlFor={`${id}-ask`}>{t("Ask about this concept", "اسأل عن هذا المفهوم")}</label>
-        <div>
-          <textarea id={`${id}-ask`} dir="auto" maxLength={2000} value={draft} disabled={disabled || !concept}
+        <label htmlFor={`${id}-ask`} className="sr-only">{t("Ask about this concept", "اسأل عن هذا المفهوم")}</label>
+        <div className={styles.composer}>
+          <textarea id={`${id}-ask`} dir="auto" maxLength={2000} rows={2} value={draft} disabled={disabled || !concept}
             onChange={event => setDraft(event.target.value)}
             onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void ask(draft); } }}
-            placeholder={t("Ask about this concept…", "اسأل عن هذا المفهوم…")} />
-          <button type="submit" aria-label={t("Send message", "إرسال الرسالة")} disabled={busy || disabled || !draft.trim() || !concept}>➤</button>
+            placeholder={t("Ask anything about this concept…", "اسأل أي شيء عن هذا المفهوم…")} />
+          <button type="submit" className={styles.sendButton} aria-label={t("Send message", "إرسال الرسالة")} disabled={busy || disabled || !draft.trim() || !concept}><SendHorizontal aria-hidden="true" className="rtl:-scale-x-100" /></button>
         </div>
       </form>
+      <p className={styles.disclaimer}>{t("Answers come from your course material. Ask in Arabic or English.", "الإجابات من مادة مقررك. اسأل بالعربية أو الإنجليزية.")}</p>
     </div>
   </div>;
 }

@@ -3,28 +3,30 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
-import { ListTree, MessageSquare } from "lucide-react";
-import { selectAppearance, useAppearance } from "@/components/layout/appearance";
+import { ArrowLeft, ArrowRight, ChevronsRight, ListChecks, Sparkles } from "lucide-react";
 import { api } from "@/services/api-client";
 import { nextClientSequence } from "@/services/practice-session";
-import type { ConceptState, DiagnosisEpisode, LearningReadiness, StructureNode, SubConcept, TutorDetail, TutorStyle, WarningDecision } from "@/services/api-types";
+import type { ConceptState, DiagnosisEpisode, LearningReadiness, StructureNode, SubConcept, TutorDetail, TutorStyle, WarningDecision, WarningLevel } from "@/services/api-types";
 import { DiagnosisPanel } from "./diagnosis-panel";
 import type { Remote } from "./assist-panel";
 import { useOnline } from "./browser-state";
 import { preferredStyle } from "./explanation";
 import { LiveTeacher } from "./live-teacher";
 import { LectureDocument } from "./lecture-document";
-import { buildLearningSteps, foundationConcepts, learningGroups, teachingHref, type LearningRoadmapGroup, type LearningStep, type LearningStepPhase } from "./learning-steps";
+import { buildLearningSteps, foundationConcepts, learningGroups, teachingHref, type LearningRoadmapGroup, type LearningStepPhase } from "./learning-steps";
+import { LectureRoadmap } from "./lecture-roadmap";
 import styles from "./learning-page.module.css";
 import { LessonChat } from "./lesson-chat";
 import { OfflineNotice, PanelStatus } from "./panel-status";
 import { PracticeCard } from "./practice-card";
+import { PrerequisiteCard, type PrerequisiteRow } from "./prerequisite-card";
 import { explanationDefaults } from "./preference-defaults";
 import { SessionSummaryPanel } from "./session-summary";
 import { UI, reasonText } from "./strings";
 import { FOCUS_CLOSED, openPanels, togglePanel, useStudioLayout, type FocusPanels, type StudioPanel } from "./studio-layout";
 import { StylePicker } from "./tutor-shared";
 import { ApiFeedback, useLearningSession as useLiveSession } from "./session";
+import { WorkspaceHeader } from "./workspace-header";
 
 /** Loads one backend read per key. Only a refresh in flight retains the last successful result. */
 function useRemote<T>(key: string | null, version: number, load: () => Promise<T>): Remote<T> {
@@ -61,7 +63,6 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
-  const appearance = useAppearance();
   const styleId = useId();
   const [refresh, setRefresh] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(conceptId ?? null);
@@ -85,9 +86,9 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
     setInFocus(next.inFocus);
   }
   function setFocusMode(on: boolean) { setFocus(on); setInFocus(FOCUS_CLOSED); }
-  // Escape leaves Focus Mode (it first closes the Personalize panel when that is open).
+  // Escape closes the Personalize panel when it is open, and otherwise leaves Focus Mode.
   useEffect(() => {
-    if (!focus) return;
+    if (!focus && !settings) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       if (settings) setSettings(false); else { setFocus(false); setInFocus(FOCUS_CLOSED); }
@@ -247,99 +248,91 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
   const prerequisites = entry && "prerequisite_ids" in entry.node ? entry.node.prerequisite_ids.map(id => index.get(id)?.node).filter(node => !!node) : [];
   const sub = entry?.parent ? entry.node as SubConcept : null;
   const otherParents = sub?.shared ? (sub.parent_ids ?? []).filter(id => id !== sub.parent_id).map(id => index.get(id)?.node).filter(node => !!node) : [];
-  const name = concept?.label.en ?? lecture?.title ?? course.title;
   const lectureTitle = lecture?.title ?? entry?.lecture ?? course.title;
-  const back = t("← My Courses", "→ مقرراتي");
-  const panels = [["roadmap", t("Roadmap", "خريطة المحاضرة")], ["learning", t("Learning", "التعلّم")], ["support", t("Chat / Content", "المحادثة / المحتوى")]] as const;
+  const panels = [["roadmap", t("Concepts", "المفاهيم")], ["learning", t("Learning", "التعلّم")], ["support", t("Notch Teacher", "مدرّس نوتش")]] as const;
 
-  return <section className={styles.shell} aria-label={t("Lecture learning", "تعلّم المحاضرة")} data-testid="learning-workspace" data-focus={focus ? "on" : undefined}>
-    {!online && <OfflineNotice />}
-    <div className={styles.topline}>
-      <Link href="/student/courses">{back}</Link>
-      <span><bdi>{course.code}</bdi> / {lectureTitle}</span>
-      <button type="button" className={styles.desktopOnly} aria-pressed={focus} aria-keyshortcuts={focus ? "Escape" : undefined} onClick={() => setFocusMode(!focus)} data-testid="focus-mode">{t("Focus Mode", "وضع التركيز")}</button>
-      <button type="button" onClick={() => selectAppearance(appearance === "dark" ? "light" : "dark")}>{appearance === "dark" ? t("Light theme", "المظهر الفاتح") : t("Midnight theme", "المظهر الداكن")}</button>
+  // The open concept's prerequisites: the knowledge graph's direct ones, with the readiness check's gaps (advice only).
+  const readinessData = readiness.data && readiness.data.target.objective_id === objective ? readiness.data : null;
+  const prerequisiteRows = useMemo((): PrerequisiteRow[] => {
+    if (!concept || foundation) return [];
+    const byId = new Map<string, { concept: ConceptState; warning: WarningLevel | null }>();
+    for (const node of prerequisites) byId.set(node.concept_id, { concept: node, warning: null });
+    for (const item of readinessData?.prerequisites ?? []) {
+      if (item.depth === 1 || item.warning_level) byId.set(item.concept_id, { concept: item, warning: item.warning_level });
+    }
+    if (advice && gapTarget && !byId.has(gapTarget.concept_id)) byId.set(gapTarget.concept_id, { concept: gapTarget, warning: readinessData?.warning_level ?? null });
+    const rank = (warning: WarningLevel | null) => warning === "significant" ? 0 : warning === "minor" ? 1 : warning === "low_confidence" ? 2 : 3;
+    return [...byId.values()].sort((a, b) => rank(a.warning) - rank(b.warning)).map(({ concept: item, warning }) => {
+      const gap = advice && !!readinessData && gapTarget?.concept_id === item.concept_id;
+      const node = index.get(item.concept_id)?.node;
+      // A prerequisite from another course opens there; one taught in this course opens here.
+      const elsewhere = !!node && "scope" in node && node.scope === "foundation";
+      const home = elsewhere ? teachingHref(node as StructureNode) : null;
+      const review: PrerequisiteRow["review"] = gap ? { kind: "check" } : home ? { kind: "link", href: home } : node && !elsewhere ? { kind: "open" } : null;
+      return { concept: item, warning, review, reason: gap ? reasonText(readinessData!.reason_code, readinessData!.reason, language) : undefined };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- derived from the loaded structure and readiness
+  }, [concept, foundation, readinessData, advice, gapTarget, index, language]);
+  // Opening a prerequisite keeps a way back to where the learner was.
+  const [returnTo, setReturnTo] = useState<{ id: string; via?: string; phase: LearningStepPhase; label: ConceptState["label"] } | null>(null);
+  function reviewRow(row: PrerequisiteRow) {
+    if (row.review?.kind === "check" && readinessData) { void reviewPrerequisite(readinessData, row.concept); return; }
+    if (row.review?.kind === "open" && concept && currentId) {
+      setReturnTo({ id: currentId, via: atVia, phase: activePhase, label: concept.label });
+      select(row.concept.concept_id);
+    }
+  }
+
+  const personalize = <div className={styles.popover} role="dialog" aria-label={t("Personalize", "تخصيص")}>
+    <h2>{t("Personalize", "تخصيص")}</h2>
+    <p>{t("Choose how explanations are presented.", "اختر طريقة عرض الشرح.")}</p>
+    <StylePicker id={styleId} value={style} onChange={value => { setStyle(value); reportPreference("style", value); if (value !== "default") recordChoice("style", value); }} tp={tp} />
+    <label>{t("Level of detail", "مستوى التفصيل")}
+      <select value={detail} onChange={event => { setDetail(event.target.value as TutorDetail); reportPreference("detail", event.target.value); recordChoice("detail", event.target.value); }} data-testid="personalize-detail">
+        <option value="brief">{t("Brief", "موجز")}</option>
+        <option value="standard">{t("Standard", "متوسط")}</option>
+        <option value="detailed">{t("Detailed", "مفصّل")}</option>
+      </select>
+    </label>
+    <label>{t("Explanation language", "لغة الشرح")}
+      <select value={explanationLanguage} onChange={event => { setExplanationLanguage(event.target.value as "ar" | "en" | ""); if (event.target.value) { reportPreference("language", event.target.value); recordChoice("language", event.target.value); } }} data-testid="personalize-language">
+        <option value="">{t("Same as the interface", "مثل لغة الواجهة")}</option>
+        <option value="en">English</option>
+        <option value="ar">العربية</option>
+      </select>
+    </label>
+    {learnedShown.length > 0 && <p data-testid="personalize-learned">{t("Some defaults here were learned from choices you made often. You can turn this off or lock your own answers in Settings.", "بعض الإعدادات الافتراضية هنا تعلّمها نوتش من اختيارات كررتها. يمكنك إيقاف ذلك أو تثبيت إجاباتك في الإعدادات.")}</p>}
+    <div className={styles.popoverActions}>
+      <button type="button" disabled={styleOverride === null && detailOverride === null && languageOverride === null} onClick={() => { setStyle(null); setDetail(null); setExplanationLanguage(null); }}>{t("Return to default", "العودة إلى الافتراضي")}</button>
+      <button type="button" onClick={() => setSettings(false)}>{t("Close", "إغلاق")}</button>
     </div>
+  </div>;
+
+  return <section className={styles.shell} aria-label={t("Lecture learning", "تعلّم المحاضرة")} data-testid="learning-workspace" data-focus={focus ? "on" : undefined} data-standalone={lecture ? "" : undefined}>
+    <WorkspaceHeader t={t} language={language === "ar" ? "ar" : "en"} standalone={!!lecture}
+      courseHref={`/student/courses/${encodeURIComponent(courseId)}${lecture ? "/lectures" : ""}`} courseCode={course.code} title={lectureTitle}
+      focus={focus} onFocus={setFocusMode} personalizeOpen={settings} onPersonalize={setSettings} personalize={personalize} />
+    {!online && <OfflineNotice />}
     <div className={styles.mobileNav} aria-label={t("Learning panels", "لوحات التعلّم")}>
       {panels.map(([id, label]) => <button key={id} type="button" aria-current={panel === id ? "page" : undefined} onClick={() => setPanel(id)}>{label}</button>)}
     </div>
-    {focus && <p className={styles.focusNote} role="status">{t("Focus Mode: the roadmap and chat are hidden. Open either from the side, or press Escape to leave.", "وضع التركيز: الخريطة والمحادثة مخفيتان. افتح أيّاً منهما من الجانب، أو اضغط Escape للخروج.")}</p>}
+    {focus && <p className="sr-only" role="status">{t("Focus Mode: the concepts and Notch Teacher are hidden. Open either from the side, or press Escape to leave.", "وضع التركيز: المفاهيم ومدرّس نوتش مخفيان. افتح أيّاً منهما من الجانب، أو اضغط Escape للخروج.")}</p>}
     <div className={styles.columns} data-panel={panel} data-roadmap={open.roadmap ? "open" : "collapsed"} data-support={open.support ? "open" : "collapsed"}>
-      <nav className={styles.roadmap} aria-label={t("Lecture roadmap", "خريطة المحاضرة")}>
-        <button type="button" className={styles.rail} onClick={() => toggle("roadmap")} aria-label={t("Show roadmap", "إظهار خريطة المحاضرة")} title={t("Show roadmap", "إظهار خريطة المحاضرة")} data-testid="show-roadmap"><ListTree size={18} aria-hidden="true" /></button>
-        <div className={styles.panelBody}>
-        <button type="button" className={styles.panelToggle} onClick={() => toggle("roadmap")} data-testid="hide-roadmap">{t("Hide roadmap", "إخفاء الخريطة")}</button>
-        <small>{lecture ? lecture.session_type === "lab" ? t("Lab", "معمل") : lecture.session_type === "tutorial" ? t("Tutorial", "جلسة تعليمية") : t("Lecture", "محاضرة") : t("Course", "مقرر")}</small>
-        <h2>{lectureTitle}</h2>
-        <progress aria-label={t("Learning position", "موضع التعلم")} max={steps.length || 1} value={at >= 0 ? at + 1 : 0} />
-        <p className={styles.progress}>{t(`Step ${Math.max(at + 1, 0)} of ${steps.length} · position, not completion`, `الخطوة ${Math.max(at + 1, 0)} من ${steps.length} · الموضع وليس الإكمال`)}</p>
-        {structure.loading && !structure.data && <p className={styles.progress} role="status">{t("Loading the lecture…", "جارٍ تحميل المحاضرة…")}</p>}
-        {groups.map(({ key, node }) => {
-          const nodeSteps = steps.filter(step => step.groupKey === key);
-          const item = (step: LearningStep, label: string) => {
-            const current = currentStep?.key === step.key;
-            return <li key={step.key}><button type="button" aria-current={current ? "step" : undefined} onClick={() => select(step.concept.concept_id, step.via, step.phase)}>
-              <span aria-hidden="true">{current ? "●" : "○"}</span><span>{label}</span>
-            </button></li>;
-          };
-          const parentExplanation = nodeSteps.find(step => !step.via && step.phase === "explanation");
-          const parentCheck = nodeSteps.find(step => !step.via && step.phase === "understanding-check");
-          const children = [...new Map(node.sub_concepts.map(sub => [sub.concept_id, sub])).values()];
-          return <details key={key} open className={styles.roadmapGroup}>
-            <summary><bdi dir="ltr">{node.label.en}</bdi>{node.evidence_band === "mastered" && <span className={styles.mastered}>{t("Mastered", "متقن")}</span>}</summary>
-            <ol>
-              {parentExplanation && item(parentExplanation, t("Explanation", "الشرح"))}
-              {children.map(sub => {
-                const childSteps = nodeSteps.filter(step => step.via === node.concept_id && step.concept.concept_id === sub.concept_id);
-                return <li key={`${key}:sub:${sub.concept_id}`} className={styles.roadmapSubgroup}>
-                  <span className={styles.roadmapConcept}><bdi dir="ltr">{sub.label.en}</bdi>{sub.evidence_band === "mastered" && <span className={styles.mastered}>{t("Mastered", "متقن")}</span>}</span>
-                  <ol>{childSteps.map(step => item(step, step.phase === "explanation" ? t("Explanation", "الشرح") : t("Understanding check", "اختبار الفهم")))}</ol>
-                </li>;
-              })}
-              {parentCheck && item(parentCheck, children.length ? t("Whole-concept understanding check", "اختبار فهم المفهوم بالكامل") : t("Understanding check", "اختبار الفهم"))}
-            </ol>
-          </details>;
-        })}
-        {!!foundations.length && <details open className={styles.roadmapGroup} data-testid="foundation-prerequisites">
-          <summary>{t("Prerequisites from other courses", "متطلبات سابقة من خارج المقرر")}</summary>
+      <LectureRoadmap t={t} text={text} heading={!lecture ? t("Course concepts", "مفاهيم المقرر") : lecture.session_type === "lab" ? t("Lab concepts", "مفاهيم المعمل")
+        : lecture.session_type === "tutorial" ? t("Tutorial concepts", "مفاهيم الجلسة التعليمية") : t("Lecture concepts", "مفاهيم المحاضرة")}
+        groups={groups} steps={steps} currentStep={currentStep} at={at} loading={structure.loading && !structure.data}
+        onSelect={step => { setReturnTo(null); select(step.concept.concept_id, step.via, step.phase); }} onHide={() => toggle("roadmap")} onShow={() => toggle("roadmap")}
+        foundations={!!foundations.length && <div className={styles.foundations} data-testid="foundation-prerequisites">
+          <h3>{t("Prerequisites from other courses", "متطلبات سابقة من خارج المقرر")}</h3>
           <ol>{foundations.map(node => <li key={`foundation:${node.concept_id}`}>
             <button type="button" aria-current={foundation?.concept_id === node.concept_id ? "step" : undefined} onClick={() => select(node.concept_id)}>
-              <span aria-hidden="true">↗</span><span><bdi dir="ltr">{node.label.en}</bdi>{node.taught_in && <> · {text(node.taught_in.title)}</>}</span>
+              <span aria-hidden="true">↗</span><span><bdi>{text(node.label)}</bdi>{node.taught_in && <> · {text(node.taught_in.title)}</>}</span>
             </button>
           </li>)}</ol>
-        </details>}
-        {lecture && <div className={styles.actions}><button type="button" className={styles.summaryLink} aria-pressed={showSummary} onClick={openSummary} data-testid="open-session-summary">{t("Session summary", "ملخص الجلسة")}</button></div>}
-        {advice && gapTarget && <p className={styles.warning}>{t("Review the prerequisite", "راجع المتطلب السابق")}: <bdi dir="ltr">{gapTarget.label.en}</bdi></p>}
-        </div>
-      </nav>
+        </div>}
+        footer={lecture && <button type="button" className={styles.summaryLink} aria-pressed={showSummary} onClick={openSummary} data-testid="open-session-summary"><ListChecks aria-hidden="true" />{t("Session summary", "ملخص الجلسة")}</button>} />
 
       <div className={styles.learning}>
-        <div className={styles.learningBar}>
-          <span className="sr-only">{t("Learning", "التعلّم")} / {name}</span>
-          <button type="button" aria-expanded={settings} onClick={() => setSettings(!settings)}>{t("Personalize", "تخصيص")}</button>
-        </div>
-        {settings && <div className={styles.popover} role="dialog" aria-label={t("Personalize", "تخصيص")}>
-          <h2>{t("Personalize", "تخصيص")}</h2>
-          <p>{t("Choose how explanations are presented.", "اختر طريقة عرض الشرح.")}</p>
-          <StylePicker id={styleId} value={style} onChange={value => { setStyle(value); reportPreference("style", value); if (value !== "default") recordChoice("style", value); }} tp={tp} />
-          <label>{t("Level of detail", "مستوى التفصيل")}
-            <select value={detail} onChange={event => { setDetail(event.target.value as TutorDetail); reportPreference("detail", event.target.value); recordChoice("detail", event.target.value); }} data-testid="personalize-detail">
-              <option value="brief">{t("Brief", "موجز")}</option>
-              <option value="standard">{t("Standard", "متوسط")}</option>
-              <option value="detailed">{t("Detailed", "مفصّل")}</option>
-            </select>
-          </label>
-          <label>{t("Explanation language", "لغة الشرح")}
-            <select value={explanationLanguage} onChange={event => { setExplanationLanguage(event.target.value as "ar" | "en" | ""); if (event.target.value) { reportPreference("language", event.target.value); recordChoice("language", event.target.value); } }} data-testid="personalize-language">
-              <option value="">{t("Same as the interface", "مثل لغة الواجهة")}</option>
-              <option value="en">English</option>
-              <option value="ar">العربية</option>
-            </select>
-          </label>
-          {learnedShown.length > 0 && <p data-testid="personalize-learned">{t("Some defaults here were learned from choices you made often. You can turn this off or lock your own answers in Settings.", "بعض الإعدادات الافتراضية هنا تعلّمها نوتش من اختيارات كررتها. يمكنك إيقاف ذلك أو تثبيت إجاباتك في الإعدادات.")}</p>}
-          <button type="button" disabled={styleOverride === null && detailOverride === null && languageOverride === null} onClick={() => { setStyle(null); setDetail(null); setExplanationLanguage(null); }}>{t("Return to default", "العودة إلى الافتراضي")}</button>
-          <button type="button" onClick={() => setSettings(false)}>{t("Close", "إغلاق")}</button>
-        </div>}
         <div className={styles.lesson}>
           {showSummary && lecture ? <SessionSummaryPanel summary={summary} t={t} text={text} onClose={closeSummary}
             onOpen={(id, phase) => select(id, undefined, phase)} /> : !concept ? <>
@@ -347,19 +340,15 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
             <PanelStatus loading={structure.loading || courseNext.loading} error={structure.error ?? courseNext.error} onRetry={structure.error ? structure.retry : courseNext.retry} empty={!!structure.data}
               emptyText={index.size ? tp(UI.chooseConcept) : t("No learning concepts are available here yet.", "لا توجد مفاهيم تعلم متاحة هنا بعد.")} />
           </> : <>
-            <p className={styles.eyebrow}><bdi>{course.code}</bdi>{at >= 0 && <> · {t(`Step ${at + 1} of ${steps.length}`, `الخطوة ${at + 1} من ${steps.length}`)}</>}</p>
-            <h1 id="concept-title">{name}</h1>
-            <p className={styles.lead}>
-              {entry?.parent ? <>{t("Part of", "جزء من")} <button type="button" onClick={() => select(entry.parent!.concept_id)}><bdi dir="ltr">{entry.parent.label.en}</bdi></button>{otherParents.length ? <> · {tp(UI.alsoPartOf)}: {otherParents.map((parent, i) => <span key={parent.concept_id}>{i > 0 && ", "}<button type="button" onClick={() => select(parent.concept_id)}><bdi dir="ltr">{parent.label.en}</bdi></button></span>)}</> : null}</>
-                : prerequisites.length ? <>{t("Builds on", "يعتمد على")} {prerequisites.map((node, i) => <span key={node.concept_id}>{i > 0 && ", "}<button type="button" onClick={() => select(node.concept_id)}><bdi dir="ltr">{node.label.en}</bdi></button></span>)}</>
-                  : t("Start with the core idea of this concept.", "ابدأ بالفكرة الأساسية لهذا المفهوم.")}
-            </p>
+            {returnTo && returnTo.id !== currentId && <button type="button" className={styles.returnChip} onClick={() => { const back = returnTo; setReturnTo(null); select(back.id, back.via, back.phase); }}>
+              <ArrowLeft aria-hidden="true" className="rtl:-scale-x-100" />{t("Back to", "العودة إلى")} <bdi>{text(returnTo.label)}</bdi></button>}
+            <h1 id="concept-title">{text(concept.label)}</h1>
+            {entry?.parent && <p className={styles.lead}>
+              {t("Part of", "جزء من")} <button type="button" onClick={() => select(entry.parent!.concept_id)}><bdi>{text(entry.parent.label)}</bdi></button>{otherParents.length ? <> · {tp(UI.alsoPartOf)}: {otherParents.map((parent, i) => <span key={parent.concept_id}>{i > 0 && ", "}<button type="button" onClick={() => select(parent.concept_id)}><bdi>{text(parent.label)}</bdi></button></span>)}</> : null}
+            </p>}
+            <PrerequisiteCard t={t} text={text} language={language === "ar" ? "ar" : "en"} rows={prerequisiteRows} disabled={actionBusy || !online} onReview={reviewRow} />
 
             <ApiFeedback error={actionError} t={t} />
-            {advice && readiness.data && gapTarget && <div className={styles.notice} role="note">
-              {reasonText(readiness.data.reason_code, readiness.data.reason, language)}
-              <div className={styles.actions}><button type="button" disabled={actionBusy || !online} onClick={() => { void reviewPrerequisite(readiness.data!, gapTarget); }}>{t("Review prerequisite", "راجع المتطلب السابق")}</button></div>
-            </div>}
             {check && <DiagnosisPanel courseId={courseId} episode={check.episode} disabled={!online || actionBusy}
               onEpisode={episode => updateEpisode(check, episode)}
               onReturn={() => {
@@ -382,7 +371,7 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
                 onDetour={() => { setCheck(null); setRefresh(n => n + 1); }} refresh={refresh} />}
             </div>
             <section hidden={activePhase !== "understanding-check"} className={styles.check} aria-labelledby="practice-title" data-testid="learning-understanding-check">
-              <h2 id="practice-title">{t("Understanding check", "اختبار الفهم")}{check && <> · <bdi dir="ltr">{check.prerequisite.label.en}</bdi></>}</h2>
+              <h2 id="practice-title">{t("Understanding check", "اختبار الفهم")}{check && <> · <bdi>{text(check.prerequisite.label)}</bdi></>}</h2>
               {practiceConcept && (check && check.episode.stage !== "closed"
                 ? <PracticeCard key={`episode:${check.episode.id}:${check.episode.stage}`} courseId={courseId} objectiveId={practiceConcept.objective_id} disabled={!online} episodeId={check.episode.id} onAnswered={() => setRefresh(n => n + 1)} />
                 : <PracticeCard key={`practice:${releaseId}:${practiceConcept.objective_id}`} courseId={courseId} objectiveId={practiceConcept.objective_id} disabled={!online} onAnswered={() => setRefresh(n => n + 1)} />)}
@@ -390,31 +379,32 @@ function CourseLearningPage({ courseId, conceptId, objectiveId, viaId, lecture }
             </>}
 
             <div className={styles.bottomNav}>
-              <button type="button" disabled={at <= 0} onClick={() => go(-1)}>{t("← Previous", "→ السابق")}</button>
+              <button type="button" disabled={at <= 0} onClick={() => go(-1)}><ArrowLeft aria-hidden="true" className="rtl:-scale-x-100" />{t("Previous", "السابق")}</button>
               <span>{activePhase === "explanation" ? t("Explanation", "الشرح") : t("Understanding check", "اختبار الفهم")}</span>
               {lecture && at >= 0 && at === steps.length - 1
-                ? <button type="button" onClick={openSummary}>{t("Session summary →", "ملخص الجلسة ←")}</button>
-                : <button type="button" disabled={at < 0 || at >= steps.length - 1} onClick={() => go(1)}>{t("Continue →", "متابعة ←")}</button>}
+                ? <button type="button" onClick={openSummary}>{t("Session summary", "ملخص الجلسة")}<ArrowRight aria-hidden="true" className="rtl:-scale-x-100" /></button>
+                : <button type="button" disabled={at < 0 || at >= steps.length - 1} onClick={() => go(1)}>{t("Continue", "متابعة")}<ArrowRight aria-hidden="true" className="rtl:-scale-x-100" /></button>}
             </div>
           </>}
         </div>
       </div>
 
       <aside className={styles.support} aria-label={t("Learning support", "دعم التعلّم")}>
-        <button type="button" className={styles.rail} onClick={() => toggle("support")} aria-label={t("Show chat and content", "إظهار المحادثة والمحتوى")} title={t("Show chat and content", "إظهار المحادثة والمحتوى")} data-testid="show-support"><MessageSquare size={18} aria-hidden="true" /></button>
+        <button type="button" className={styles.rail} onClick={() => toggle("support")} aria-label={t("Show Notch Teacher", "إظهار مدرّس نوتش")} title={t("Show Notch Teacher", "إظهار مدرّس نوتش")} data-testid="show-support"><Sparkles size={18} aria-hidden="true" /></button>
         <div className={styles.panelBody}>
-        <div className={styles.supportHead}>
-          <div className={styles.tabs} role="tablist">
+          <div className={styles.cardHead}>
+            <h2><Sparkles aria-hidden="true" className={styles.sparkle} />{t("Notch Teacher", "مدرّس نوتش")}</h2>
+            <button type="button" className={styles.iconButton} onClick={() => toggle("support")} aria-label={t("Hide Notch Teacher", "إخفاء مدرّس نوتش")} title={t("Hide Notch Teacher", "إخفاء مدرّس نوتش")} data-testid="hide-support"><ChevronsRight aria-hidden="true" className="rtl:-scale-x-100" /></button>
+          </div>
+          <div className={styles.tabs} role="tablist" aria-label={t("Notch Teacher", "مدرّس نوتش")}>
             <button type="button" role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")}>{t("Chat", "المحادثة")}</button>
             <button type="button" role="tab" aria-selected={tab === "content"} onClick={() => setTab("content")}>{t("Content", "المحتوى")}</button>
           </div>
-          <button type="button" className={styles.panelToggle} onClick={() => toggle("support")} data-testid="hide-support">{t("Hide", "إخفاء")}</button>
-        </div>
-        {tab === "chat"
-          ? <LessonChat key={practiceConcept?.objective_id ?? "none"} courseId={courseId} concept={practiceConcept} disabled={!online} />
-          : lecture
-            ? <LectureDocument url={`/api/v1/courses/${encodeURIComponent(courseId)}/lectures/${encodeURIComponent(lecture.key)}/document`} title={lecture.title} />
-            : <div className={styles.content}><p>{t("Open a lecture from the Lectures tab to read its file here.", "افتح محاضرة من تبويب المحاضرات لقراءة ملفها هنا.")}</p></div>}
+          {tab === "chat"
+            ? <LessonChat key={practiceConcept?.objective_id ?? "none"} courseId={courseId} concept={practiceConcept} disabled={!online} />
+            : lecture
+              ? <LectureDocument url={`/api/v1/courses/${encodeURIComponent(courseId)}/lectures/${encodeURIComponent(lecture.key)}/document`} title={lecture.title} />
+              : <div className={styles.content}><p>{t("Open a lecture from the Lectures tab to read its file here.", "افتح محاضرة من تبويب المحاضرات لقراءة ملفها هنا.")}</p></div>}
         </div>
       </aside>
     </div>

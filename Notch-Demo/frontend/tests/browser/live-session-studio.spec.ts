@@ -13,6 +13,15 @@ const structure = {
     { key: "L2", title: "Lecture 2", concepts: [{ concept_id: "k3", objective_id: "o-k3", label: { en: "Random forests", ar: "الغابات العشوائية" }, p_mastery: 0.2, n_evidence: 1, evidence_band: "developing", state: "available", scope: "course", prerequisite_ids: [], sub_concepts: [] }] },
   ],
 };
+// The same course where Random forests builds on two concepts from Lecture 1: one mastered, one not yet practised.
+const withPrerequisites = {
+  ...structure,
+  lectures: [
+    { ...structure.lectures[0], concepts: [{ ...structure.lectures[0].concepts[0], evidence_band: "mastered" },
+      { concept_id: "k2", objective_id: "o-k2", label: { en: "Decision trees", ar: "أشجار القرار" }, p_mastery: 0, n_evidence: 0, evidence_band: "not_assessed", state: "available", scope: "course", prerequisite_ids: [], sub_concepts: [] }] },
+    { ...structure.lectures[1], concepts: [{ ...structure.lectures[1].concepts[0], prerequisite_ids: ["k1", "k2"] }] },
+  ],
+};
 const expression = (id: string): CanvasExpression => [{ op: "variable", id }, { op: "constant", value: 2 }, { op: "multiply" }];
 function canvasAt(x: number): ComposableTeachingCanvas {
   const y = x * 2;
@@ -65,7 +74,7 @@ const openEpisode: DiagnosisEpisode = { id: "ep-1", target, prerequisite: functi
   outcome: null, reassessment: null, exit_reason: null, answers: { diagnosing: 0, remediating: 0, reassessing: 0 }, nested_candidates: [],
   policy_version: "d43-provisional-1", created_at: "2026-12-07T10:10:00Z", closed_at: null };
 const wrongCheckpoint = { role: "system" as const, kind: "checkpoint", text: "Checkpoint answered; the answer was not correct." };
-async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boards?: boolean; steps?: boolean; labs?: TeachingSession["labs"]; detour?: boolean; personalization?: Personalization } = {}) {
+async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boards?: boolean; steps?: boolean; labs?: TeachingSession["labs"]; detour?: boolean; personalization?: Personalization; prerequisites?: boolean } = {}) {
   const seen: { method: string; path: string; body?: Record<string, unknown> }[] = [];
   let saved: TeachingSession | null = null;
   let episode: DiagnosisEpisode | null = null;
@@ -84,7 +93,7 @@ async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boar
     if (path === "/courses/C1/learning/studio-events") return json({ recorded: false });
     if (path === "/courses") return json({ items: [course], next_cursor: null });
     if (path === "/courses/C1/path") return json({ next: { next_objective_id: "o-k3", reason_code: "continue" }, objectives: [] });
-    if (path === "/courses/C1/learning/structure") return json(structure);
+    if (path === "/courses/C1/learning/structure") return json(options.prerequisites ? withPrerequisites : structure);
     if (path === "/courses/C1/learning/readiness") {
       const objective = url.searchParams.get("objective_id") ?? "o-k3";
       const target = { concept_id: objective.slice(2), objective_id: objective, label: { en: "Random forests", ar: "الغابات العشوائية" }, p_mastery: 0.2, n_evidence: 1, evidence_band: "developing" };
@@ -132,6 +141,9 @@ async function mockStudioApi(page: Page, options: { slowContinue?: boolean; boar
         saved = { ...saved, state: "completed", updated_at: "2026-12-07T10:07:00Z" };
       } else if (body?.action === "continue") {
         saved = { ...saved, turns: [...saved.turns, { role: "teacher", kind: "continue", text: "Doubling the input doubles the output.", citations: ["e1"], strategy: "worked_example", next_action: "reflect", response_interpretation: "not_assessed" }], updated_at: "2026-12-07T10:04:00Z" };
+      } else if (body?.action === "respond") {
+        saved = { ...saved, state: "feedback", pending_question: "What happens when the input is zero?", turns: [...saved.turns, { role: "student", kind: "respond", text: String(body.text) },
+          { role: "teacher", kind: "respond", text: "Right: a bigger input gives a bigger output.", citations: ["e1"], strategy: "inquiry", next_action: "ask", response_interpretation: "understood" }], updated_at: "2026-12-07T10:15:00Z" };
       } else if (body?.action === "return") {
         saved = { ...saved, pending_question: undefined, turns: [...saved.turns, { role: "teacher", kind: "return", text: "Return to the objective." }], updated_at: "2026-12-07T10:03:00Z" };
       }
@@ -161,7 +173,13 @@ test("Session Studio keeps grounded teaching, reactive canvas controls, interrup
   const teacher = page.getByRole("region", { name: "Interactive teacher" });
   await expect(teacher.getByRole("button", { name: "Start teaching" })).toBeVisible();
   await teacher.getByRole("button", { name: "Start teaching" }).click();
+  await expect(teacher.getByTestId("lesson-step")).toHaveText("Step 1 of 3 · Learn");
+  // The teacher's explanation waits behind a fold; the approach and sources are in the lesson details.
+  await expect(teacher.getByText("A function maps each input to an output.")).toBeHidden();
+  await teacher.getByText("Teacher's explanation").click();
   await expect(teacher.getByText("A function maps each input to an output.")).toBeVisible();
+  await expect(teacher.getByText("Approach: Interactive experiment · Next: Investigate")).toBeHidden();
+  await teacher.getByRole("button", { name: "Lesson details" }).click();
   await expect(teacher.getByText("Approach: Interactive experiment · Next: Investigate")).toBeVisible();
   await expect(teacher.getByText("Next: Investigate")).toBeVisible();
   await expect(teacher.getByText("Course sources: e1")).toBeVisible();
@@ -169,21 +187,26 @@ test("Session Studio keeps grounded teaching, reactive canvas controls, interrup
 
   const slider = teacher.getByRole("slider");
   await slider.press("End");
-  await expect(teacher.getByText("f(10) = 20")).toBeVisible();
+  // The formula is typeset; screen readers get its original text as the name.
+  await expect(teacher.getByRole("math", { name: "f(10) = 20" })).toBeVisible();
   await expect(teacher.getByRole("img", { name: "Graph: (0, 0); (10, 20)" })).toBeVisible();
   await expect.poll(() => seen.some(call => call.path.endsWith("/actions") && call.body?.action === "interact" && call.body.value === 10)).toBe(true);
 
   await page.reload();
-  await expect(teacher.getByText("f(10) = 20")).toBeVisible();
+  await expect(teacher.getByRole("math", { name: "f(10) = 20" })).toBeVisible();
   await expect.poll(() => seen.filter(call => call.method === "GET" && call.path === "/courses/C1/learning/teaching").length).toBeGreaterThan(1);
   await teacher.getByRole("button", { name: "Interrupt with a question" }).click();
   await teacher.getByRole("textbox", { name: "Ask the teacher" }).fill("Why does the output double?");
   await teacher.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(teacher.getByText("Open teaching question: Why does the output double?")).toBeVisible();
   await expect.poll(() => seen.some(call => call.body?.action === "ask" && call.body.text === "Why does the output double?")).toBe(true);
+  // The open question and the answer box under it are the "Your turn" step.
+  await teacher.getByRole("button", { name: "Next: Your turn" }).click();
+  await expect(teacher.getByText("Open teaching question: Why does the output double?")).toBeVisible();
+  await expect(teacher.getByRole("textbox", { name: "Respond to the teaching question" })).toBeVisible();
   await teacher.getByRole("button", { name: "Return to objective" }).click();
   await expect.poll(() => seen.some(call => call.body?.action === "return")).toBe(true);
 
+  await teacher.getByRole("button", { name: "Next: Check" }).click();
   await teacher.getByRole("button", { name: "Open understanding check" }).click();
   await expect(page.getByTestId("learning-explanation")).toBeHidden();
   await expect(page.getByTestId("learning-understanding-check")).toBeVisible();
@@ -198,19 +221,49 @@ test("Session Studio keeps themes and panel navigation usable on a narrow screen
   const lightTheme = page.getByRole("button", { name: "Light theme" });
   await lightTheme.click();
   const lightCanvas = await shell.evaluate(element => getComputedStyle(element).backgroundColor);
-  await page.getByRole("button", { name: "Midnight theme" }).click();
+  await page.getByRole("button", { name: "Dark theme" }).click();
   const darkCanvas = await shell.evaluate(element => getComputedStyle(element).backgroundColor);
   expect(darkCanvas).not.toBe(lightCanvas);
 
-  await expect(page.getByRole("button", { name: "Roadmap", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Roadmap", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Concepts", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Concepts", exact: true }).click();
   await expect(shell.locator(":scope > div[data-panel]")).toHaveAttribute("data-panel", "roadmap");
-  await page.getByRole("button", { name: "Chat / Content" }).click();
+  await page.getByRole("button", { name: "Notch Teacher", exact: true }).click();
   await expect(shell.locator(":scope > div[data-panel]")).toHaveAttribute("data-panel", "support");
   await page.getByRole("button", { name: "Learning", exact: true }).click();
   await expect(shell.locator(":scope > div[data-panel]")).toHaveAttribute("data-panel", "learning");
   await expect(page.getByRole("region", { name: "Interactive teacher" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("Prerequisites: each shows its mastery, all can be listed, and Review opens one with a way back", async ({ page }) => {
+  const seen = await mockStudioApi(page, { prerequisites: true });
+  await page.goto("/student/courses/C1/lectures/L2");
+  await expect(page.getByRole("heading", { level: 1, name: "Random forests" })).toBeVisible();
+  // Opening a concept to learn it shows it as in progress, never as mastered.
+  const roadmap = page.getByRole("navigation", { name: "Lecture roadmap" });
+  await expect(roadmap.getByRole("button", { name: /^Random forests/ })).toContainText("In progress");
+  await expect(roadmap.getByRole("button", { name: /^Random forests/ })).not.toContainText("Mastered");
+
+  const card = page.getByTestId("prerequisites");
+  await expect(card.getByText("Linear regression", { exact: true })).toBeVisible();
+  await expect(card.getByText("Mastered", { exact: true })).toBeVisible();
+  await expect(card.getByText("Decision trees", { exact: true })).toHaveCount(0);
+  const all = card.getByRole("button", { name: "All prerequisites (2)" });
+  await expect(all).toHaveAttribute("aria-expanded", "false");
+  await all.click();
+  await expect(card.getByText("Decision trees", { exact: true })).toBeVisible();
+  await expect(card.getByText("Not yet assessed", { exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Show fewer" })).toHaveAttribute("aria-expanded", "true");
+
+  // Reviewing a prerequisite that is not a gap just opens it (no check starts), with a way back.
+  await card.getByRole("button", { name: "Review prerequisite: Linear regression" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Linear regression" })).toBeVisible();
+  expect(seen.some(call => call.path.includes("/learning/diagnosis") && call.method === "POST"), "opening a prerequisite starts no check").toBe(false);
+  const back = page.getByRole("button", { name: "Back to Random forests" });
+  await back.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Random forests" })).toBeVisible();
+  await expect(back).toHaveCount(0);
 });
 
 test("Studio shell collapses each side panel per learner, keeps the tutor reachable in Focus Mode and revisits earlier segments", async ({ page }) => {
@@ -220,13 +273,15 @@ test("Studio shell collapses each side panel per learner, keeps the tutor reacha
   const columns = shell.locator(":scope > div[data-panel]");
   const roadmap = page.getByRole("navigation", { name: "Lecture roadmap" });
   const support = page.getByRole("complementary", { name: "Learning support" });
-  await expect(roadmap.getByRole("heading", { name: "Lecture 2" })).toBeVisible();
+  await expect(roadmap.getByRole("heading", { name: "Lecture concepts" })).toBeVisible();
+  // The lecture's name sits in the workspace header, after the course code.
+  await expect(shell.locator("header").getByText("Lecture 2", { exact: true })).toBeVisible();
   await expect(support.getByRole("tab", { name: "Chat" })).toBeVisible();
 
   // Each side panel collapses on its own, and the choice survives a reload for this learner.
   await page.getByTestId("hide-roadmap").click();
   await expect(columns).toHaveAttribute("data-roadmap", "collapsed");
-  await expect(roadmap.getByRole("heading", { name: "Lecture 2" })).toBeHidden();
+  await expect(roadmap.getByRole("heading", { name: "Lecture concepts" })).toBeHidden();
   await expect(support.getByRole("tab", { name: "Chat" })).toBeVisible();
   await page.getByTestId("hide-support").click();
   await expect(columns).toHaveAttribute("data-support", "collapsed");
@@ -236,38 +291,49 @@ test("Studio shell collapses each side panel per learner, keeps the tutor reacha
   await expect(columns).toHaveAttribute("data-roadmap", "collapsed");
   await expect(columns).toHaveAttribute("data-support", "collapsed");
   await page.getByRole("button", { name: "Show roadmap" }).click();
-  await page.getByRole("button", { name: "Show chat and content" }).click();
-  await expect(roadmap.getByRole("heading", { name: "Lecture 2" })).toBeVisible();
+  await page.getByRole("button", { name: "Show Notch Teacher" }).click();
+  await expect(roadmap.getByRole("heading", { name: "Lecture concepts" })).toBeVisible();
   await expect(support.getByRole("tab", { name: "Chat" })).toBeVisible();
 
   // Focus Mode hides both panels without changing the saved layout; the tutor opens from the side.
   const focus = page.getByTestId("focus-mode");
   await focus.click();
-  await expect(focus).toHaveAttribute("aria-pressed", "true");
-  await expect(roadmap.getByRole("heading", { name: "Lecture 2" })).toBeHidden();
+  await expect(focus).toHaveAccessibleName("Exit Focus");
+  await expect(shell).toHaveAttribute("data-focus", "on");
+  await expect(roadmap.getByRole("heading", { name: "Lecture concepts" })).toBeHidden();
   await expect(support.getByRole("tab", { name: "Chat" })).toBeHidden();
-  await page.getByRole("button", { name: "Show chat and content" }).click();
+  await page.getByRole("button", { name: "Show Notch Teacher" }).click();
   await expect(support.getByRole("tab", { name: "Chat" })).toBeVisible();
-  await expect(roadmap.getByRole("heading", { name: "Lecture 2" })).toBeHidden();
+  await expect(roadmap.getByRole("heading", { name: "Lecture concepts" })).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem("notch.studio.layout.v1:s"))).toBe(JSON.stringify({ roadmapCollapsed: false, supportCollapsed: false }));
   await page.keyboard.press("Escape");
-  await expect(focus).toHaveAttribute("aria-pressed", "false");
-  await expect(roadmap.getByRole("heading", { name: "Lecture 2" })).toBeVisible();
+  await expect(focus).toHaveAccessibleName("Focus Mode");
+  await expect(shell).not.toHaveAttribute("data-focus", "on");
+  await expect(roadmap.getByRole("heading", { name: "Lecture concepts" })).toBeVisible();
 
   // The timeline lists teacher segments; an earlier one can be reread, then the latest returns.
   const teacher = page.getByRole("region", { name: "Interactive teacher" });
   await teacher.getByRole("button", { name: "Start teaching" }).click();
+  await teacher.getByText("Teacher's explanation").click();
   await expect(teacher.getByText("A function maps each input to an output.")).toBeVisible();
   await expect(page.getByTestId("session-timeline")).toHaveCount(0);
+  await teacher.getByRole("button", { name: "Next: Your turn" }).click();
+  await teacher.getByRole("button", { name: "Skip to the check" }).click();
   await teacher.getByRole("button", { name: "Next teaching segment" }).click();
   await expect(teacher.getByTestId("teacher-segment")).toContainText("Doubling the input doubles the output.");
+  // The segment history lives in the lesson details.
   const timeline = teacher.getByRole("navigation", { name: "Session timeline" });
+  await expect(timeline).toBeHidden();
+  await teacher.getByRole("button", { name: "Lesson details" }).click();
   await expect(timeline.getByRole("button")).toHaveCount(2);
   await expect(timeline.getByRole("button", { name: "2 Next segment · Worked example" })).toHaveAttribute("aria-current", "step");
   const actions = seen.filter(call => call.path.endsWith("/actions")).length;
   await timeline.getByRole("button", { name: "1 Teaching segment · Interactive experiment" }).click();
   await expect(teacher.getByTestId("teacher-segment")).toContainText("A function maps each input to an output.");
   await expect(teacher.getByText("Reviewing segment 1 of 2.", { exact: false })).toBeVisible();
+  // Choosing a segment closes the details so the reread segment is in view.
+  await expect(timeline).toBeHidden();
+  await teacher.getByRole("button", { name: "Lesson details" }).click();
   await expect(timeline.getByRole("button", { name: "1 Teaching segment · Interactive experiment" })).toHaveAttribute("aria-current", "step");
   await expect(timeline.getByRole("button", { name: "2 Next segment · Worked example" })).not.toHaveAttribute("aria-current", "step");
   await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toHaveCount(0);
@@ -275,7 +341,8 @@ test("Studio shell collapses each side panel per learner, keeps the tutor reacha
   expect(seen.filter(call => call.path.endsWith("/actions")).length, "rereading a segment is client-side only").toBe(actions);
   await teacher.getByRole("button", { name: "Back to the latest segment" }).click();
   await expect(teacher.getByTestId("teacher-segment")).toContainText("Doubling the input doubles the output.");
-  await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toBeVisible();
+  await expect(teacher.getByTestId("teacher-segment").getByText("Doubling the input doubles the output.")).toBeVisible();
+  await expect(teacher.getByRole("button", { name: "Next: Your turn" })).toBeVisible();
 });
 
 test("Teaching states: a graded checkpoint pauses the teacher, counts once and hands back; a question interrupts a pending segment", async ({ page }) => {
@@ -286,17 +353,22 @@ test("Teaching states: a graded checkpoint pauses the teacher, counts once and h
   await expect(teacher.getByTestId("teaching-state")).toHaveText("Now: Explaining");
 
   // A question while the next segment is still being prepared interrupts it instead of waiting.
+  await teacher.getByRole("button", { name: "Next: Your turn" }).click();
+  await teacher.getByRole("button", { name: "Skip to the check" }).click();
   await teacher.getByRole("button", { name: "Next teaching segment" }).click();
   await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toBeDisabled();
   const ask = teacher.getByRole("textbox", { name: "Interrupt with a question" });
   await expect(ask).toBeEnabled();
   await ask.fill("Is f linear?");
   await teacher.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(teacher.getByText("Open teaching question: Is f linear?")).toBeVisible();
   await expect(teacher.getByTestId("teaching-state")).toHaveText("Now: Waiting for your answer");
   await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toBeEnabled();
+  // The progress bar goes back to an earlier step: the question is waiting in "Your turn".
+  await teacher.getByRole("list", { name: "Lesson steps" }).getByRole("button", { name: "Step 2: Your turn" }).click();
+  await expect(teacher.getByText("Open teaching question: Is f linear?")).toBeVisible();
 
   // The graded checkpoint shows one bank question; the teacher's own actions are hidden meanwhile.
+  await teacher.getByRole("button", { name: "Skip to the check" }).click();
   await teacher.getByRole("button", { name: "Graded checkpoint" }).click();
   const checkpoint = teacher.getByTestId("teaching-checkpoint");
   await expect(checkpoint.getByText("Which output does f(4) give?")).toBeVisible();
@@ -335,14 +407,14 @@ test("Whiteboard: a board reveals step by step, survives a reload, and an earlie
   await expect(board.getByText("y = 2x")).toBeVisible();
   await expect(board.getByText("Start from the rule.")).toBeVisible();
   await expect(board.getByText("print(2 * x)")).toHaveCount(0);
-  await expect(teacher.getByTestId("board-reveal").getByRole("status")).toHaveText("Board step 1 / 3");
+  await expect(teacher.getByTestId("lesson-step")).toHaveText("Step 1 of 5 · Board 1");
 
-  await teacher.getByRole("button", { name: "Reveal next step" }).click();
+  await teacher.getByRole("button", { name: "Next: Board 2" }).click();
   await expect(board.getByText("print(2 * x)")).toBeVisible();
   await expect(board.getByRole("img", { name: /Whiteboard/ })).toHaveCount(0);
   await page.reload();
   await expect(board.getByText("print(2 * x)")).toBeVisible();
-  await expect(teacher.getByTestId("board-reveal").getByRole("status")).toHaveText("Board step 2 / 3");
+  await expect(teacher.getByTestId("lesson-step")).toHaveText("Step 2 of 5 · Board 2");
   await teacher.getByRole("button", { name: "Show the whole board" }).click();
   const diagram = board.getByRole("img", { name: "Whiteboard: Input x → Double; Double → Output y" });
   await expect(diagram).toBeVisible();
@@ -351,9 +423,13 @@ test("Whiteboard: a board reveals step by step, survives a reload, and an earlie
   await expect(teacher.getByRole("button", { name: "Replay from the first step" })).toBeVisible();
 
   // A new segment brings a new board; the earlier segment shows its own board again, read only.
+  await expect(teacher.getByTestId("lesson-step")).toHaveText("Step 3 of 5 · Board 3");
+  await teacher.getByRole("button", { name: "Next: Your turn" }).click();
+  await teacher.getByRole("button", { name: "Skip to the check" }).click();
   await teacher.getByRole("button", { name: "Next teaching segment" }).click();
   await expect(teacher.getByTestId("teacher-segment")).toContainText("Now try the slider.");
-  await expect(teacher.getByTestId("board-reveal")).toHaveCount(0);
+  await expect(teacher.getByTestId("lesson-step")).toHaveText("Step 1 of 3 · Learn");
+  await teacher.getByRole("button", { name: "Lesson details" }).click();
   await teacher.getByRole("navigation", { name: "Session timeline" }).getByRole("button").first().click();
   const earlier = teacher.getByTestId("segment-board");
   await expect(earlier.getByRole("img", { name: /Whiteboard: Input x/ })).toBeVisible();
@@ -367,7 +443,11 @@ test("Step board: a course session's sections read as one board, and choosing a 
   const teacher = page.getByRole("region", { name: "Interactive teacher" });
   await teacher.getByRole("button", { name: "Start teaching" }).click();
   const board = teacher.getByRole("group", { name: "Interactive teaching canvas" });
-  await expect(board).toContainText("Random forests");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Random forests");
+  await expect(teacher.getByTestId("lesson-step")).toHaveText("Step 1 of 5 · Key idea");
+  // One section at a time: the current one fills the board, the others wait as chips.
+  await expect(board).toContainText("Regression predicts a continuous number");
+  await expect(board).not.toContainText("House size in, price out");
   const steps = board.getByRole("list", { name: "Grounded teaching sequence" }).getByRole("button");
   await expect(steps).toHaveCount(3);
   await expect(steps.first()).toHaveAttribute("aria-current", "step");
@@ -375,11 +455,16 @@ test("Step board: a course session's sections read as one board, and choosing a 
   await steps.nth(1).click();
   await expect(steps.nth(1)).toHaveAttribute("aria-current", "step");
   await expect(steps.first()).not.toHaveAttribute("aria-current", "step");
-  expect(seen.filter(call => call.body?.action === "focus").map(call => call.body?.index)).toEqual([1]);
+  await expect(board).toContainText("House size in, price out");
+  await expect(teacher.getByTestId("lesson-step")).toHaveText("Step 2 of 5 · Example");
+  await teacher.getByRole("button", { name: "Next: Common mistake" }).click();
+  await expect(steps.nth(2)).toHaveAttribute("aria-current", "step");
+  expect(seen.filter(call => call.body?.action === "focus").map(call => call.body?.index)).toEqual([1, 2]);
 
   await page.getByRole("button", { name: "Switch to Arabic" }).click();
   const arabicBoard = page.getByRole("group", { name: "سبورة التدريس التفاعلية" });
-  await expect(arabicBoard).toContainText("الغابات العشوائية");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("الغابات العشوائية");
+  await expect(arabicBoard).toContainText("خطأ شائع");
   await expect(arabicBoard.getByRole("list", { name: "تسلسل تدريس مستند إلى المقرر" }).getByRole("button")).toHaveCount(3);
   if (process.env.STEP_SHOTS) {
     await page.getByRole("button", { name: "Switch to English" }).click();
@@ -388,6 +473,62 @@ test("Step board: a course session's sections read as one board, and choosing a 
     await page.getByRole("button", { name: "Switch to Arabic" }).click();
     await page.getByRole("region", { name: "المدرّس التفاعلي" }).screenshot({ path: `${process.env.STEP_SHOTS}/step-ar-phone.png` });
   }
+});
+
+test("Guided lesson: one step at a time, an answer under its question, the teacher's feedback, then the graded check", async ({ page }) => {
+  const seen = await mockStudioApi(page);
+  await page.goto("/student/courses/C1/lectures/L2");
+  const teacher = page.getByRole("region", { name: "Interactive teacher" });
+  await teacher.getByRole("button", { name: "Start teaching" }).click();
+  await expect(teacher.getByRole("list", { name: "Lesson steps" }).getByRole("button")).toHaveCount(3);
+  await expect(teacher.getByRole("button", { name: "Step 1: Learn" })).toHaveAttribute("aria-current", "step");
+
+  await teacher.getByRole("button", { name: "Next: Your turn" }).click();
+  await expect(teacher.getByTestId("lesson-step")).toHaveText("Step 2 of 3 · Your turn");
+  await expect(teacher.getByTestId("composable-teaching-canvas")).toHaveCount(0);
+  const send = teacher.getByRole("button", { name: "Send answer" });
+  await expect(send).toBeDisabled();
+  await teacher.getByRole("textbox", { name: "Respond to the teaching question" }).fill("The output grows too");
+  await send.click();
+  await expect.poll(() => seen.filter(call => call.body?.action === "respond").map(call => call.body?.text)).toEqual(["The output grows too"]);
+
+  // The teacher's reply opens the next segment, with the learner's own words under it.
+  const feedback = teacher.getByTestId("teacher-feedback");
+  await expect(feedback).toContainText("Teacher · You have got it");
+  await expect(feedback).toContainText("Right: a bigger input gives a bigger output.");
+  await expect(feedback).toContainText("You wroteThe output grows too");
+  await expect(teacher.getByTestId("lesson-step")).toHaveText("Step 1 of 4 · Feedback");
+  await teacher.getByRole("button", { name: "Next: Learn" }).click();
+  await expect(teacher.getByTestId("composable-teaching-canvas")).toBeVisible();
+  await teacher.getByRole("button", { name: "Next: Your turn" }).click();
+  await expect(teacher.getByText("Open teaching question: What happens when the input is zero?")).toBeVisible();
+
+  // The graded check is the last step; the learner may also move on without it.
+  await teacher.getByRole("button", { name: "Skip to the check" }).click();
+  await expect(teacher.getByText("Next step · counts toward mastery")).toBeVisible();
+  await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toBeEnabled();
+  await teacher.getByRole("button", { name: "Start the check" }).click();
+  await expect(teacher.getByTestId("teaching-checkpoint").getByText("Which output does f(4) give?")).toBeVisible();
+  await expect(teacher.getByRole("list", { name: "Lesson steps" })).toHaveCount(0);
+  expect(seen.filter(call => call.body?.action === "checkpoint")).toHaveLength(1);
+});
+
+test("Guided lesson: the lesson details open from the header and can end the session", async ({ page }) => {
+  const seen = await mockStudioApi(page);
+  await page.goto("/student/courses/C1/lectures/L2");
+  const teacher = page.getByRole("region", { name: "Interactive teacher" });
+  await teacher.getByRole("button", { name: "Start teaching" }).click();
+  const details = teacher.getByRole("region", { name: "Lesson details" });
+  await expect(details).toBeHidden();
+  const open = teacher.getByRole("button", { name: "Lesson details" });
+  await open.click();
+  await expect(open).toHaveAttribute("aria-expanded", "true");
+  await expect(details).toContainText("Course sources: e1");
+  await expect(details).toContainText("Grounded teaching · informal responses do not change mastery.");
+  await details.getByRole("button", { name: "Finish this session" }).click();
+  await expect.poll(() => seen.some(call => call.body?.action === "complete")).toBe(true);
+  await expect(details).toBeHidden();
+  await expect(teacher.getByText("You finished this teaching session.", { exact: false })).toBeVisible();
 });
 
 test("Labs: only the labs the instructor enabled for this concept appear, run in the browser and can be sent to the teacher", async ({ page }) => {
@@ -418,6 +559,7 @@ test("Labs: only the labs the instructor enabled for this concept appear, run in
   const asks = seen.filter(call => call.body?.action === "ask");
   expect(asks).toHaveLength(1);
   expect(String(asks[0].body?.text)).toContain("In the Function and derivative explorer: Frame 1: at x₀ = 1.25");
+  await teacher.getByText(/Teaching conversation/).click();
   await expect(teacher.getByText(/Can you explain what this shows\?/).first()).toBeVisible();
 
   await labs.getByRole("button", { name: "Activation and gradient-step lab" }).click();
@@ -457,6 +599,7 @@ test("Detour: after repeated errors the teacher offers a prerequisite check, wai
   await expect(teacher.getByTestId("teaching-state")).toHaveText("Now: Reviewing a prerequisite");
   await expect(teacher.getByTestId("detour-active")).toContainText("Checking a prerequisite: Functions");
   await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toHaveCount(0);
+  await expect(teacher.getByRole("button", { name: /^Next: / })).toHaveCount(0);
   await expect(teacher.getByRole("slider")).toBeDisabled();
   const check = page.getByTestId("prerequisite-check");
   await expect(check).toContainText("Checking a prerequisite: Functions");
@@ -466,7 +609,7 @@ test("Detour: after repeated errors the teacher offers a prerequisite check, wai
   await expect(check).toContainText("You left the check. Nothing was decided.");
   await expect(teacher.getByTestId("teaching-state")).toHaveText("Now: Feedback");
   await expect(teacher.getByTestId("detour-active")).toHaveCount(0);
-  await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toBeVisible();
+  await expect(teacher.getByRole("button", { name: "Next: Your turn" })).toBeEnabled();
   await teacher.getByText(/Teaching conversation/).click();
   await expect(teacher.getByText("You came back from the prerequisite check.")).toBeVisible();
 });
@@ -495,7 +638,7 @@ test("Detour: the learner can come back from the check at any time", async ({ pa
   await teacher.getByTestId("detour-active").getByRole("button", { name: "Back to the lesson now" }).click();
   await expect(teacher.getByTestId("teaching-state")).toHaveText("Now: Feedback");
   await expect(page.getByTestId("prerequisite-check")).toHaveCount(0);
-  await expect(teacher.getByRole("button", { name: "Next teaching segment" })).toBeVisible();
+  await expect(teacher.getByRole("button", { name: "Next: Your turn" })).toBeEnabled();
   expect(seen.filter(call => call.body?.action === "detour").map(call => call.body?.decision)).toEqual(["accept", "return"]);
 });
 
